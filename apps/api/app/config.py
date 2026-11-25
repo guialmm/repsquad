@@ -8,7 +8,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://treinos:treinos@localhost:5432/treinos"
     # Valor só para desenvolvimento; em produção vem da variável JWT_SECRET (ver .env.example).
-    jwt_secret: str = "dev-secret-troque"  # noqa: S105
+    jwt_secret: str = "dev-secret-so-para-desenvolvimento-troque-em-producao"  # noqa: S105
+    # Validade do token de acesso. Sem "renovar token" na v1: ao vencer, a pessoa entra de novo.
+    jwt_expire_days: int = 30
     cors_origins: list[str] = ["*"]
 
 
