@@ -22,7 +22,7 @@ import { useTheme } from "@/theme";
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -64,7 +64,7 @@ export default function RegisterScreen() {
           <Text style={[styles.brand, { color: colors.primary, fontSize: fontSize.sm }]}>
             REPSQUAD
           </Text>
-          <Text style={[styles.title, { color: colors.text, fontSize: fontSize.title }]}>
+          <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.title }]}>
             Criar conta
           </Text>
           <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: fontSize.sm }]}>

@@ -15,7 +15,7 @@ function statusColor(status: ApiStatus, colors: ReturnType<typeof useTheme>["col
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const { status, refresh } = useApiHealth();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
   const dotColor = statusColor(status, colors);
 
   return (
@@ -29,7 +29,7 @@ export default function ProfileScreen() {
         >
           <Ionicons name="person-outline" size={32} color={colors.primary} />
         </View>
-        <Text style={[styles.title, { color: colors.text, fontSize: fontSize.xl }]}>
+        <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.xl }]}>
           {user?.name ?? "Perfil"}
         </Text>
         <Text style={[styles.description, { color: colors.textMuted, fontSize: fontSize.md }]}>

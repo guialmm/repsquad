@@ -1,13 +1,28 @@
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
 import { ApiHealthProvider } from "@/api/health-context";
 import { AuthProvider } from "@/auth/auth-context";
+import { BrandLoading } from "@/components/brand-loading";
 import { ExercisesProvider } from "@/exercises/exercises-context";
-import { useTheme } from "@/theme";
+import { BrandFontContext, headingFontFamily, useTheme } from "@/theme";
 
 export default function RootLayout() {
-  const { colors } = useTheme();
+  const [fontsLoaded, fontError] = useFonts({
+    [headingFontFamily]: require("../../assets/fonts/BarlowSemiCondensed-Bold.ttf"),
+  });
+  if (!fontsLoaded && !fontError) return <BrandLoading />;
+
+  return (
+    <BrandFontContext value={fontsLoaded}>
+      <AppNavigator />
+    </BrandFontContext>
+  );
+}
+
+function AppNavigator() {
+  const { colors, headingStyle } = useTheme();
 
   return (
     <AuthProvider>
@@ -19,6 +34,7 @@ export default function RootLayout() {
               headerShown: false,
               headerStyle: { backgroundColor: colors.surface },
               headerTintColor: colors.text,
+              headerTitleStyle: headingStyle,
               headerShadowVisible: false,
             }}
           >

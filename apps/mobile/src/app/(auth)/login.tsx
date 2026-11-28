@@ -17,7 +17,7 @@ import { useTheme } from "@/theme";
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -55,7 +55,7 @@ export default function LoginScreen() {
           <Text style={[styles.brand, { color: colors.primary, fontSize: fontSize.sm }]}>
             REPSQUAD
           </Text>
-          <Text style={[styles.title, { color: colors.text, fontSize: fontSize.title }]}>
+          <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.title }]}>
             Entrar na sua conta
           </Text>
           <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: fontSize.sm }]}>

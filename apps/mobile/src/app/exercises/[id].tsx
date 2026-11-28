@@ -9,7 +9,7 @@ import { useTheme } from "@/theme";
 export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getById } = useExercises();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   const exercise = id ? getById(id) : undefined;
 
@@ -57,7 +57,7 @@ export default function ExerciseDetailScreen() {
 
       <View style={{ gap: spacing.xs }}>
         <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: colors.text, fontSize: fontSize.xl }]}>
+          <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.xl }]}>
             {exercise.name}
           </Text>
           {exercise.isCustom ? (

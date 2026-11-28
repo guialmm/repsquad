@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, Tabs } from "expo-router";
 import type { ComponentProps } from "react";
-import { ActivityIndicator, View, type ColorValue } from "react-native";
+import type { ColorValue } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
+import { BrandLoading } from "@/components/brand-loading";
 import { useTheme } from "@/theme";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -22,22 +23,9 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
 
 export default function TabsLayout() {
   const { token, isLoading } = useAuth();
-  const { colors, fontSize } = useTheme();
+  const { colors, fontSize, headingStyle } = useTheme();
 
-  if (isLoading) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.background,
-        }}
-      >
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  }
+  if (isLoading) return <BrandLoading />;
 
   if (!token) {
     return <Redirect href="/login" />;
@@ -60,6 +48,7 @@ export default function TabsLayout() {
           backgroundColor: colors.surface,
         },
         headerTintColor: colors.text,
+        headerTitleStyle: headingStyle,
         headerShadowVisible: false,
       }}
     >
