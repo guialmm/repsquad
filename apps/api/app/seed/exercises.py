@@ -57,7 +57,8 @@ class SeedResult:
 def load_source(source: str) -> list[dict]:
     """Lê a lista de exercícios de uma URL (http/https) ou de um arquivo JSON local."""
     if source.startswith(("http://", "https://")):
-        with urllib.request.urlopen(source, timeout=60) as response:
+        # S310 avisa sobre esquemas como file://; a linha de cima só deixa passar http(s).
+        with urllib.request.urlopen(source, timeout=60) as response:  # noqa: S310
             return json.load(response)
     return json.loads(Path(source).read_text(encoding="utf-8"))
 

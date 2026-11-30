@@ -48,6 +48,10 @@ jobs:
         run: uv run ruff check .
       - name: Formatação (ruff format)
         run: uv run ruff format --check .
+      - name: Dependências sem falha conhecida (pip-audit)
+        run: |
+          uv export --frozen --format requirements.txt --no-emit-project --quiet -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 -r "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
       - name: Testes com cobertura (mínimo de 80%)
         run: uv run pytest --cov --cov-report=term --cov-fail-under=80
       - name: Migrações no Postgres (sobe, desce e sobe de novo)
@@ -79,6 +83,9 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npm ci
+      # Só barra falha "high" ou "critical"; as "moderate" aparecem no log, sem travar o PR.
+      - name: Dependências sem falha grave (npm audit)
+        run: npm audit --audit-level=high
       - name: Tipos da API estão atualizados?
         run: |
           npm run gen:api

@@ -31,7 +31,8 @@ API (rodar dentro de `apps/api`):
 | Testes (os de integração precisam do Postgres: `docker compose up -d db`) | `uv run pytest` |
 | Só os testes rápidos, sem banco | `uv run pytest -m "not integration"` |
 | Testes com cobertura (o CI exige 80%) | `uv run pytest --cov --cov-fail-under=80` |
-| Lint | `uv run ruff check .` |
+| Lint (inclui as regras de segurança `S`) | `uv run ruff check .` |
+| Dependências com falha conhecida (o CI confere) | `uv export --frozen --format requirements.txt --no-emit-project -o req.txt` e `uvx pip-audit -r req.txt --require-hashes --disable-pip` |
 | Formatação (checar / aplicar) | `uv run ruff format --check .` / `uv run ruff format .` |
 | Aplicar migrações | `uv run alembic upgrade head` |
 | Criar migração | `uv run alembic revision --autogenerate -m "descricao"` |
@@ -47,6 +48,7 @@ App (rodar dentro de `apps/mobile`):
 | Subir o app (QR code para o Expo Go) | `npx expo start` |
 | Lint | `npm run lint` |
 | Tipos | `npm run typecheck` |
+| Dependências com falha grave (o CI confere) | `npm audit --audit-level=high` |
 | Gerar tipos da API a partir do openapi.json | `npm run gen:api` |
 | Adicionar biblioteca | `npx expo install <pacote>` (nunca `npm install <pacote>` direto: o `expo install` escolhe a versão compatível com o SDK) |
 

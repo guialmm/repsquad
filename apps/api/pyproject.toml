@@ -46,4 +46,9 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+# S = regras de segurança (o antigo bandit): senha no código, SQL montado com texto etc.
+select = ["E", "F", "I", "UP", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# Nos testes, `assert` é o jeito normal de conferir (S101) e as senhas são de mentira (S105/S106).
+"tests/**" = ["S101", "S105", "S106"]
