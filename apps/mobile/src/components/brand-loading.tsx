@@ -2,45 +2,39 @@ import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 
 import { useTheme } from "@/theme";
 
-const markSize = 200;
-const lightMark = require("../../assets/images/splash-icon.png");
-const darkMark = require("../../assets/images/splash-icon-dark.png");
+const launchArt = require("../../assets/images/brand-launch.png");
 
 export function BrandLoading() {
-  const { colors, isDark, spacing } = useTheme();
+  const { colors, spacing } = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={styles.container}>
       <Image
         accessible={false}
-        source={isDark ? darkMark : lightMark}
-        resizeMode="contain"
-        style={styles.mark}
+        source={launchArt}
+        resizeMode="cover"
+        style={styles.art}
       />
-      <View style={[styles.progress, { marginTop: spacing.lg }]}>
-        <ActivityIndicator
-          accessibilityLabel="Carregando o RepSquad"
-          accessibilityRole="progressbar"
-          color={colors.primary}
-        />
-      </View>
+      <ActivityIndicator
+        accessibilityLabel="Carregando o RepSquad"
+        accessibilityRole="progressbar"
+        color={colors.accent}
+        style={{ marginBottom: spacing.xl }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  art: {
+    position: "absolute",
+    width: "100%",
+    height: "100%",
+  },
   container: {
     flex: 1,
     alignItems: "center",
-    justifyContent: "center",
-  },
-  mark: {
-    width: markSize,
-    height: markSize,
-  },
-  progress: {
-    position: "absolute",
-    top: "50%",
-    transform: [{ translateY: markSize / 2 }],
+    justifyContent: "flex-end",
+    backgroundColor: "#171717",
   },
 });
