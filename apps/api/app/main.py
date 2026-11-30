@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
@@ -27,7 +28,13 @@ app.include_router(routine_folders_router)
 app.include_router(routines_router)
 
 
+class Health(BaseModel):
+    status: str
+    # Commit que está no ar; vazio fora do Render. O deploy confere que é o recém-enviado.
+    version: str | None
+
+
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> Health:
     """Usado pelo app para saber se a API está no ar (e para acordá-la no Render)."""
-    return {"status": "ok"}
+    return Health(status="ok", version=settings.render_git_commit)

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     # O próprio Render define RENDER=true em todo serviço. Serve de segunda trava: se alguém
     # esquecer o ENVIRONMENT, a API hospedada continua recusando o segredo padrão.
     render: bool = False
+    # Commit que está no ar (o Render define sozinho). Aparece no /health.
+    render_git_commit: str | None = None
     database_url: str = DEV_DATABASE_URL
     jwt_secret: str = DEV_JWT_SECRET
     # Validade do token de acesso. Sem "renovar token" na v1: ao vencer, a pessoa entra de novo.
