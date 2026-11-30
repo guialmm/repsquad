@@ -80,9 +80,12 @@ O plano grátis **dorme** depois de 15 minutos sem uso e leva cerca de 1 minuto 
 
 O workflow `.github/workflows/deploy.yml`:
 
-1. roda as migrações (`alembic upgrade head`) e o seed da biblioteca de exercícios no Neon. **Se a migração falhar, para aqui** e a versão antiga continua no ar;
-2. chama o Render (deploy hook) com o commit exato que passou no CI;
-3. espera o `/health` responder com esse commit (até 10 minutos). Se não responder, o workflow fica vermelho.
+1. confere o commit: só sobe a `main`, só com o CI verde, e só a ponta dela (um CI antigo que termina depois de um novo é pulado, para a dev nunca voltar no tempo);
+2. roda as migrações (`alembic upgrade head`) e o seed da biblioteca de exercícios no Neon. **Se a migração falhar, para aqui** e a versão antiga continua no ar;
+3. chama o Render (deploy hook) com esse commit;
+4. espera o `/ready` responder com esse commit (até 10 minutos). Se não responder, o workflow fica vermelho.
+
+`/health` e `/ready`: o `/health` é leve e não toca no banco (o app chama ao abrir, para acordar a API). O `/ready` só responde "ok" se o banco também responde; é ele que o Render e o deploy conferem, para um `DATABASE_URL` errado não passar despercebido.
 
 Os serviços e as variáveis do Render estão no `render.yaml`. O deploy automático do Render fica desligado de propósito: quem decide é o workflow.
 
@@ -96,7 +99,8 @@ Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola s
 4. **GitHub:** em **Settings → Environments**, crie `dev` e `production`. Em cada um:
    - secret `DATABASE_URL_DIRECT`: a URL **direta** do Neon daquele ambiente;
    - secret `RENDER_DEPLOY_HOOK`: o deploy hook daquele serviço;
-   - variable `API_URL`: o endereço da API daquele ambiente, sem `/` no final.
+   - variable `API_URL`: o endereço da API daquele ambiente, sem `/` no final;
+   - em **Deployment branches and tags**, escolha **Selected branches** e deixe só a `main`. Assim, os segredos nunca são liberados para outra branch.
 
    Em `production`, dá para marcar **Required reviewers**, para alguém aprovar antes de subir.
 5. Rode **Actions → Deploy → Run workflow → `dev`** e depois `production`. Os dois devem terminar verdes.
@@ -105,5 +109,6 @@ Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola s
 ### Se algo der errado
 
 - **Workflow vermelho na migração:** nada subiu. Veja o log do passo "Migrações", corrija num PR e faça o merge.
-- **Workflow vermelho no `/health`:** o Render não subiu a versão nova. Veja os logs do deploy no painel do Render.
+- **Workflow vermelho no `/ready`:** o Render não subiu a versão nova, ou ela não alcança o banco (confira o `DATABASE_URL` do serviço). Veja os logs do deploy no painel do Render.
+- **Workflow vermelho em "Qual commit sobe":** alguém rodou o deploy a partir de outra branch, ou o CI da `main` ainda não terminou ou falhou.
 - **Voltar para a versão anterior:** no Render, **Events → Rollback** (o plano grátis guarda os dois últimos deploys). Uma migração já aplicada **não** volta sozinha.

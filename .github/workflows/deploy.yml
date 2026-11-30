@@ -3,9 +3,9 @@ name: Deploy
 # dev: sobe sozinho depois de cada CI verde na main.
 # produção: só na mão, em Actions → Deploy → Run workflow → environment "production".
 #
-# Ordem: migrações e seed no Neon → deploy hook do Render → espera o /health responder
-# com o commit novo. Se a migração falhar, o Render nem é chamado e a versão antiga
-# continua no ar. Configuração (uma vez só): README.md, seção "Deploy".
+# Ordem: confere o commit (só a main, com CI verde, e a ponta dela) → migrações e seed
+# no Neon → deploy hook do Render → espera o /ready responder com o commit novo.
+# Se a migração falhar, o Render nem é chamado e a versão antiga continua no ar. Configuração (uma vez só): README.md, seção "Deploy".
 on:
   workflow_run:
     workflows: [CI]
@@ -23,23 +23,65 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    # Pelo workflow_run, só quando o CI da main passou (e nunca para PRs).
+  # Decide SE e QUAL commit sobe, antes de qualquer segredo ser liberado.
+  check:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
+    name: Qual commit sobe
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # para conferir o resultado do CI
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      go: ${{ steps.pick.outputs.go }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          main_sha=$(gh api "repos/${REPO}/commits/main" --jq .sha)
+          if [ "$EVENT" = workflow_dispatch ]; then
+            # Manual: só a main, e só se o CI desse commit na main passou.
+            if [ "$REF" != refs/heads/main ]; then
+              echo "::error::Deploy só a partir da main (escolhido: ${REF})."
+              exit 1
+            fi
+            ci=$(gh run list -R "$REPO" --workflow CI --branch main --event push \
+              --commit "$main_sha" --json conclusion --jq '.[0].conclusion')
+            if [ "$ci" != success ]; then
+              echo "::error::O CI do commit ${main_sha} na main não está verde (${ci:-ainda rodando})."
+              exit 1
+            fi
+          elif [ "$CI_SHA" != "$main_sha" ]; then
+            # Automático: um CI antigo terminou depois de um novo. Sobe só a ponta da main.
+            echo "::notice::CI de um commit antigo (${CI_SHA}); a main já está em ${main_sha}. Pulando."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "sha=${main_sha}" >> "$GITHUB_OUTPUT"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.go == 'true'
     name: Deploy (${{ inputs.environment || 'dev' }})
     runs-on: ubuntu-latest
-    # Os segredos ficam no Environment do GitHub (Settings → Environments).
+    # Os segredos ficam no Environment do GitHub (Settings → Environments), liberado
+    # só para a main (regra "Deployment branches" do Environment).
     environment: ${{ inputs.environment || 'dev' }}
     # Um deploy por ambiente de cada vez; um novo espera o anterior terminar.
     concurrency:
       group: deploy-${{ inputs.environment || 'dev' }}
       cancel-in-progress: false
     env:
-      # O commit que passou no CI (workflow_run) ou o da main (Run workflow).
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SHA: ${{ needs.check.outputs.sha }}
     defaults:
       run:
         working-directory: apps/api
@@ -69,14 +111,15 @@ jobs:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: curl --fail --silent --show-error --output /dev/null -X POST "${DEPLOY_HOOK}&ref=${SHA}"
 
+      # /ready: só responde "ok" se o banco também responde (DATABASE_URL certo no Render).
       # O Render leva alguns minutos para construir; o grátis pode estar dormindo (~1 min).
-      - name: Espera o /health responder com o commit novo (até 10 min)
+      - name: Espera o /ready responder com o commit novo (até 10 min)
         env:
           API_URL: ${{ vars.API_URL }}
         run: |
           deadline=$((SECONDS + 600))
           while [ "$SECONDS" -lt "$deadline" ]; do
-            body=$(curl --silent --max-time 90 "${API_URL}/health" || true)
+            body=$(curl --silent --max-time 90 "${API_URL}/ready" || true)
             echo "$(date +%T) ${body:-sem resposta}"
             if [ "$(echo "$body" | jq -r '.status + " " + (.version // "")' 2>/dev/null)" = "ok ${SHA}" ]; then
               echo "No ar: ${SHA}"
@@ -84,5 +127,5 @@ jobs:
             fi
             sleep 15
           done
-          echo "::error::O /health não respondeu com o commit ${SHA} em 10 minutos. Veja os logs do deploy no Render."
+          echo "::error::O /ready não respondeu com o commit ${SHA} em 10 minutos. Veja os logs do deploy no Render."
           exit 1
