@@ -83,6 +83,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npm ci
+      - name: Dependências compatíveis com o Expo SDK (Expo Go)
+        run: npx expo install --check
       # Só barra falha "high" ou "critical"; as "moderate" aparecem no log, sem travar o PR.
       - name: Dependências sem falha grave (npm audit)
         run: npm audit --audit-level=high
