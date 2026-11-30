@@ -243,6 +243,8 @@ def test_several_exercises_on_one_line_without_header() -> None:
         "Supino 4x10; 90s",
         "Supino 4x10, 30kg",
         "Supino 4x10, cadência 3-1",
+        "Supino 4x10, 22,5 kg",  # vírgula decimal não divide a anotação
+        "Supino 4x10, descanso 1,5 min",
     ],
 )
 def test_comma_followed_by_a_note_stays_one_exercise(line: str) -> None:
@@ -260,6 +262,21 @@ def test_unknown_exercise_next_to_a_known_one_goes_to_review() -> None:
     assert _ids(result.routines[0]) == [SUPINO]
     assert result.routines[0].exercises[0].text == "Supino 4x10"
     assert [(i.text, i.routine_index) for i in result.unrecognized] == [("Remada improvisada", 0)]
+
+
+def test_exercise_whose_name_starts_like_a_note_is_not_dropped() -> None:
+    index = build_name_index({SUPINO: ["Supino"], 99: ["Tempo squat"]})
+    result = parse_sheet("Supino 4x10, Tempo squat 3x8", index)
+
+    assert result.unrecognized == []
+    assert _ids(result.routines[0]) == [SUPINO, 99]
+
+
+def test_unknown_exercise_that_starts_like_a_note_goes_to_review() -> None:
+    result = parse_sheet("Supino 4x10, Tempo squat 3x8", INDEX)
+
+    assert _ids(result.routines[0]) == [SUPINO]
+    assert [i.text for i in result.unrecognized] == ["Tempo squat 3x8"]
 
 
 def test_comma_inside_parentheses_does_not_split_the_line() -> None:

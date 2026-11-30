@@ -41,8 +41,9 @@ _HEADER_WORD_RE = re.compile(
 # ... ou uma letra maiúscula sozinha ou seguida de separador: "A", "A - Peito", "B) Costas"
 _HEADER_LETTER_RE = re.compile(r"^[A-Z]\s*(?:[-–—:)]|$)")
 _PARENTHESES_RE = re.compile(r"\([^)]*\)")
-# Vírgula ou ponto e vírgula fora de parênteses: "Supino (barra, pegada média) 4x10" é um item só.
-_ITEM_SEPARATOR_RE = re.compile(r"[,;](?![^()]*\))")
+# Ponto e vírgula, ou vírgula que não seja decimal ("22,5 kg"), fora de parênteses:
+# "Supino (barra, pegada média) 4x10" é um item só.
+_ITEM_SEPARATOR_RE = re.compile(r"(?:;|(?<!\d),|,(?!\d))(?![^()]*\))")
 # Anotação, não exercício: "descanso 90s", "cadência 3-1", "30kg", "90s", "1 min"
 _NOTE_RE = re.compile(
     r"^(?:(?:descanso|intervalo|pausa|cadencia|obs|carga|tempo)\b"
@@ -158,7 +159,7 @@ def parse_sheet[K](text: str, index: Mapping[str, K]) -> ParseResult[K]:
         # Cada trecho vira exercício ou vai para revisão; anotações ("descanso 90s") somem.
         # Com um único trecho que não é anotação, a linha fica inteira:
         # "Supino 4x10, descanso 90s".
-        relevant = [item for item in _split_items(line) if not _is_note(item)]
+        relevant = [item for item in _split_items(line) if not _is_note(item, index)]
         if len(relevant) >= 2 and any(_looks_like_exercise(item, index) for item in relevant):
             add_items(relevant)
         else:
@@ -173,7 +174,11 @@ def _is_header(text: str) -> bool:
     return bool(_HEADER_WORD_RE.match(normalize_search_text(text)) or _HEADER_LETTER_RE.match(text))
 
 
-def _is_note(item: str) -> bool:
+def _is_note[K](item: str, index: Mapping[str, K]) -> bool:
+    """Anotação ("descanso 90s", "22,5 kg"). Exercício conhecido ou trecho com séries nunca é
+    anotação, mesmo que comece igual: "Tempo squat 3x8" vira exercício ou vai para revisão."""
+    if _looks_like_exercise(item, index):
+        return False
     return _NOTE_RE.match(normalize_search_text(item)) is not None
 
 
