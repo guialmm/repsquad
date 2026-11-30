@@ -7,6 +7,7 @@ from app.auth.router import router as auth_router
 from app.config import settings
 from app.errors import validation_error_without_input
 from app.exercises.router import router as exercises_router
+from app.routines.folders import router as routine_folders_router
 
 app = FastAPI(title="RepSquad API")
 app.add_exception_handler(RequestValidationError, validation_error_without_input)
@@ -21,6 +22,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(me_router)
 app.include_router(exercises_router)
+app.include_router(routine_folders_router)
 
 
 @app.get("/health")
