@@ -159,6 +159,60 @@ export interface paths {
         patch: operations["update_folder_routine_folders__folder_id__patch"];
         trace?: never;
     };
+    "/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Routines */
+        get: operations["list_routines_routines_get"];
+        put?: never;
+        /** Create Routine */
+        post: operations["create_routine_routines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Order Routines */
+        put: operations["order_routines_routines_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/{routine_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Routine */
+        get: operations["read_routine_routines__routine_id__get"];
+        /** Update Routine */
+        put: operations["update_routine_routines__routine_id__put"];
+        post?: never;
+        /** Delete Routine */
+        delete: operations["delete_routine_routines__routine_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -194,6 +248,28 @@ export interface components {
             muscles: components["schemas"]["FilterOption"][];
             /** Equipment */
             equipment: components["schemas"]["FilterOption"][];
+        };
+        /** ExerciseInput */
+        "ExerciseInput-Input": {
+            /** Exercise Id */
+            exercise_id: number;
+            /** Superset Id */
+            superset_id?: number | null;
+            /** Rest Seconds */
+            rest_seconds?: number | null;
+            /** Sets */
+            sets?: components["schemas"]["SetInput-Input"][];
+        };
+        /** ExerciseInput */
+        "ExerciseInput-Output": {
+            /** Exercise Id */
+            exercise_id: number;
+            /** Superset Id */
+            superset_id?: number | null;
+            /** Rest Seconds */
+            rest_seconds?: number | null;
+            /** Sets */
+            sets?: components["schemas"]["SetInput-Output"][];
         };
         /** ExercisePage */
         ExercisePage: {
@@ -282,6 +358,76 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** RoutineInput */
+        RoutineInput: {
+            /** Name */
+            name: string;
+            /** Folder Id */
+            folder_id?: number | null;
+            /** Exercises */
+            exercises?: components["schemas"]["ExerciseInput-Input"][];
+        };
+        /** RoutineOrder */
+        RoutineOrder: {
+            /** Ids */
+            ids: number[];
+            /** Folder Id */
+            folder_id?: number | null;
+        };
+        /** RoutineOut */
+        RoutineOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Folder Id */
+            folder_id: number | null;
+            /** Position */
+            position: number;
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseInput-Output"][];
+        };
+        /** RoutineSummary */
+        RoutineSummary: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Folder Id */
+            folder_id: number | null;
+            /** Position */
+            position: number;
+        };
+        /** SetInput */
+        "SetInput-Input": {
+            /**
+             * Set Type
+             * @default normal
+             * @enum {string}
+             */
+            set_type: "normal" | "warmup" | "failure" | "drop";
+            /** Weight Kg */
+            weight_kg?: number | string | null;
+            /** Reps */
+            reps?: number | null;
+            /** Rpe */
+            rpe?: number | string | null;
+        };
+        /** SetInput */
+        "SetInput-Output": {
+            /**
+             * Set Type
+             * @default normal
+             * @enum {string}
+             */
+            set_type: "normal" | "warmup" | "failure" | "drop";
+            /** Weight Kg */
+            weight_kg?: string | null;
+            /** Reps */
+            reps?: number | null;
+            /** Rpe */
+            rpe?: string | null;
         };
         /**
          * TokenResponse
@@ -665,6 +811,198 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FolderOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_routines_routines_get: {
+        parameters: {
+            query?: {
+                folder_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_routine_routines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_routines_routines_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_routine_routines__routine_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_routine_routines__routine_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_routine_routines__routine_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
