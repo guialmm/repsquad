@@ -12,7 +12,7 @@ import {
 
 import { useAuth } from "@/auth/auth-context";
 import {
-  PASSWORD_MIN_LENGTH,
+  MIN_PASSWORD_LENGTH,
   translateAuthError,
   validateEmail,
   validatePassword,
@@ -93,7 +93,7 @@ export default function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             error={passwordError}
-            placeholder={`Mínimo ${PASSWORD_MIN_LENGTH} caracteres`}
+            placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
             secureTextEntry
           />
         </View>

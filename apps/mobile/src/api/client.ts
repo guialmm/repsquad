@@ -1,4 +1,4 @@
-import type { paths } from "./schema";
+import type { components, paths } from "./schema";
 
 /**
  * Endereço da API. No celular (Expo Go) "localhost" é o próprio celular,
@@ -7,6 +7,7 @@ import type { paths } from "./schema";
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000";
 
 const HEALTH_TIMEOUT_MS = 10_000;
+const AUTH_TIMEOUT_MS = 15_000;
 
 let authToken: string | null = null;
 
@@ -14,10 +15,14 @@ export function setAuthToken(token: string | null) {
   authToken = token;
 }
 
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(
+  path: string,
+  init: RequestInit = {},
+  token: string | null = authToken,
+): Promise<Response> {
   const headers = new Headers(init.headers);
-  if (authToken) {
-    headers.set("Authorization", `Bearer ${authToken}`);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
   return fetch(`${API_URL}${path}`, { ...init, headers });
 }
@@ -41,4 +46,50 @@ export async function getHealth(): Promise<{ status: string }> {
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export class ApiRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`API respondeu ${status}`);
+    this.status = status;
+  }
+}
+
+export type AuthUser = components["schemas"]["UserOut"];
+type LoginRequest = components["schemas"]["LoginRequest"];
+type RegisterRequest = components["schemas"]["RegisterRequest"];
+type TokenResponse = components["schemas"]["TokenResponse"];
+
+async function authRequest<T>(path: string, token: string | null, init: RequestInit = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
+  try {
+    const response = await apiFetch(path, { ...init, signal: controller.signal }, token);
+    if (!response.ok) throw new ApiRequestError(response.status);
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function submitCredentials(path: "/auth/login" | "/auth/register", data: LoginRequest | RegisterRequest) {
+  return authRequest<TokenResponse>(path, null, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function login(data: LoginRequest) {
+  return submitCredentials("/auth/login", data);
+}
+
+export function register(data: RegisterRequest) {
+  return submitCredentials("/auth/register", data);
+}
+
+export function getCurrentUser(token: string) {
+  return authRequest<AuthUser>("/me", token);
 }

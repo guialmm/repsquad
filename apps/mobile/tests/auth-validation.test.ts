@@ -42,6 +42,11 @@ describe("validatePassword", () => {
     expect(validatePassword("1234567")).toBe("A senha deve ter pelo menos 8 caracteres.");
   });
 
+  test("conta um emoji como um caractere, como a API", () => {
+    expect(validatePassword("123456🔒")).toBe("A senha deve ter pelo menos 8 caracteres.");
+    expect(validatePassword("1234567🔒")).toBeNull();
+  });
+
   test("aceita exatamente 8 caracteres", () => {
     expect(validatePassword("12345678")).toBeNull();
   });
@@ -54,12 +59,25 @@ describe("translateAuthError", () => {
     ["API respondeu 422", "Dados inválidos. Confira os campos e tente novamente."],
     ["Network request failed", "Não foi possível conectar ao servidor. Tente novamente."],
     ["The operation was aborted", "Não foi possível conectar ao servidor. Tente novamente."],
+    ["Failed to fetch", "Não foi possível conectar ao servidor. Tente novamente."],
+    ["Request timeout", "Não foi possível conectar ao servidor. Tente novamente."],
+    ["invalid credentials", "E-mail ou senha incorretos."],
+    ["E-mail já existe", "Este e-mail já está cadastrado."],
   ])("traduz %j", (message, expected) => {
     expect(translateAuthError(new Error(message))).toBe(expected);
   });
 
-  test("mantém uma mensagem que já é amigável", () => {
-    expect(translateAuthError(new Error("Conta bloqueada."))).toBe("Conta bloqueada.");
+  test.each(["Conta bloqueada.", "HTTP 500: unexpected database error"])(
+    "traduz uma falha desconhecida (%s) para uma mensagem genérica",
+    (message) => {
+      expect(translateAuthError(new Error(message))).toBe("Ocorreu um erro inesperado. Tente novamente.");
+    },
+  );
+
+  test("reconhece cancelamento pelo tipo do erro", () => {
+    expect(translateAuthError(new DOMException("Cancelado", "AbortError"))).toBe(
+      "Não foi possível conectar ao servidor. Tente novamente.",
+    );
   });
 
   test("erro que não é Error vira mensagem genérica", () => {
