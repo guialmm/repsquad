@@ -5,6 +5,28 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/exercises/filters": {
+      "get": {
+        "tags": [
+          "exercícios"
+        ],
+        "summary": "List Filters",
+        "description": "Códigos aceitos em `muscle` e `equipment`, com o rótulo em pt-BR e o grupo da tela.",
+        "operationId": "list_filters_exercises_filters_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseFilters"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -26,6 +48,57 @@
             }
           }
         }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ExerciseFilters": {
+        "properties": {
+          "muscles": {
+            "items": {
+              "$ref": "#/components/schemas/FilterOption"
+            },
+            "type": "array",
+            "title": "Muscles"
+          },
+          "equipment": {
+            "items": {
+              "$ref": "#/components/schemas/FilterOption"
+            },
+            "type": "array",
+            "title": "Equipment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "muscles",
+          "equipment"
+        ],
+        "title": "ExerciseFilters"
+      },
+      "FilterOption": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "group"
+        ],
+        "title": "FilterOption"
       }
     }
   }
