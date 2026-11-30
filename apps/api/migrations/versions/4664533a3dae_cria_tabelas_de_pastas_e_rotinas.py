@@ -44,6 +44,7 @@ def upgrade() -> None:
             ["owner_id"],
             ["app_user.id"],
         ),
+        sa.CheckConstraint("position >= 0", name="ck_routine_folder_position"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("id", "owner_id"),
     )
@@ -78,6 +79,7 @@ def upgrade() -> None:
             ["owner_id"],
             ["app_user.id"],
         ),
+        sa.CheckConstraint("position >= 0", name="ck_routine_position"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(op.f("ix_routine_folder_id"), "routine", ["folder_id"], unique=False)
@@ -89,6 +91,7 @@ def upgrade() -> None:
         sa.Column("exercise_id", sa.Integer(), nullable=False),
         sa.Column("position", sa.Integer(), nullable=False),
         sa.Column("superset_id", sa.Integer(), nullable=True),
+        sa.Column("rest_seconds", sa.Integer(), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -110,6 +113,8 @@ def upgrade() -> None:
             ["routine_id"],
             ["routine.id"],
         ),
+        sa.CheckConstraint("position >= 0", name="ck_routine_exercise_position"),
+        sa.CheckConstraint("rest_seconds >= 0", name="ck_routine_exercise_rest_seconds"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(
@@ -144,6 +149,13 @@ def upgrade() -> None:
             ["routine_exercise_id"],
             ["routine_exercise.id"],
         ),
+        sa.CheckConstraint(
+            "set_type IN ('normal', 'warmup', 'failure', 'drop')", name="ck_routine_set_type"
+        ),
+        sa.CheckConstraint("reps >= 0", name="ck_routine_set_reps"),
+        sa.CheckConstraint("weight_kg >= 0", name="ck_routine_set_weight_kg"),
+        sa.CheckConstraint("rpe BETWEEN 1 AND 10", name="ck_routine_set_rpe"),
+        sa.CheckConstraint("position >= 0", name="ck_routine_set_position"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(

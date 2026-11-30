@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 import pytest
-from psycopg.errors import ForeignKeyViolation
+from psycopg.errors import CheckViolation, ForeignKeyViolation
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Routine, RoutineExercise, RoutineFolder, RoutineSet
@@ -17,7 +17,7 @@ def test_routine_stores_exercise_and_set(db, user):
     db.add(routine)
     db.flush()
     routine_exercise = RoutineExercise(
-        routine_id=routine.id, exercise_id=exercise.id, position=0, superset_id=1
+        routine_id=routine.id, exercise_id=exercise.id, position=0, superset_id=1, rest_seconds=90
     )
     db.add(routine_exercise)
     db.flush()
@@ -29,6 +29,7 @@ def test_routine_stores_exercise_and_set(db, user):
     db.refresh(routine_set)
     db.refresh(routine_exercise)
 
+    assert routine_exercise.rest_seconds == 90
     assert routine_exercise.superset_id == 1
     assert routine_set.weight_kg == Decimal("22.500")
     assert routine_set.created_at.utcoffset() is not None
@@ -46,3 +47,31 @@ def test_routine_cannot_use_another_users_folder(db, user):
         db.flush()
 
     assert isinstance(error.value.orig, ForeignKeyViolation)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "constraint"),
+    [
+        ("set_type", "unknown", "type"),
+        ("reps", -1, "reps"),
+        ("weight_kg", Decimal("-0.5"), "weight_kg"),
+        ("rpe", Decimal("11"), "rpe"),
+        ("position", -1, "position"),
+    ],
+)
+def test_routine_set_rejects_invalid_values(db, user, field, value, constraint):
+    exercise = make_exercise(db)
+    routine = Routine(owner_id=user.id, name="Treino A", position=0)
+    db.add(routine)
+    db.flush()
+    entry = RoutineExercise(routine_id=routine.id, exercise_id=exercise.id, position=0)
+    db.add(entry)
+    db.flush()
+    data = {"routine_exercise_id": entry.id, "position": 0} | {field: value}
+    db.add(RoutineSet(**data))
+
+    with pytest.raises(IntegrityError) as error:
+        db.flush()
+
+    assert isinstance(error.value.orig, CheckViolation)
+    assert error.value.orig.diag.constraint_name == f"ck_routine_set_{constraint}"
