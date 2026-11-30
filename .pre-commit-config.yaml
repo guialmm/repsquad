@@ -1,0 +1,38 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=2048, --enforce-all]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: local
+    hooks:
+      - id: forbid-dotenv
+        name: Bloquear arquivos .env
+        language: fail
+        entry: Arquivos .env ficam fora do Git. Use um .env.example com valores fictícios.
+        files: '(^|/)\.env(?:\.[^/]+)?$'
+        exclude: '(^|/)\.env\.example$'
+      - id: api-ruff
+        name: Ruff lint (API)
+        language: unsupported
+        entry: uv run --directory apps/api --locked ruff check .
+        files: '^apps/api/(?:.*\.pyi?|pyproject\.toml)$'
+        pass_filenames: false
+
+      - id: api-format
+        name: Ruff format (API)
+        language: unsupported
+        entry: uv run --directory apps/api --locked ruff format --check .
+        files: '^apps/api/(?:.*\.pyi?|pyproject\.toml)$'
+        pass_filenames: false
+
+      - id: mobile-eslint
+        name: ESLint (mobile)
+        language: unsupported
+        entry: npm --prefix apps/mobile run lint
+        files: '^apps/mobile/.*\.(?:[cm]?[jt]s|[jt]sx)$'
+        pass_filenames: false
