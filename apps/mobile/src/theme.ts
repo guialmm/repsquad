@@ -1,46 +1,14 @@
-import { useColorScheme } from "react-native";
+import { createContext, useContext } from "react";
+import { useColorScheme, type TextStyle } from "react-native";
 
-export type ThemeColors = {
-  background: string;
-  surface: string;
-  surfaceAlt: string;
-  text: string;
-  textMuted: string;
-  border: string;
-  primary: string;
-  primaryText: string;
-  success: string;
-  warning: string;
-  danger: string;
-};
+import { darkColors, lightColors, type ThemeColors } from "./theme-colors";
 
-const lightColors: ThemeColors = {
-  background: "#F7F6F3",
-  surface: "#FFFFFF",
-  surfaceAlt: "#EFECE6",
-  text: "#18181B",
-  textMuted: "#6B7280",
-  border: "#E2DFD7",
-  primary: "#E85D2A",
-  primaryText: "#FFFFFF",
-  success: "#16A34A",
-  warning: "#D97706",
-  danger: "#DC2626",
-};
+export type { ThemeColors } from "./theme-colors";
 
-const darkColors: ThemeColors = {
-  background: "#121316",
-  surface: "#1C1E24",
-  surfaceAlt: "#262932",
-  text: "#F4F4F5",
-  textMuted: "#9CA3AF",
-  border: "#2E323D",
-  primary: "#FF6B35",
-  primaryText: "#FFFFFF",
-  success: "#22C55E",
-  warning: "#F59E0B",
-  danger: "#EF4444",
-};
+export const headingFontFamily = "RepSquadHeading";
+export const BrandFontContext = createContext(false);
+const brandHeading: TextStyle = { fontFamily: headingFontFamily, fontWeight: "normal" };
+const systemHeading: TextStyle = { fontWeight: "700" };
 
 export const spacing = {
   xs: 4,
@@ -69,6 +37,7 @@ export const radius = {
 export type Theme = {
   isDark: boolean;
   colors: ThemeColors;
+  headingStyle: TextStyle;
   spacing: typeof spacing;
   fontSize: typeof fontSize;
   radius: typeof radius;
@@ -76,9 +45,11 @@ export type Theme = {
 
 export function useTheme(): Theme {
   const isDark = useColorScheme() === "dark";
+  const brandFontLoaded = useContext(BrandFontContext);
   return {
     isDark,
     colors: isDark ? darkColors : lightColors,
+    headingStyle: brandFontLoaded ? brandHeading : systemHeading,
     spacing,
     fontSize,
     radius,

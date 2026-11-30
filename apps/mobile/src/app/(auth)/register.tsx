@@ -22,7 +22,7 @@ import { useTheme } from "@/theme";
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -61,10 +61,19 @@ export default function RegisterScreen() {
     >
       <View style={[styles.content, { gap: spacing.lg }]}>
         <View style={styles.header}>
-          <Text style={[styles.brand, { color: colors.primary, fontSize: fontSize.sm }]}>
+          <Text
+            style={[
+              styles.brand,
+              {
+                backgroundColor: colors.accent,
+                color: colors.accentText,
+                fontSize: fontSize.sm,
+              },
+            ]}
+          >
             REPSQUAD
           </Text>
-          <Text style={[styles.title, { color: colors.text, fontSize: fontSize.title }]}>
+          <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.title }]}>
             Criar conta
           </Text>
           <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: fontSize.sm }]}>
@@ -154,6 +163,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   brand: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    transform: [{ rotate: "-2deg" }],
     fontWeight: "800",
     letterSpacing: 1.5,
   },

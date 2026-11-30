@@ -11,7 +11,7 @@ type PlaceholderScreenProps = {
 };
 
 export function PlaceholderScreen({ title, description, icon }: PlaceholderScreenProps) {
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, padding: spacing.lg }]}>
@@ -27,7 +27,7 @@ export function PlaceholderScreen({ title, description, icon }: PlaceholderScree
       >
         <Ionicons name={icon} size={32} color={colors.primary} />
       </View>
-      <Text style={[styles.title, { color: colors.text, fontSize: fontSize.xl }]}>{title}</Text>
+      <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.xl }]}>{title}</Text>
       <Text style={[styles.description, { color: colors.textMuted, fontSize: fontSize.md }]}>
         {description}
       </Text>
