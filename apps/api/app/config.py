@@ -17,6 +17,9 @@ class Settings(BaseSettings):
 
     # "production" no Render; ativa as travas de segurança abaixo.
     environment: Literal["development", "production"] = "development"
+    # O próprio Render define RENDER=true em todo serviço. Serve de segunda trava: se alguém
+    # esquecer o ENVIRONMENT, a API hospedada continua recusando o segredo padrão.
+    render: bool = False
     database_url: str = "postgresql+psycopg://treinos:treinos@localhost:5432/treinos"
     jwt_secret: str = DEV_JWT_SECRET
     # Validade do token de acesso. Sem "renovar token" na v1: ao vencer, a pessoa entra de novo.
@@ -26,7 +29,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def refuse_insecure_secret_in_production(self) -> Self:
         """Com o segredo padrão (público no GitHub) ou curto, qualquer um forjaria tokens."""
-        if self.environment != "production":
+        if self.environment != "production" and not self.render:
             return self
         if self.jwt_secret == DEV_JWT_SECRET:
             raise ValueError("Em produção, defina JWT_SECRET (o valor padrão é público).")

@@ -8,6 +8,13 @@ from app.config import DEV_JWT_SECRET, Settings
 STRONG_SECRET = "x" * 32
 
 
+@pytest.fixture(autouse=True)
+def clean_environment(monkeypatch):
+    """Cada teste começa sem as variáveis da máquina (ou do CI) que mudam a configuração."""
+    for name in ("ENVIRONMENT", "RENDER", "JWT_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def make_settings(**values) -> Settings:
     """Settings sem ler o .env da máquina, para o teste não depender dele."""
     return Settings(_env_file=None, **values)
@@ -43,6 +50,20 @@ def test_production_without_jwt_secret_variable_does_not_start(monkeypatch):
 
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         make_settings()
+
+
+def test_on_render_without_environment_variable_the_default_secret_is_refused(monkeypatch):
+    """Esqueceram o ENVIRONMENT no Render: o RENDER=true que o próprio Render define já trava."""
+    monkeypatch.setenv("RENDER", "true")
+
+    with pytest.raises(ValidationError, match="JWT_SECRET"):
+        make_settings()
+
+
+def test_on_render_a_long_secret_is_accepted(monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+
+    assert make_settings(jwt_secret=STRONG_SECRET).jwt_secret == STRONG_SECRET
 
 
 def test_error_does_not_print_the_secrets():
