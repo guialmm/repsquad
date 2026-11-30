@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,8 +13,20 @@ from app.routines.ordering import assign_positions, ordered_folders, ordered_rou
 
 router = APIRouter(prefix="/routine-folders", tags=["pastas de rotinas"])
 Db = Annotated[Session, Depends(get_session)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 ResourceId = Annotated[int, Field(gt=0, le=2147483647)]
+
+
+def reject_nul(name: str) -> str:
+    if "\x00" in name:
+        raise ValueError("O nome n?o pode conter o caractere NUL.")
+    return name
+
+
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    AfterValidator(reject_nul),
+]
 
 
 class FolderInput(BaseModel):

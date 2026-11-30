@@ -63,3 +63,13 @@ def test_folder_access(auth_client, client, db, method, suffix, payload):
 
 def test_invalid_folder_name(auth_client):
     assert auth_client.post(URL, json={"name": " "}).status_code == 422
+
+
+def test_folder_name_rejects_nul_on_create_and_edit(auth_client):
+    original = create(auth_client, "Ficha")
+    detail = f"{URL}/{original['id']}"
+    data = {"name": "Ficha\x00A"}
+
+    assert auth_client.post(URL, json=data).status_code == 422
+    assert auth_client.patch(detail, json=data).status_code == 422
+    assert auth_client.get(URL).json() == [original]
