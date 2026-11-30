@@ -2,7 +2,7 @@ import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 
 import { useTheme } from "@/theme";
 
-const launchArt = require("../../assets/images/brand-launch.png");
+const launchArt = require("../../assets/images/brand-launch.jpg");
 
 export function BrandLoading() {
   const { colors, spacing } = useTheme();

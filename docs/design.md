@@ -1,6 +1,6 @@
 # Identidade visual do RepSquad
 
-O **RepSquad** usa a linguagem de um cartaz xerocado de academia. A marca combina um **R** de tinta gasta, retícula nas bordas, tipografia condensada e laranja vivo. O ícone e a abertura usam recortes da prancha aprovada. A abertura usa a arte escura com colagem, escudo e nome em recortes nos dois temas. Para ícones pequenos e na versão monocromática, o contorno do R tem prioridade sobre a textura.
+O **RepSquad** usa a linguagem de um cartaz xerocado de academia. A marca combina um **R** de tinta gasta, retícula nas bordas, tipografia condensada e laranja vivo. O ícone parte da prancha aprovada. A abertura usa a colagem escura com escudo e nome em recortes nos dois temas, com a arte restaurada e exportada em 1290 × 2796 px. Para ícones pequenos e na versão monocromática, o contorno do R tem prioridade sobre a textura.
 
 | Uso | Claro | Escuro |
 | --- | --- | --- |
@@ -31,15 +31,7 @@ Os cabeçalhos de navegação e os títulos em destaque usam **Barlow Semi Conde
 
 No botão **Entrar**, use a cor de ação como fundo e sua cor de texto correspondente. Em um card, use a superfície com texto principal para o título e texto secundário para informações complementares. Os avisos combinam cor com texto ou ícone.
 
-## Exemplo de registro de treino
-
-Na prancha de referência, **Supino reto** tem **110 kg** e **4 × 8** (séries × repetições) em números grandes sobre papel claro. O cronômetro aparece logo abaixo, com **Descanso** em grafite e **01:30** em laranja. O selo **Novo recorde** usa o mesmo acento. A textura fica nas bordas e no selo, com fundos lisos atrás dos dados.
-
-O detalhe no Histórico usa essa composição com as cargas e repetições disponíveis. Quando elas variam, o cartão mostra um intervalo. O selo indica séries marcadas como recorde e o campo de descanso mostra um traço quando o dado não existe no histórico.
-
 ## Como conferir
-
-- Rode também `npm run test:workout-card` para conferir o resumo de carga, séries e repetições.
 
 - Em `apps/mobile`, rode `npm run test:theme` para conferir o mínimo de 4,5:1 nos pares de texto usados em cada tema.
 - Abra o app no Expo Go e alterne o tema do celular. Confira os títulos, os botões e o carregamento com a marca. A abertura no Expo Go mostra a colagem completa dentro do app.

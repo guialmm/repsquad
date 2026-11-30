@@ -3,7 +3,6 @@ import type {
   ExerciseRepRecord,
   ExerciseSessionEntry,
   WorkoutRecord,
-  WorkoutSetItem,
 } from "./types";
 
 const MONTHS_PT = [
@@ -123,20 +122,4 @@ export function buildExerciseProgress(
   const repRecords = Array.from(bestByReps.values()).sort((a, b) => a.reps - b.reps);
 
   return { exerciseName, points, repRecords, history };
-}
-
-export function formatExerciseStats(sets: readonly Pick<WorkoutSetItem, "weightKg" | "reps">[]) {
-  if (sets.length === 0) return { load: "—", setsAndReps: "—" };
-
-  function formatRange(values: number[]) {
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const start = min.toLocaleString("pt-BR");
-    return min === max ? start : `${start}–${max.toLocaleString("pt-BR")}`;
-  }
-
-  return {
-    load: `${formatRange(sets.map((set) => set.weightKg))} kg`,
-    setsAndReps: `${sets.length} × ${formatRange(sets.map((set) => set.reps))}`,
-  };
 }
