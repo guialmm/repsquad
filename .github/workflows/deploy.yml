@@ -1,0 +1,88 @@
+name: Deploy
+
+# dev: sobe sozinho depois de cada CI verde na main.
+# produção: só na mão, em Actions → Deploy → Run workflow → environment "production".
+#
+# Ordem: migrações e seed no Neon → deploy hook do Render → espera o /health responder
+# com o commit novo. Se a migração falhar, o Render nem é chamado e a versão antiga
+# continua no ar. Configuração (uma vez só): README.md, seção "Deploy".
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Para onde subir
+        type: choice
+        options: [dev, production]
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Pelo workflow_run, só quando o CI da main passou (e nunca para PRs).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    name: Deploy (${{ inputs.environment || 'dev' }})
+    runs-on: ubuntu-latest
+    # Os segredos ficam no Environment do GitHub (Settings → Environments).
+    environment: ${{ inputs.environment || 'dev' }}
+    # Um deploy por ambiente de cada vez; um novo espera o anterior terminar.
+    concurrency:
+      group: deploy-${{ inputs.environment || 'dev' }}
+      cancel-in-progress: false
+    env:
+      # O commit que passou no CI (workflow_run) ou o da main (Run workflow).
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --no-dev
+
+      # URL "direta" do Neon (sem o pool): migração precisa de uma conexão só do começo ao fim.
+      - name: Migrações (para aqui se falhar)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+        run: uv run --no-sync alembic upgrade head
+
+      - name: Biblioteca de exercícios (seed; pode rodar de novo)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+        run: uv run --no-sync python -m app.seed.exercises
+
+      # ref=<commit>: o Render sobe exatamente o commit que passou no CI.
+      - name: Chama o Render
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error --output /dev/null -X POST "${DEPLOY_HOOK}&ref=${SHA}"
+
+      # O Render leva alguns minutos para construir; o grátis pode estar dormindo (~1 min).
+      - name: Espera o /health responder com o commit novo (até 10 min)
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          deadline=$((SECONDS + 600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            body=$(curl --silent --max-time 90 "${API_URL}/health" || true)
+            echo "$(date +%T) ${body:-sem resposta}"
+            if [ "$(echo "$body" | jq -r '.status + " " + (.version // "")' 2>/dev/null)" = "ok ${SHA}" ]; then
+              echo "No ar: ${SHA}"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::O /health não respondeu com o commit ${SHA} em 10 minutos. Veja os logs do deploy no Render."
+          exit 1
