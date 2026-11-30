@@ -118,6 +118,9 @@ export default function RegisterScreen() {
         ) : null}
 
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Criar conta"
+          accessibilityState={{ busy: submitting }}
           onPress={handleSubmit}
           disabled={submitting}
           style={[

@@ -23,7 +23,7 @@ export async function loadSession(): Promise<AuthSession | null> {
   if (Platform.OS === "web") return webSession;
   const raw = await SecureStore.getItemAsync(SESSION_KEY);
   if (!raw) {
-    // Older builds saved a demo session in separate keys.
+    // Versões anteriores guardavam a sessão de demonstração em chaves separadas.
     if (await SecureStore.getItemAsync(LEGACY_TOKEN_KEY)) {
       await SecureStore.deleteItemAsync(LEGACY_USER_KEY);
       await SecureStore.deleteItemAsync(LEGACY_TOKEN_KEY);
@@ -42,7 +42,7 @@ export async function loadSession(): Promise<AuthSession | null> {
       return { token: session.token, user: session.user };
     }
   } catch {
-    // A malformed local session cannot be restored.
+    // Uma sessão local inválida não pode ser restaurada.
   }
   return null;
 }

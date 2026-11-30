@@ -105,6 +105,9 @@ export default function LoginScreen() {
         ) : null}
 
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Entrar"
+          accessibilityState={{ busy: submitting }}
           onPress={handleSubmit}
           disabled={submitting}
           style={[

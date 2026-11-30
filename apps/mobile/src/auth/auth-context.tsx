@@ -67,12 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             (error instanceof Error && error.name === "AbortError") ||
             (error instanceof ApiRequestError && error.status >= 500)
           ) {
-            // Keep the last verified session available during a temporary outage.
+            // Mantém a última sessão verificada durante uma indisponibilidade temporária.
             activate(saved);
           }
         }
       } catch {
-        // If storage is unavailable, continue to the sign-in screen.
+        // Se o cofre estiver indisponível, segue para a tela de login.
       } finally {
         if (active) setIsLoading(false);
       }

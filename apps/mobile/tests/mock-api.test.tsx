@@ -19,7 +19,7 @@ test("responde 204 sem corpo, como um DELETE que deu certo", async () => {
 test("uma rota não combinada é anotada, mesmo que a tela engula o erro", async () => {
   mockApi({}); // esqueceu de combinar o GET /health
 
-  await renderScreen(<ProfileScreen />, { user: { name: "Gui", email: "gui@exemplo.com" } });
+  await renderScreen(<ProfileScreen />);
 
   // A tela trata o erro e mostra "sem conexão": olhando só a tela, o teste passaria.
   expect(await screen.findByText("API: sem conexão")).toBeOnTheScreen();
