@@ -5,12 +5,15 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.dependencies import CurrentUser
 from app.auth.schemas import LoginRequest, RegisterRequest, TokenResponse, UserOut
 from app.db import get_session
 from app.models import User
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["autenticação"])
+# /me fica fora do /auth: é "o meu usuário" (a #59, de LGPD, traz exportar e apagar).
+me_router = APIRouter(tags=["autenticação"])
 
 EMAIL_TAKEN = "Já existe uma conta com este e-mail."
 WRONG_CREDENTIALS = "E-mail ou senha incorretos."
@@ -69,3 +72,9 @@ def login(data: LoginRequest, session: Annotated[Session, Depends(get_session)])
             headers={"WWW-Authenticate": "Bearer"},
         )
     return _token_response(user)
+
+
+@me_router.get("/me", response_model=UserOut, responses={401: {"description": "Sem login"}})
+def read_me(user: CurrentUser) -> UserOut:
+    """O usuário dono do token."""
+    return UserOut(id=user.id, name=user.name, email=user.email)

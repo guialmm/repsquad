@@ -95,6 +95,36 @@
         }
       }
     },
+    "/me": {
+      "get": {
+        "tags": [
+          "autenticação"
+        ],
+        "summary": "Read Me",
+        "description": "O usuário dono do token.",
+        "operationId": "read_me_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/exercises": {
       "get": {
         "tags": [
@@ -593,6 +623,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Token do /auth/login ou /auth/register",
+        "scheme": "bearer"
       }
     }
   }

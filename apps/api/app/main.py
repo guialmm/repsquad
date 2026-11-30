@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth.router import me_router
 from app.auth.router import router as auth_router
 from app.config import settings
 from app.exercises.router import router as exercises_router
@@ -15,6 +16,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(me_router)
 app.include_router(exercises_router)
 
 
