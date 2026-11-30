@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth import rate_limit
 from app.auth.dependencies import CurrentUser
 from app.auth.schemas import (
     LoginRequest,
@@ -22,6 +23,7 @@ router = APIRouter(prefix="/auth", tags=["autenticação"])
 me_router = APIRouter(tags=["autenticação"])
 
 EMAIL_TAKEN = "Já existe uma conta com este e-mail."
+TOO_MANY_ATTEMPTS = "Muitas tentativas. Tente de novo em alguns minutos."
 WRONG_CREDENTIALS = "E-mail ou senha incorretos."
 
 # Hash de uma senha qualquer, usado quando o e-mail não existe: o login confere a senha
@@ -63,12 +65,23 @@ def register(
 @router.post(
     "/login",
     response_model=TokenResponse,
-    responses={401: {"description": WRONG_CREDENTIALS}},
+    responses={401: {"description": WRONG_CREDENTIALS}, 429: {"description": TOO_MANY_ATTEMPTS}},
 )
-def login(data: LoginRequest, session: Annotated[Session, Depends(get_session)]) -> TokenResponse:
+def login(
+    data: LoginRequest, request: Request, session: Annotated[Session, Depends(get_session)]
+) -> TokenResponse:
     """Entra com e-mail e senha. Erro único para e-mail inexistente e senha errada."""
     # E-mail inválido não vira 422: segue como "não achei", e a resposta é o mesmo 401.
     email = canonical_email(data.email)
+    ip = request.client.host if request.client else "unknown"
+    ip_counter, email_counter = rate_limit.lock_counters(
+        session, ip, email or data.email.strip().casefold()
+    )
+    now = rate_limit.login_now()
+    wait = rate_limit.retry_after(ip_counter, email_counter, now)
+    if wait:
+        raise HTTPException(429, TOO_MANY_ATTEMPTS, headers={"Retry-After": str(wait)})
+
     user = (
         session.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
         if email
@@ -77,12 +90,18 @@ def login(data: LoginRequest, session: Annotated[Session, Depends(get_session)])
 
     password_ok = verify_password(data.password, user.password_hash if user else _DUMMY_HASH)
     if user is None or not password_ok:
+        rate_limit.record_failure(ip_counter, now)
+        rate_limit.record_failure(email_counter, now)
+        session.commit()
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             WRONG_CREDENTIALS,
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return _token_response(user)
+    result = _token_response(user)
+    rate_limit.reset_email(email_counter, now)
+    session.commit()
+    return result
 
 
 @me_router.get("/me", response_model=UserOut, responses={401: {"description": "Sem login"}})
