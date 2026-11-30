@@ -5,20 +5,12 @@ from datetime import UTC, datetime
 import pytest
 
 import app.auth.router as auth_router
-from app.models import User
-from app.security import decode_access_token, hash_password
+from app.security import decode_access_token
+from tests.factories import TEST_PASSWORD
 
 EMAIL = "gui@exemplo.com"
-PASSWORD = "senha-forte-123"
+PASSWORD = TEST_PASSWORD
 WRONG_CREDENTIALS = "E-mail ou senha incorretos."
-
-
-@pytest.fixture
-def user(db) -> User:
-    user = User(name="Gui", email=EMAIL, password_hash=hash_password(PASSWORD))
-    db.add(user)
-    db.flush()
-    return user
 
 
 def login(client, email=EMAIL, password=PASSWORD):

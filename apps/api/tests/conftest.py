@@ -4,6 +4,8 @@
 - Testes de integração pedem a fixture `db` (sessão do SQLAlchemy) ou `client`
   (cliente HTTP da API). Eles rodam no Postgres de teste, cada um dentro de uma
   transação desfeita no final: um teste nunca enxerga o que o outro gravou.
+- Para rotas que pedem login: `user` (um usuário com a senha TEST_PASSWORD) e
+  `auth_client` (cliente HTTP já logado como esse `user`).
 - O banco de teste é recriado do zero e migrado com o Alembic a cada execução.
 """
 
@@ -22,6 +24,9 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_session
 from app.main import app
+from app.models import User
+from app.security import create_access_token
+from tests.factories import make_user
 
 API_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -157,3 +162,22 @@ def client(db: Session) -> Iterator[TestClient]:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+def user(db: Session) -> User:
+    """Um usuário já cadastrado, com a senha `TEST_PASSWORD` (de tests/factories.py)."""
+    return make_user(db, name="Gui", email="gui@exemplo.com")
+
+
+@pytest.fixture
+def auth_client(client: TestClient, user: User) -> Iterator[TestClient]:
+    """Cliente HTTP já logado como `user` (manda o token em toda request).
+
+    O `client` continua sem login no mesmo teste, para conferir o 401:
+
+        def test_so_o_dono_ve(auth_client, client): ...
+    """
+    headers = {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    with TestClient(app, headers=headers) as logged_in:
+        yield logged_in
