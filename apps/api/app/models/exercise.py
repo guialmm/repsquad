@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -9,14 +9,20 @@ class Exercise(TimestampMixin, Base):
     """Exercício da biblioteca.
 
     Os da base aberta free-exercise-db têm `source_id` (o `id` de lá); exercícios
-    personalizados de usuários (issue futura) terão `source_id` nulo.
+    personalizados terão `source_id` nulo e `owner_id` preenchido.
     `name` é o nome original em inglês; o nome exibido vem de `translations`.
     """
 
     __tablename__ = "exercise"
+    __table_args__ = (
+        CheckConstraint(
+            "(source_id IS NULL) <> (owner_id IS NULL)", name="ck_exercise_source_or_owner"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     source_id: Mapped[str | None] = mapped_column(String(200), unique=True)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), index=True)
     name: Mapped[str] = mapped_column(String(200))
     category: Mapped[str | None] = mapped_column(String(50))
     equipment: Mapped[str | None] = mapped_column(String(50), index=True)
