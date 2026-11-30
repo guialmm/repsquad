@@ -48,6 +48,7 @@ App (rodar dentro de `apps/mobile`):
 | Subir o app (QR code para o Expo Go) | `npx expo start` |
 | Lint | `npm run lint` |
 | Tipos | `npm run typecheck` |
+| Testes (com cobertura: o CI exige 70% nas pastas de lógica) | `npm test` / `npm run test:coverage` |
 | Dependências com falha grave (o CI confere) | `npm audit --audit-level=high` |
 | Gerar tipos da API a partir do openapi.json | `npm run gen:api` |
 | Adicionar biblioteca | `npx expo install <pacote>` (nunca `npm install <pacote>` direto: o `expo install` escolhe a versão compatível com o SDK) |
@@ -106,7 +107,7 @@ Os commits e PRs são **das pessoas do time**, não da IA. Por isso:
 Rode as verificações dos lados que você alterou e **mostre a saída** ao usuário:
 
 - API: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest`
-- App: `npm run lint`, `npm run typecheck`
+- App: `npm run lint`, `npm run typecheck`, `npm run test:coverage`
 - Se mudou a API: `uv run python -m app.export_openapi` e, no app, `npm run gen:api`. Commite o `openapi.json` e o `schema.d.ts` atualizados (o CI confere).
 
 Se algo falhar, diga o que falhou. Não diga "pronto" com teste vermelho.
@@ -116,7 +117,7 @@ Se algo falhar, diga o que falhou. Não diga "pronto" com teste vermelho.
 - **Testes obrigatórios**, conforme `docs/TESTES.md` e a seção "Testes exigidos" de cada issue:
   - regra de negócio da API (recordes, 1RM, estatísticas, importador, permissões): teste unitário escrito **antes** do código; veja ele falhar;
   - endpoint novo: teste de integração no Postgres com caminho feliz, 422, 401, acesso de outro usuário (404) e recurso inexistente (404);
-  - lógica e telas do app: teste unitário das funções e teste de componente dos estados (carregando, vazio, erro, dados);
+  - lógica e telas do app: teste unitário das funções e teste de componente dos estados (carregando, vazio, erro, dados), seguindo "Como testar o app" no `docs/TESTES.md`;
   - bug corrigido: primeiro um teste que reproduz o bug;
   - a cobertura não pode cair abaixo do mínimo do CI.
 - **Banco de dados:**

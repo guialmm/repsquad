@@ -59,7 +59,7 @@ A dificuldade é para quem nunca escreveu aquele tipo de teste. Com a infraestru
 
 **Sempre**
 - **Bug corrigido = teste que reproduz o bug**, escrito antes da correção. O teste falha sem a correção e passa com ela.
-- A **cobertura não pode cair**. O CI falha abaixo do mínimo (API: começa em 80%, meta de 85%; app: começa em 60% nas pastas de lógica, meta de 80%). O mínimo só sobe.
+- A **cobertura não pode cair**. O CI falha abaixo do mínimo (API: começa em 80%, meta de 85%; app: 70% nas pastas de lógica, meta de 80%). O mínimo só sobe.
 - Teste não depende de internet, de ordem de execução nem de horário. Datas e "agora" são fixados no teste.
 
 ## Como os testes da API usam o banco
@@ -97,6 +97,61 @@ def test_busca_encontra_pelo_sinonimo_sem_acento(client, db):
 ```
 
 Monte só os dados que o teste precisa (com as fábricas), chame a API pelo `client` e confira a resposta e, quando fizer sentido, o que ficou gravado no banco pelo `db`.
+
+## Como testar o app
+
+Rode dentro de `apps/mobile`:
+
+| O quê | Comando |
+|---|---|
+| Todos os testes | `npm test` |
+| Ficar rodando enquanto edita | `npm run test:watch` |
+| Com cobertura (o CI exige 70% nas pastas de lógica) | `npm run test:coverage` |
+
+Os testes ficam em `apps/mobile/tests/`, com o nome `algo.test.ts` (ou `.test.tsx` para tela). Nunca dentro de `src/app`: no Expo Router, todo arquivo ali vira uma tela. A cobertura conta as pastas de lógica (`src/api`, `src/auth`, `src/exercises`, `src/history`); as telas entram na #53.
+
+### Ferramentas prontas (em `apps/mobile/tests/`)
+
+| O quê | Para quê |
+|---|---|
+| `mockApi({ "GET /health": { body: {...} } })` | a API "de mentira": cada teste combina as respostas. Uma rota não combinada faz o teste falhar dizendo qual foi |
+| `mockApiOffline()` / `mockApiHanging()` | sem internet / servidor que não responde (como o Render acordando) |
+| `renderScreen(<Tela />, { user })` | renderiza com os providers do app; com `user`, a pessoa já está logada |
+| `tests/setup.ts` | o cofre de login (`expo-secure-store`) vira memória, zerada a cada teste |
+| `tests/global-setup.js` | fuso fixo em `America/Sao_Paulo`: datas dão o mesmo resultado em qualquer máquina |
+
+Os modelos para copiar são `tests/api-client.test.ts` (unitário) e `tests/profile-screen.test.tsx` (tela).
+
+### Modelo de teste de tela
+
+```tsx
+import { screen, userEvent } from "@testing-library/react-native";
+
+import ProfileScreen from "@/app/(tabs)/profile";
+
+import { mockApi, mockApiOffline } from "./helpers/mock-api";
+import { renderScreen } from "./helpers/render-screen";
+
+test("'Verificar novamente' chama a API de novo e atualiza o status", async () => {
+  const user = userEvent.setup();
+  mockApiOffline();
+  await renderScreen(<ProfileScreen />, { user: { name: "Gui", email: "gui@exemplo.com" } });
+  await screen.findByText("API: sem conexão");
+
+  mockApi({ "GET /health": { body: { status: "ok" } } });
+  await user.press(screen.getByRole("button", { name: "Verificar novamente" }));
+
+  expect(await screen.findByText("API: conectada")).toBeOnTheScreen();
+});
+```
+
+Regras da Testing Library v14 (a versão do projeto):
+
+- **Sempre `await`** no `render`, no `renderScreen`, no `userEvent` e no `fireEvent`, e o teste é `async`.
+- **Procure como a pessoa procura:** botão com `getByRole("button", { name: "..." })`, texto com `getByText`. O `testID` é o último recurso. Para o botão aparecer no `getByRole`, o `Pressable` precisa de `accessibilityRole="button"`, o que também é bom para a acessibilidade.
+- **O que aparece depois** (resposta da API) usa `findBy...`. Para conferir que algo **não** está na tela, use `queryBy...` com `.not.toBeOnTheScreen()`.
+- **Toque com `userEvent`**, que simula o toque completo (`fireEvent` só se o `userEvent` não tiver o evento).
+- Se aparecer o aviso `not configured to support act(...)`, falta um `await` ou um `findBy...` esperando a tela atualizar. Não esconda o aviso.
 
 ## Quando cada coisa roda
 
