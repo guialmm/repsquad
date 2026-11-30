@@ -6,19 +6,37 @@
  *   ...
  *   expect(api).toHaveBeenCalledTimes(1);
  *
- * Uma chamada que não está na lista faz o teste falhar com a rota no erro, para
- * ninguém ficar caçando por que a tela mostrou "erro".
+ * Uma chamada que não está na lista é rejeitada E anotada. O afterEach de tests/setup.ts
+ * reprova o teste mostrando a rota, mesmo que a tela tenha tratado o erro e mostrado
+ * "sem conexão" (senão o teste passaria com a rota errada).
+ *
+ * Resposta sem corpo (ex.: DELETE que deu certo): { status: 204 }.
  */
 import { API_URL } from "@/api/client";
 
 type FakeResponse = { status?: number; body?: unknown };
 type Routes = Record<string, FakeResponse | (() => Promise<Response>)>;
 
+// Status que, pela regra do HTTP, nunca têm corpo (o Response recusa corpo neles).
+const NO_BODY_STATUS = new Set([204, 205, 304]);
+
 function jsonResponse({ status = 200, body = {} }: FakeResponse): Response {
+  if (NO_BODY_STATUS.has(status)) {
+    return new Response(null, { status });
+  }
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+let unmatchedRequests: string[] = [];
+
+/** Devolve as chamadas que nenhum teste combinou e limpa a lista (usado no tests/setup.ts). */
+export function takeUnmatchedRequests(): string[] {
+  const taken = unmatchedRequests;
+  unmatchedRequests = [];
+  return taken;
 }
 
 function routeKey(input: RequestInfo | URL, init?: RequestInit): string {
@@ -32,6 +50,7 @@ export function mockApi(routes: Routes) {
     const key = routeKey(input, init);
     const route = routes[key];
     if (route === undefined) {
+      unmatchedRequests.push(key);
       throw new Error(`mockApi: nenhuma resposta combinada para "${key}"`);
     }
     return typeof route === "function" ? route() : jsonResponse(route);

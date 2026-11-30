@@ -1,3 +1,5 @@
+import { takeUnmatchedRequests } from "./helpers/mock-api";
+
 /**
  * Roda antes de cada arquivo de teste (configurado em "setupFilesAfterEnv" no package.json).
  *
@@ -15,3 +17,14 @@ jest.mock("expo-secure-store", () => ({
 }));
 
 beforeEach(() => mockSecureStore.clear());
+
+// Chamada à API que o teste não combinou no mockApi reprova o teste, mesmo que a tela
+// tenha tratado o erro (ex.: mostrado "sem conexão").
+afterEach(() => {
+  const unmatched = takeUnmatchedRequests();
+  if (unmatched.length > 0) {
+    throw new Error(
+      `A tela chamou rotas que o teste não combinou no mockApi: ${unmatched.join(", ")}`,
+    );
+  }
+});

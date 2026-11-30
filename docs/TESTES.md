@@ -114,7 +114,7 @@ Os testes ficam em `apps/mobile/tests/`, com o nome `algo.test.ts` (ou `.test.ts
 
 | O quê | Para quê |
 |---|---|
-| `mockApi({ "GET /health": { body: {...} } })` | a API "de mentira": cada teste combina as respostas. Uma rota não combinada faz o teste falhar dizendo qual foi |
+| `mockApi({ "GET /health": { body: {...} } })` | a API "de mentira": cada teste combina as respostas (sem corpo: `{ status: 204 }`). Uma rota não combinada reprova o teste dizendo qual foi, mesmo que a tela tenha mostrado "sem conexão" |
 | `mockApiOffline()` / `mockApiHanging()` | sem internet / servidor que não responde (como o Render acordando) |
 | `renderScreen(<Tela />, { user })` | renderiza com os providers do app; com `user`, a pessoa já está logada |
 | `tests/setup.ts` | o cofre de login (`expo-secure-store`) vira memória, zerada a cada teste |

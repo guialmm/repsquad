@@ -4,7 +4,7 @@
  */
 import { API_URL, apiFetch, getHealth, setAuthToken } from "@/api/client";
 
-import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
+import { mockApi, mockApiHanging, mockApiOffline, takeUnmatchedRequests } from "./helpers/mock-api";
 
 afterEach(() => {
   setAuthToken(null);
@@ -73,5 +73,7 @@ describe("apiFetch", () => {
     await expect(apiFetch("/rota-esquecida")).rejects.toThrow(
       'nenhuma resposta combinada para "GET /rota-esquecida"',
     );
+    // Retirada de propósito, senão o afterEach de tests/setup.ts reprova este teste.
+    expect(takeUnmatchedRequests()).toEqual(["GET /rota-esquecida"]);
   });
 });
