@@ -89,3 +89,20 @@ def test_unknown_email_still_checks_a_password(client, user, monkeypatch):
 )
 def test_invalid_body_returns_422(client, body):
     assert client.post("/auth/login", json=body).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "login_email",
+    ["gui@xn--exmplo-qta.com", "gui@exámplo.com", "GUI@EXÁMPLO.COM"],
+    ids=["punycode", "unicode", "unicode-maiusculo"],
+)
+def test_login_uses_the_same_email_normalization_as_register(client, login_email):
+    """Domínio internacional: o cadastro guarda "exámplo.com" mesmo recebendo a grafia
+    Punycode ("xn--exmplo-qta.com"). O login precisa chegar no mesmo e-mail."""
+    registered = client.post(
+        "/auth/register",
+        json={"name": "Gui", "email": "gui@xn--exmplo-qta.com", "password": PASSWORD},
+    )
+    assert registered.status_code == 201, registered.text
+
+    assert login(client, email=login_email).status_code == 200

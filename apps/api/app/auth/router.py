@@ -6,7 +6,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
-from app.auth.schemas import LoginRequest, RegisterRequest, TokenResponse, UserOut
+from app.auth.schemas import (
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserOut,
+    canonical_email,
+)
 from app.db import get_session
 from app.models import User
 from app.security import create_access_token, hash_password, verify_password
@@ -61,8 +67,13 @@ def register(
 )
 def login(data: LoginRequest, session: Annotated[Session, Depends(get_session)]) -> TokenResponse:
     """Entra com e-mail e senha. Erro único para e-mail inexistente e senha errada."""
-    email = data.email.strip().lower()
-    user = session.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
+    # E-mail inválido não vira 422: segue como "não achei", e a resposta é o mesmo 401.
+    email = canonical_email(data.email)
+    user = (
+        session.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
+        if email
+        else None
+    )
 
     password_ok = verify_password(data.password, user.password_hash if user else _DUMMY_HASH)
     if user is None or not password_ok:

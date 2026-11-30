@@ -1,11 +1,27 @@
 from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, TypeAdapter, ValidationError
 
 # Mínimo combinado com o app no PR #36. O máximo evita que alguém mande um texto
 # enorme só para ocupar o servidor calculando o hash (o Argon2 é lento de propósito).
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
+
+_email_adapter = TypeAdapter(EmailStr)
+
+
+def canonical_email(email: str) -> str | None:
+    """E-mail do jeito que fica no banco, ou None se não for um e-mail válido.
+
+    É a mesma validação do cadastro (EmailStr, que converte domínio Punycode como
+    "xn--exmplo-qta.com" para "exámplo.com") mais o minúsculo do model User. O login usa
+    esta função para chegar no mesmo valor que o cadastro gravou.
+    """
+    try:
+        return _email_adapter.validate_python(email.strip()).lower()
+    except ValidationError:
+        return None
+
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Password = Annotated[str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)]
