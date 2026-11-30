@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Response
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from app.auth.dependencies import CurrentUser
 from app.models import Exercise, Routine, RoutineExercise, RoutineSet
@@ -48,22 +48,41 @@ def _children(db: Db, routine_id: int) -> tuple[list[RoutineExercise], list[Rout
     return entries, sets
 
 
-def _details(db: Db, routine: Routine) -> RoutineOut:
-    entries, sets = _children(db, routine.id)
-    grouped: dict[int, list[SetInput]] = {}
-    for item in sets:
-        grouped.setdefault(item.routine_exercise_id, []).append(SetInput.model_validate(item))
-    return RoutineOut(
-        **RoutineSummary.model_validate(routine).model_dump(),
-        exercises=[
-            ExerciseInput(
+def _details(db: Db, owner_id: int, routine_id: int) -> RoutineOut:
+    # Uma consulta mant?m a rotina, os exerc?cios e as s?ries no mesmo snapshot.
+    rows = db.execute(
+        select(Routine, RoutineExercise, RoutineSet)
+        .outerjoin(
+            RoutineExercise,
+            and_(RoutineExercise.routine_id == Routine.id, RoutineExercise.deleted_at.is_(None)),
+        )
+        .outerjoin(
+            RoutineSet,
+            and_(
+                RoutineSet.routine_exercise_id == RoutineExercise.id,
+                RoutineSet.deleted_at.is_(None),
+            ),
+        )
+        .where(Routine.id == routine_id, Routine.owner_id == owner_id, Routine.deleted_at.is_(None))
+        .order_by(RoutineExercise.position, RoutineExercise.id, RoutineSet.position, RoutineSet.id)
+    ).all()
+    if not rows:
+        raise HTTPException(404, "Rotina n?o encontrada.")
+    exercises: dict[int, ExerciseInput] = {}
+    for _, entry, item in rows:
+        if entry is None:
+            continue
+        if entry.id not in exercises:
+            exercises[entry.id] = ExerciseInput(
                 exercise_id=entry.exercise_id,
                 superset_id=entry.superset_id,
                 rest_seconds=entry.rest_seconds,
-                sets=grouped.get(entry.id, []),
             )
-            for entry in entries
-        ],
+        if item is not None:
+            exercises[entry.id].sets.append(SetInput.model_validate(item))
+    return RoutineOut(
+        **RoutineSummary.model_validate(rows[0][0]).model_dump(),
+        exercises=list(exercises.values()),
     )
 
 
@@ -126,7 +145,7 @@ def create_routine(data: RoutineInput, db: Db, user: CurrentUser):
     db.flush()
     _add_children(db, routine.id, data.exercises)
     db.flush()
-    result = _details(db, routine)
+    result = _details(db, user.id, routine.id)
     db.commit()
     return result
 
@@ -143,7 +162,7 @@ def order_routines(data: RoutineOrder, db: Db, user: CurrentUser):
 
 @router.get("/{routine_id}", response_model=RoutineOut)
 def read_routine(routine_id: ResourceId, db: Db, user: CurrentUser):
-    return _details(db, _find(db, user.id, routine_id))
+    return _details(db, user.id, routine_id)
 
 
 @router.put("/{routine_id}", response_model=RoutineOut)
@@ -160,7 +179,7 @@ def update_routine(routine_id: ResourceId, data: RoutineInput, db: Db, user: Cur
     _remove_children(db, routine.id, datetime.now(UTC))
     _add_children(db, routine.id, data.exercises)
     db.flush()
-    result = _details(db, routine)
+    result = _details(db, user.id, routine.id)
     db.commit()
     return result
 

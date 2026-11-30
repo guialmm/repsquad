@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.models import RoutineExercise, RoutineSet
 from app.routines.schemas import valid_supersets
@@ -105,3 +105,27 @@ def test_routine_isolation_and_invalid_payloads(auth_client, client, db):
     assert auth_client.put(detail, json=body).status_code == 404
     body["exercises"][0]["superset_id"] = 1
     assert auth_client.post(URL, json=body).status_code == 422
+
+
+def test_routine_detail_reads_all_levels_in_one_query(auth_client, db):
+    exercise = make_exercise(db)
+    routine = create(
+        auth_client,
+        exercises=[{"exercise_id": exercise.id, "sets": [{"reps": 8}, {"reps": 10}]}],
+    )
+    connection = db.connection()
+    routine_queries: list[str] = []
+
+    def record_sql(conn, cursor, statement, parameters, context, executemany):
+        if "FROM routine" in statement:
+            routine_queries.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record_sql)
+    try:
+        response = auth_client.get(f"{URL}/{routine['id']}")
+    finally:
+        event.remove(connection, "before_cursor_execute", record_sql)
+
+    assert response.status_code == 200
+    assert response.json() == routine
+    assert len(routine_queries) == 1
