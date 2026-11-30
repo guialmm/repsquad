@@ -61,6 +61,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "restoreMocks": true,
     "testMatch": [
       "<rootDir>/tests/**/*.test.{ts,tsx}"
     ],
