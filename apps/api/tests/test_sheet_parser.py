@@ -120,7 +120,19 @@ def test_number_inside_the_name_is_not_taken_as_sets() -> None:
 
 @pytest.mark.parametrize(
     "line",
-    ["Supino 0x10", "Supino 4x0", f"Supino {MAX_SETS + 1}x10", f"Supino 3x{MAX_REPS + 1}"],
+    [
+        "Supino 0x10",
+        "Supino 4x0",
+        f"Supino {MAX_SETS + 1}x10",
+        f"Supino 3x{MAX_REPS + 1}",
+        # O começo ("4x8") é válido, mas a expressão inteira não: não pode virar 4x8.
+        "Supino 4x8-1000",
+        "Supino 4x8 a 1000",
+        "Supino 4x8/1000",
+        "Supino 4x12/10/0",
+        "Supino 1000x10",
+        "Supino 4 séries de 8 a 1000",
+    ],
 )
 def test_impossible_sets_or_reps_go_to_unrecognized(line: str) -> None:
     result = parse_sheet(line, INDEX)
@@ -224,12 +236,44 @@ def test_several_exercises_on_one_line_without_header() -> None:
     assert _ids(result.routines[0]) == [SUPINO, CRUCIFIXO]
 
 
-def test_comma_followed_by_a_note_stays_one_exercise() -> None:
-    result = parse_sheet("Supino 4x10, descanso 90s", INDEX)
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Supino 4x10, descanso 90s",
+        "Supino 4x10; 90s",
+        "Supino 4x10, 30kg",
+        "Supino 4x10, cadência 3-1",
+    ],
+)
+def test_comma_followed_by_a_note_stays_one_exercise(line: str) -> None:
+    result = parse_sheet(line, INDEX)
 
     assert result.unrecognized == []
     [exercise] = result.routines[0].exercises
+    assert exercise.text == line
     assert exercise.sets == _sets(4, 10)
+
+
+def test_unknown_exercise_next_to_a_known_one_goes_to_review() -> None:
+    result = parse_sheet("Treino A\nSupino 4x10, Remada improvisada", INDEX)
+
+    assert _ids(result.routines[0]) == [SUPINO]
+    assert result.routines[0].exercises[0].text == "Supino 4x10"
+    assert [(i.text, i.routine_index) for i in result.unrecognized] == [("Remada improvisada", 0)]
+
+
+def test_comma_inside_parentheses_does_not_split_the_line() -> None:
+    result = parse_sheet("Supino reto (barra, pegada média) 4x10", INDEX)
+
+    assert result.unrecognized == []
+    assert _ids(result.routines[0]) == [SUPINO]
+
+
+def test_unknown_exercise_with_sets_next_to_a_known_one_goes_to_review() -> None:
+    result = parse_sheet("Supino 4x10, Remada improvisada 3x12, descanso 60s", INDEX)
+
+    assert _ids(result.routines[0]) == [SUPINO]
+    assert [i.text for i in result.unrecognized] == ["Remada improvisada 3x12"]
 
 
 def test_header_without_exercises_is_kept_so_the_user_can_review() -> None:

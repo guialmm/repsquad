@@ -18,8 +18,11 @@ MAX_REPS = 100
 DEFAULT_ROUTINE_NAME = "Treino"
 
 # Os padrões abaixo rodam no texto já normalizado (minúsculo e sem acento: "até" vira "ate").
-# Repetições: "10", "8-10", "8 a 10", "12 ate 15". Números com até 3 dígitos.
-_NUMBER = r"(?<!\d)\d{1,3}(?!\d)"
+# Repetições: "10", "8-10", "8 a 10", "12 ate 15". Cada número é lido inteiro (nunca só o
+# começo de "1000"), e a expressão inteira é validada em `_build_sets`: se uma parte passar
+# do limite, nada é aceito, nem o "4x8" do começo de "4x8-1000".
+_NUMBER = r"(?<!\d)\d+(?!\d)"
+_MAX_DIGITS = 3
 _REPS = rf"{_NUMBER}(?:\s*(?:-|–|ate|a)\s*{_NUMBER})?"
 # "4x10", "4 x 8-10", "4×10", "3x12/10/8" (pirâmide), "3x falha", "3x ate a falha"
 _SETS_X_RE = re.compile(
@@ -38,7 +41,13 @@ _HEADER_WORD_RE = re.compile(
 # ... ou uma letra maiúscula sozinha ou seguida de separador: "A", "A - Peito", "B) Costas"
 _HEADER_LETTER_RE = re.compile(r"^[A-Z]\s*(?:[-–—:)]|$)")
 _PARENTHESES_RE = re.compile(r"\([^)]*\)")
-_ITEM_SEPARATOR_RE = re.compile(r"[,;]")
+# Vírgula ou ponto e vírgula fora de parênteses: "Supino (barra, pegada média) 4x10" é um item só.
+_ITEM_SEPARATOR_RE = re.compile(r"[,;](?![^()]*\))")
+# Anotação, não exercício: "descanso 90s", "cadência 3-1", "30kg", "90s", "1 min"
+_NOTE_RE = re.compile(
+    r"^(?:(?:descanso|intervalo|pausa|cadencia|obs|carga|tempo)\b"
+    r"|\d+(?:[.,]\d+)?\s*(?:kg|lbs?|s|seg|segundos|min|minutos)\b)"
+)
 _EDGE_PUNCTUATION = " -–—:,.;"
 
 
@@ -145,11 +154,15 @@ def parse_sheet[K](text: str, index: Mapping[str, K]) -> ParseResult[K]:
             start_routine(line.rstrip(_EDGE_PUNCTUATION))
             continue
 
-        items = _split_items(line)
-        if sum(_looks_like_exercise(item, index) for item in items) >= 2:
-            add_items(items)  # "Supino 4x10, Crucifixo 3x12"
+        # Vários trechos: "Supino 4x10, Crucifixo 3x12" ou "Supino 4x10, Remada improvisada".
+        # Cada trecho vira exercício ou vai para revisão; anotações ("descanso 90s") somem.
+        # Com um único trecho que não é anotação, a linha fica inteira:
+        # "Supino 4x10, descanso 90s".
+        relevant = [item for item in _split_items(line) if not _is_note(item)]
+        if len(relevant) >= 2 and any(_looks_like_exercise(item, index) for item in relevant):
+            add_items(relevant)
         else:
-            add_items([line])  # "Supino 4x10, descanso 90s" fica numa linha só
+            add_items([line])
 
     return result
 
@@ -158,6 +171,10 @@ def _is_header(text: str) -> bool:
     if _find_sets(normalize_search_text(text)) is not None:
         return False
     return bool(_HEADER_WORD_RE.match(normalize_search_text(text)) or _HEADER_LETTER_RE.match(text))
+
+
+def _is_note(item: str) -> bool:
+    return _NOTE_RE.match(normalize_search_text(item)) is not None
 
 
 def _split_items(text: str) -> list[str]:
@@ -210,25 +227,35 @@ def _find_sets(normalized: str) -> tuple[int, int, tuple[SetTarget, ...]] | None
     return None
 
 
+def _numbers(text: str, maximum: int) -> list[int] | None:
+    """Os números do trecho, ou None se algum for 0 ou passar do máximo."""
+    digits = re.findall(r"\d+", text)
+    if any(len(value) > _MAX_DIGITS for value in digits):
+        return None  # evita converter números gigantes
+    values = [int(value) for value in digits]
+    return values if all(1 <= value <= maximum for value in values) else None
+
+
 def _build_sets(match: re.Match[str]) -> tuple[SetTarget, ...] | None:
-    count = int(match["sets"])
-    if not 1 <= count <= MAX_SETS:
+    counts = _numbers(match["sets"], MAX_SETS)
+    if counts is None:
         return None
+    [count] = counts
     groups = match.groupdict()
 
     if groups.get("failure"):
         return tuple(SetTarget(None, None, to_failure=True) for _ in range(count))
 
     if groups.get("pyramid"):
-        values = [int(value) for value in re.findall(r"\d+", groups["pyramid"])]
-        if not all(1 <= value <= MAX_REPS for value in values):
+        values = _numbers(groups["pyramid"], MAX_REPS)
+        if values is None:
             return None
         # "4x12/10": faltou valor para as últimas séries, repete o último (12, 10, 10, 10).
         per_set = [values[min(i, len(values) - 1)] for i in range(count)]
         return tuple(SetTarget(reps, reps) for reps in per_set)
 
-    numbers = [int(value) for value in re.findall(r"\d+", groups["reps"])]
-    low, high = min(numbers), max(numbers)
-    if not (1 <= low and high <= MAX_REPS):
+    numbers = _numbers(groups["reps"], MAX_REPS)
+    if numbers is None:
         return None
+    low, high = min(numbers), max(numbers)
     return tuple(SetTarget(low, high) for _ in range(count))
