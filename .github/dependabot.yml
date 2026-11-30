@@ -27,6 +27,13 @@ updates:
       # Expo Go: essa troca é feita à mão, com `npx expo install --fix`.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # O Expo Go traz o código nativo numa versão fixa. Atualize estes pacotes
+      # junto com o SDK, via npx expo install --fix.
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "@types/react"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
     commit-message:
       prefix: chore(mobile)
 
