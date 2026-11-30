@@ -6,6 +6,8 @@ de cor: ele lê esta lista em `GET /exercises/filters` e mostra os rótulos.
 
 from enum import StrEnum
 
+IMAGE_BASE_URL = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/"
+
 
 class Muscle(StrEnum):
     CHEST = "chest"

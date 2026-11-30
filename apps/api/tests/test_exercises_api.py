@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.seed.exercises import IMAGE_BASE_URL
+from app.exercises.catalog import IMAGE_BASE_URL
 from tests.factories import make_exercise
 
 

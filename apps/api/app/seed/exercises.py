@@ -23,8 +23,6 @@ from sqlalchemy.orm import Session
 from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
 
 SOURCE_URL = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json"
-# Prefixo para montar a URL das imagens: IMAGE_BASE_URL + exercise.images[i]
-IMAGE_BASE_URL = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/"
 TRANSLATIONS_CSV = Path(__file__).resolve().parents[2] / "data" / "exercises_pt_br.csv"
 LOCALE = "pt-BR"
 

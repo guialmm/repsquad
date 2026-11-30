@@ -78,7 +78,8 @@ export interface paths {
          */
         get: operations["list_exercises_exercises_get"];
         put?: never;
-        post?: never;
+        /** Create Exercise */
+        post: operations["create_exercise_exercises_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -97,6 +98,23 @@ export interface paths {
          * @description Códigos aceitos em `muscle` e `equipment`, com o rótulo em pt-BR e o grupo da tela.
          */
         get: operations["list_filters_exercises_filters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Exercise */
+        get: operations["read_exercise_exercises__exercise_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -242,6 +260,16 @@ export interface components {
          * @enum {string}
          */
         Equipment: "barbell" | "dumbbell" | "machine" | "cable" | "body only" | "kettlebells" | "bands" | "e-z curl bar" | "medicine ball" | "exercise ball" | "foam roll" | "other";
+        /** ExerciseCreate */
+        ExerciseCreate: {
+            /** Name */
+            name: string;
+            equipment?: components["schemas"]["Equipment"] | null;
+            /** Primary Muscles */
+            primary_muscles: components["schemas"]["Muscle"][];
+            /** Secondary Muscles */
+            secondary_muscles?: components["schemas"]["Muscle"][];
+        };
         /** ExerciseFilters */
         ExerciseFilters: {
             /** Muscles */
@@ -622,6 +650,39 @@ export interface operations {
             };
         };
     };
+    create_exercise_exercises_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_filters_exercises_filters_get: {
         parameters: {
             query?: never;
@@ -638,6 +699,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseFilters"];
+                };
+            };
+        };
+    };
+    read_exercise_exercises__exercise_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
