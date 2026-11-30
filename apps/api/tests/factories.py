@@ -6,14 +6,20 @@ Uso:
 
 Cada chamada gera valores únicos (ex.: source_id), então dá para criar vários
 no mesmo teste sem bater em restrição de unicidade. Novas tabelas ganham a sua
-fábrica aqui (ex.: make_user na #4, make_routine na #8).
+fábrica aqui (ex.: make_routine na #8).
 """
 
 from itertools import count
 
 from sqlalchemy.orm import Session
 
-from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
+from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation, User
+from app.security import hash_password
+
+# Senha de todos os usuários de teste. O hash é calculado uma vez só: o Argon2 é lento
+# de propósito, e refazer a cada teste deixaria a suíte bem mais demorada.
+TEST_PASSWORD = "senha-forte-123"
+_TEST_PASSWORD_HASH = hash_password(TEST_PASSWORD)
 
 _sequence = count(1)
 
@@ -47,3 +53,14 @@ def make_exercise(
     db.add(exercise)
     db.flush()
     return exercise
+
+
+def make_user(db: Session, *, password: str | None = None, **overrides) -> User:
+    """Cria um usuário (senha TEST_PASSWORD, se não passar outra) e faz flush."""
+    n = next(_sequence)
+    data = {"name": f"Pessoa {n}", "email": f"pessoa{n}@exemplo.com"} | overrides
+    password_hash = hash_password(password) if password else _TEST_PASSWORD_HASH
+    user = User(**data, password_hash=password_hash)
+    db.add(user)
+    db.flush()
+    return user

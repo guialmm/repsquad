@@ -76,10 +76,10 @@ A dificuldade é para quem nunca escreveu aquele tipo de teste. Com a infraestru
 |---|---|
 | fixture `db` | sessão do SQLAlchemy no Postgres de teste |
 | fixture `client` | cliente HTTP da API, usando a mesma sessão `db` (o que o teste grava, a API vê) |
-| `factories.py` | `make_exercise(db, ...)` cria um registro válido mudando só o que importa no teste. Cada tabela nova ganha a sua fábrica ali |
+| fixture `user` | um usuário já cadastrado, com a senha `TEST_PASSWORD` |
+| fixture `auth_client` | cliente HTTP já logado como o `user`. No mesmo teste, o `client` continua sem login (bom para conferir o 401) |
+| `factories.py` | `make_exercise(db, ...)` e `make_user(db, ...)` criam um registro válido mudando só o que importa no teste. Cada tabela nova ganha a sua fábrica ali. Para testar "outro usuário recebe 404", crie o segundo com `make_user(db)` |
 | `test_normalize_alias_properties.py` | modelo de teste de propriedades com Hypothesis |
-
-As fixtures `user` e `auth_client` (já logado) chegam com o login (#4).
 
 ### Modelo de teste de integração
 
