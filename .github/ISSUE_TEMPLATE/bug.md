@@ -5,14 +5,27 @@ title: "bug: "
 labels: [bug]
 ---
 
-## Passos para reproduzir
+## O que aconteceu
 
-1.
+<!-- Descreva o problema. Se apareceu mensagem de erro, copie o texto. -->
 
 ## O que era esperado
 
-## O que aconteceu
+## Passo a passo para reproduzir
 
-## Celular e versão
+<!-- O que alguém precisa fazer, do começo, para ver o bug acontecer. -->
 
-<!-- Ex.: Android 15 (APK), iPhone 16 (Expo Go) -->
+1.
+2.
+3.
+
+## Celular e versão do app
+
+<!-- Ex.: Android 15 com o APK 1.2.0; iPhone 16 com o Expo Go (branch main de hoje). -->
+
+- Celular e sistema:
+- Versão do app ou como abriu (APK, Expo Go, branch):
+
+## Print ou vídeo
+
+<!-- Arraste a imagem ou o vídeo para cá. Tire dados pessoais da tela antes. -->
