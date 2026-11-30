@@ -1,4 +1,6 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// O mesmo mínimo da API (POST /auth/register): combinado no PR #36.
+export const PASSWORD_MIN_LENGTH = 8;
 
 export function validateName(name: string): string | null {
   if (!name.trim()) {
@@ -22,8 +24,8 @@ export function validatePassword(password: string): string | null {
   if (!password) {
     return "Informe sua senha.";
   }
-  if (password.length < 6) {
-    return "A senha deve ter pelo menos 6 caracteres.";
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return `A senha deve ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`;
   }
   return null;
 }
