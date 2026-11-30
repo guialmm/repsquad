@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Exercises
+         * @description Lista a biblioteca com busca por nome (pt-BR, original e sinônimos, sem ligar para
+         *     acento), filtro por músculo e por equipamento, e paginação.
+         */
+        get: operations["list_exercises_exercises_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exercises/filters": {
         parameters: {
             query?: never;
@@ -48,12 +69,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Equipment
+         * @enum {string}
+         */
+        Equipment: "barbell" | "dumbbell" | "machine" | "cable" | "body only" | "kettlebells" | "bands" | "e-z curl bar" | "medicine ball" | "exercise ball" | "foam roll" | "other";
         /** ExerciseFilters */
         ExerciseFilters: {
             /** Muscles */
             muscles: components["schemas"]["FilterOption"][];
             /** Equipment */
             equipment: components["schemas"]["FilterOption"][];
+        };
+        /** ExercisePage */
+        ExercisePage: {
+            /** Items */
+            items: components["schemas"]["ExerciseSummary"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Limit */
+            limit: number;
+        };
+        /**
+         * ExerciseSummary
+         * @description Um exercício na lista da biblioteca.
+         */
+        ExerciseSummary: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Equipment */
+            equipment: string | null;
+            /** Primary Muscles */
+            primary_muscles: string[];
+            /** Secondary Muscles */
+            secondary_muscles: string[];
+            /** Image Url */
+            image_url: string | null;
+            /** Is Custom */
+            is_custom: boolean;
         };
         /** FilterOption */
         FilterOption: {
@@ -64,6 +121,29 @@ export interface components {
             /** Group */
             group: string;
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * Muscle
+         * @enum {string}
+         */
+        Muscle: "chest" | "lats" | "middle back" | "lower back" | "traps" | "shoulders" | "biceps" | "triceps" | "forearms" | "abdominals" | "quadriceps" | "hamstrings" | "glutes" | "calves" | "adductors" | "abductors" | "neck";
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
     };
     responses: never;
     parameters: never;
@@ -73,6 +153,44 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_exercises_exercises_get: {
+        parameters: {
+            query?: {
+                /** @description Parte do nome */
+                q?: string | null;
+                /** @description Repita para vários */
+                muscle?: components["schemas"]["Muscle"][] | null;
+                /** @description Repita para vários */
+                equipment?: components["schemas"]["Equipment"][] | null;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExercisePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_filters_exercises_filters_get: {
         parameters: {
             query?: never;

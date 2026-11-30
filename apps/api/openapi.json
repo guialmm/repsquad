@@ -5,6 +5,124 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/exercises": {
+      "get": {
+        "tags": [
+          "exercícios"
+        ],
+        "summary": "List Exercises",
+        "description": "Lista a biblioteca com busca por nome (pt-BR, original e sinônimos, sem ligar para\nacento), filtro por músculo e por equipamento, e paginação.",
+        "operationId": "list_exercises_exercises_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Parte do nome",
+              "title": "Q"
+            },
+            "description": "Parte do nome"
+          },
+          {
+            "name": "muscle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Muscle"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repita para vários",
+              "title": "Muscle"
+            },
+            "description": "Repita para vários"
+          },
+          {
+            "name": "equipment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Equipment"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repita para vários",
+              "title": "Equipment"
+            },
+            "description": "Repita para vários"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExercisePage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/exercises/filters": {
       "get": {
         "tags": [
@@ -53,6 +171,24 @@
   },
   "components": {
     "schemas": {
+      "Equipment": {
+        "type": "string",
+        "enum": [
+          "barbell",
+          "dumbbell",
+          "machine",
+          "cable",
+          "body only",
+          "kettlebells",
+          "bands",
+          "e-z curl bar",
+          "medicine ball",
+          "exercise ball",
+          "foam roll",
+          "other"
+        ],
+        "title": "Equipment"
+      },
       "ExerciseFilters": {
         "properties": {
           "muscles": {
@@ -77,6 +213,101 @@
         ],
         "title": "ExerciseFilters"
       },
+      "ExercisePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ],
+        "title": "ExercisePage"
+      },
+      "ExerciseSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "equipment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment"
+          },
+          "primary_muscles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Primary Muscles"
+          },
+          "secondary_muscles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secondary Muscles"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "is_custom": {
+            "type": "boolean",
+            "title": "Is Custom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "equipment",
+          "primary_muscles",
+          "secondary_muscles",
+          "image_url",
+          "is_custom"
+        ],
+        "title": "ExerciseSummary",
+        "description": "Um exercício na lista da biblioteca."
+      },
       "FilterOption": {
         "properties": {
           "code": {
@@ -99,6 +330,82 @@
           "group"
         ],
         "title": "FilterOption"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Muscle": {
+        "type": "string",
+        "enum": [
+          "chest",
+          "lats",
+          "middle back",
+          "lower back",
+          "traps",
+          "shoulders",
+          "biceps",
+          "triceps",
+          "forearms",
+          "abdominals",
+          "quadriceps",
+          "hamstrings",
+          "glutes",
+          "calves",
+          "adductors",
+          "abductors",
+          "neck"
+        ],
+        "title": "Muscle"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }
