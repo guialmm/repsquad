@@ -60,6 +60,7 @@ export default function ProfileScreen() {
         </Text>
         {status !== "verificando" && (
           <Pressable
+            accessibilityRole="button"
             onPress={refresh}
             style={[
               styles.retryButton,
@@ -79,6 +80,7 @@ export default function ProfileScreen() {
       </View>
 
       <Pressable
+        accessibilityRole="button"
         onPress={signOut}
         style={[
           styles.logoutButton,
