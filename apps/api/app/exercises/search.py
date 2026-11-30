@@ -44,9 +44,15 @@ def display_name(exercise: Exercise) -> str:
     return _pt_name(exercise) or exercise.name
 
 
+def visible_exercises(owner_id: int | None) -> ColumnElement[bool]:
+    public = Exercise.owner_id.is_(None)
+    return public if owner_id is None else or_(public, Exercise.owner_id == owner_id)
+
+
 def search_exercises(
     session: Session,
     *,
+    owner_id: int | None = None,
     q: str | None = None,
     muscles: list[Muscle] | None = None,
     equipment: list[Equipment] | None = None,
@@ -59,7 +65,10 @@ def search_exercises(
     - `muscles`: músculo primário ou secundário em qualquer um dos códigos (OU).
     - `equipment`: qualquer um dos equipamentos (OU). Músculo e equipamento juntos: E.
     """
-    conditions: list[ColumnElement[bool]] = [Exercise.deleted_at.is_(None)]
+    conditions: list[ColumnElement[bool]] = [
+        Exercise.deleted_at.is_(None),
+        visible_exercises(owner_id),
+    ]
 
     term = normalize_search_text(q or "")
     if term:

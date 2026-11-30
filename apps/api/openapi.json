@@ -133,6 +133,12 @@
         "summary": "List Exercises",
         "description": "Lista a biblioteca com busca por nome (pt-BR, original e sinônimos, sem ligar para\nacento), filtro por músculo e por equipamento, e paginação.",
         "operationId": "list_exercises_exercises_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ],
         "parameters": [
           {
             "name": "q",
@@ -241,6 +247,50 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "exercícios"
+        ],
+        "summary": "Create Exercise",
+        "operationId": "create_exercise_exercises_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/exercises/filters": {
@@ -258,6 +308,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExerciseFilters"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exercises/{exercise_id}": {
+      "get": {
+        "tags": [
+          "exercícios"
+        ],
+        "summary": "Read Exercise",
+        "operationId": "read_exercise_exercises__exercise_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Exercise Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -878,6 +978,50 @@
           "other"
         ],
         "title": "Equipment"
+      },
+      "ExerciseCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "equipment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Equipment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "primary_muscles": {
+            "items": {
+              "$ref": "#/components/schemas/Muscle"
+            },
+            "type": "array",
+            "maxItems": 17,
+            "minItems": 1,
+            "title": "Primary Muscles"
+          },
+          "secondary_muscles": {
+            "items": {
+              "$ref": "#/components/schemas/Muscle"
+            },
+            "type": "array",
+            "maxItems": 17,
+            "title": "Secondary Muscles"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "primary_muscles"
+        ],
+        "title": "ExerciseCreate"
       },
       "ExerciseFilters": {
         "properties": {
