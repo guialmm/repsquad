@@ -94,6 +94,8 @@ jobs:
         run: npm run lint
       - name: Tipos (tsc)
         run: npm run typecheck
+      - name: Testes com cobertura (mínimo de 70% nas pastas de lógica)
+        run: npm run test:coverage -- --ci --coverageReporters=text-summary
 
   pre-commit:
     name: pre-commit

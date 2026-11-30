@@ -11,7 +11,12 @@ import {
 } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
-import { translateAuthError, validateEmail, validatePassword } from "@/auth/validation";
+import {
+  PASSWORD_MIN_LENGTH,
+  translateAuthError,
+  validateEmail,
+  validatePassword,
+} from "@/auth/validation";
 import { AuthField } from "@/components/auth-field";
 import { useTheme } from "@/theme";
 
@@ -88,7 +93,7 @@ export default function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             error={passwordError}
-            placeholder="Mínimo 6 caracteres"
+            placeholder={`Mínimo ${PASSWORD_MIN_LENGTH} caracteres`}
             secureTextEntry
           />
         </View>
