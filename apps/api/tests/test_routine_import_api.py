@@ -144,9 +144,24 @@ def test_long_routine_name_is_cut_to_the_limit(auth_client, library):
 def test_nothing_recognized_is_422_and_saves_nothing(auth_client, db, user, library):
     response = auth_client.post(URL, json={"text": "Treino A\nExercício inventado 3x10"})
 
+    # Mesmo formato do 422 de validação (HTTPValidationError do OpenAPI): `detail` é lista.
     assert response.status_code == 422
-    assert "Nenhum exercício" in response.json()["detail"]
+    assert response.json() == {
+        "detail": [
+            {
+                "loc": ["body", "text"],
+                "msg": "Nenhum exercício reconhecido na ficha.",
+                "type": "no_exercise_recognized",
+            }
+        ]
+    }
     assert _folders(db, user.id) == 0
+
+
+def test_openapi_documents_the_422_of_the_import(client):
+    responses = client.get("/openapi.json").json()["paths"][URL]["post"]["responses"]
+    schema = responses["422"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/HTTPValidationError"}
 
 
 @pytest.mark.parametrize(

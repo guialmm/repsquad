@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Response
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import and_, or_, select
 
 from app.auth.dependencies import CurrentUser
@@ -175,7 +176,17 @@ def import_sheet(data: ImportInput, db: Db, user: CurrentUser):
     """Cria uma pasta com as rotinas da ficha. O que não for reconhecido não é salvo."""
     result = read_sheet(db, user.id, data.text)
     if not any(routine.exercises for routine in result.routines):
-        raise HTTPException(422, "Nenhum exercício reconhecido na ficha.")
+        # Mesmo formato do 422 de validação (`detail` em lista, como declara o OpenAPI),
+        # para o app tratar os dois do mesmo jeito.
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("body", "text"),
+                    "msg": "Nenhum exercício reconhecido na ficha.",
+                    "type": "no_exercise_recognized",
+                }
+            ]
+        )
 
     lock_owner(db, user.id)
     folder = RoutineFolder(
