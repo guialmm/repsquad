@@ -82,6 +82,9 @@
           "401": {
             "description": "E-mail ou senha incorretos."
           },
+          "429": {
+            "description": "Muitas tentativas. Tente de novo em alguns minutos."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
