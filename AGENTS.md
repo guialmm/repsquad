@@ -129,3 +129,9 @@ Se algo falhar, diga o que falhou. Não diga "pronto" com teste vermelho.
 - **Segredos:** nunca commite `.env`. Variáveis novas vão para o `.env.example` correspondente, com um valor de exemplo e um comentário.
 - **Hevy:** use como inspiração de funcionamento, nunca copie marca, ícones, textos ou telas.
 - **Logins e senhas** (GitHub, Expo, Render etc.) são sempre feitos pela própria pessoa. Peça para ela fazer, nunca digite credenciais.
+
+## Verificações antes do commit
+
+Na raiz, rode `uv tool install pre-commit` e `pre-commit install` depois de
+instalar as dependências da API e do app. Confira todos os arquivos com
+`pre-commit run --all-files`. O CI roda o mesmo comando.

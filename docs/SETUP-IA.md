@@ -135,3 +135,19 @@ A lista completa está no `AGENTS.md`. Os mais usados:
 | Celular continua "sem conexão" mesmo com o firewall liberado | Rede Wi-Fi marcada como Pública | `Get-NetConnectionProfile`; trocar a rede para Privada (passo 4.2) |
 | `uv`, `node` ou `gh`: "comando não encontrado" logo após instalar | PATH não atualizou | Feche e abra o terminal (ou o Antigravity) |
 | Expo Go não abre o projeto | Rede da faculdade ou do trabalho bloqueia | Tente `npx expo start --tunnel` |
+
+## Verificações antes do commit
+
+Depois de instalar as dependências da API e do app, rode na raiz do repositório:
+
+```powershell
+uv tool install pre-commit
+pre-commit install
+pre-commit run --all-files
+```
+
+Ao commitar, o hook roda Ruff e ESLint, verifica fim de arquivo e espaços
+sobrando e bloqueia arquivos acima de 2 MiB e arquivos `.env`. Use
+`.env.example` para exemplos com valores fictícios. Se um hook ajustar um
+arquivo, revise a mudança, rode `git add` no arquivo e tente o commit de novo.
+O CI também roda os hooks em todos os arquivos versionados.
