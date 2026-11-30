@@ -1,0 +1,51 @@
+# Blueprint do Render: cria os dois serviços da API (dev e produção) a partir deste repo.
+# Como usar e quem configura o quê: README.md, seção "Deploy".
+#
+# O deploy NÃO sai sozinho a cada commit (autoDeployTrigger: off). Quem dispara é o
+# GitHub Actions (.github/workflows/deploy.yml): ele roda as migrações e o seed no Neon,
+# chama o deploy hook do Render e confere o /health. Se a migração falhar, nada sobe.
+#
+# Plano grátis: dorme após 15 min sem uso e leva ~1 min para acordar. As 750 h grátis
+# por mês são somadas entre os dois serviços, o que sobra porque eles dormem.
+
+services:
+  - type: web
+    name: repsquad-api-dev
+    runtime: python
+    plan: free
+    region: virginia # perto do Neon em us-east-1 (cada consulta ao banco cruza menos chão)
+    rootDir: apps/api # o Python vem do apps/api/.python-version (3.12)
+    buildCommand: uv sync --locked --no-dev
+    startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000}
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      # A URL "pooled" da branch dev do Neon. Pedida uma vez, na criação do Blueprint.
+      - key: DATABASE_URL
+        sync: false
+      # Segredo aleatório gerado pelo Render (diferente em cada serviço).
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRE_DAYS
+        value: "30"
+
+  - type: web
+    name: repsquad-api
+    runtime: python
+    plan: free
+    region: virginia
+    rootDir: apps/api
+    buildCommand: uv sync --locked --no-dev
+    startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000}
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      # A URL "pooled" da branch production do Neon.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRE_DAYS
+        value: "30"
