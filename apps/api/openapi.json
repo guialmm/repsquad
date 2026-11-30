@@ -742,6 +742,100 @@
         }
       }
     },
+    "/routines/import/preview": {
+      "post": {
+        "tags": [
+          "rotinas"
+        ],
+        "summary": "Preview Import",
+        "description": "Lê a ficha colada e mostra o que seria criado, sem gravar nada (tela de revisão).",
+        "operationId": "preview_import_routines_import_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/routines/import": {
+      "post": {
+        "tags": [
+          "rotinas"
+        ],
+        "summary": "Import Sheet",
+        "description": "Cria uma pasta com as rotinas da ficha. O que não for reconhecido não é salvo.",
+        "operationId": "import_sheet_routines_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/routines/order": {
       "put": {
         "tags": [
@@ -1317,6 +1411,132 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "ImportInput": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "folder_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Folder Name",
+            "default": "Ficha importada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ImportInput"
+      },
+      "ImportOut": {
+        "properties": {
+          "folder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FolderOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pasta criada; nula na prévia."
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedRoutine"
+            },
+            "type": "array",
+            "title": "Routines"
+          },
+          "unrecognized": {
+            "items": {
+              "$ref": "#/components/schemas/UnrecognizedItem"
+            },
+            "type": "array",
+            "title": "Unrecognized",
+            "description": "Trechos que não viraram exercício. Não são salvos."
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder",
+          "routines",
+          "unrecognized"
+        ],
+        "title": "ImportOut"
+      },
+      "ImportedExercise": {
+        "properties": {
+          "exercise_id": {
+            "type": "integer",
+            "title": "Exercise Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Nome exibido do exercício reconhecido."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Trecho da ficha que virou este exercício."
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetInput-Output"
+            },
+            "type": "array",
+            "title": "Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "name",
+          "text",
+          "sets"
+        ],
+        "title": "ImportedExercise"
+      },
+      "ImportedRoutine": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Id da rotina criada; nulo na prévia."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedExercise"
+            },
+            "type": "array",
+            "title": "Exercises"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "exercises"
+        ],
+        "title": "ImportedRoutine"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -1687,6 +1907,32 @@
         ],
         "title": "TokenResponse",
         "description": "Resposta do cadastro e do login: o app guarda o token e já entra."
+      },
+      "UnrecognizedItem": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "routine_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routine Index",
+            "description": "Posição em `routines` da rotina onde o trecho estava; nulo se antes de todas."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "routine_index"
+        ],
+        "title": "UnrecognizedItem"
       },
       "UserOut": {
         "properties": {

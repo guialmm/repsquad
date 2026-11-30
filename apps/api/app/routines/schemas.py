@@ -2,9 +2,16 @@ from decimal import Decimal
 from itertools import groupby
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
-from app.routines.folders import Name, ResourceId
+from app.routines.folders import FolderOut, Name, ResourceId, reject_nul
 
 NonNegativeInt = Annotated[int, Field(ge=0, le=2147483647)]
 
@@ -59,3 +66,45 @@ class RoutineSummary(BaseModel):
 
 class RoutineOut(RoutineSummary):
     exercises: list[ExerciseInput]
+
+
+# --- importar ficha por texto (#18) ---
+
+SheetText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000),
+    AfterValidator(reject_nul),
+]
+
+
+class ImportInput(BaseModel):
+    text: SheetText
+    folder_name: Name = "Ficha importada"
+
+
+class ImportedExercise(BaseModel):
+    exercise_id: int
+    name: str = Field(description="Nome exibido do exercício reconhecido.")
+    text: str = Field(description="Trecho da ficha que virou este exercício.")
+    sets: list[SetInput]
+
+
+class ImportedRoutine(BaseModel):
+    id: int | None = Field(description="Id da rotina criada; nulo na prévia.")
+    name: str
+    exercises: list[ImportedExercise]
+
+
+class UnrecognizedItem(BaseModel):
+    text: str
+    routine_index: int | None = Field(
+        description="Posição em `routines` da rotina onde o trecho estava; nulo se antes de todas."
+    )
+
+
+class ImportOut(BaseModel):
+    folder: FolderOut | None = Field(description="Pasta criada; nula na prévia.")
+    routines: list[ImportedRoutine]
+    unrecognized: list[UnrecognizedItem] = Field(
+        description="Trechos que não viraram exercício. Não são salvos."
+    )

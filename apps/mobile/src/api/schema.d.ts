@@ -195,6 +195,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/routines/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Import
+         * @description Lê a ficha colada e mostra o que seria criado, sem gravar nada (tela de revisão).
+         */
+        post: operations["preview_import_routines_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sheet
+         * @description Cria uma pasta com as rotinas da ficha. O que não for reconhecido não é salvo.
+         */
+        post: operations["import_sheet_routines_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/routines/order": {
         parameters: {
             query?: never;
@@ -358,6 +398,57 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ImportInput */
+        ImportInput: {
+            /** Text */
+            text: string;
+            /**
+             * Folder Name
+             * @default Ficha importada
+             */
+            folder_name: string;
+        };
+        /** ImportOut */
+        ImportOut: {
+            /** @description Pasta criada; nula na prévia. */
+            folder: components["schemas"]["FolderOut"] | null;
+            /** Routines */
+            routines: components["schemas"]["ImportedRoutine"][];
+            /**
+             * Unrecognized
+             * @description Trechos que não viraram exercício. Não são salvos.
+             */
+            unrecognized: components["schemas"]["UnrecognizedItem"][];
+        };
+        /** ImportedExercise */
+        ImportedExercise: {
+            /** Exercise Id */
+            exercise_id: number;
+            /**
+             * Name
+             * @description Nome exibido do exercício reconhecido.
+             */
+            name: string;
+            /**
+             * Text
+             * @description Trecho da ficha que virou este exercício.
+             */
+            text: string;
+            /** Sets */
+            sets: components["schemas"]["SetInput-Output"][];
+        };
+        /** ImportedRoutine */
+        ImportedRoutine: {
+            /**
+             * Id
+             * @description Id da rotina criada; nulo na prévia.
+             */
+            id: number | null;
+            /** Name */
+            name: string;
+            /** Exercises */
+            exercises: components["schemas"]["ImportedExercise"][];
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -470,6 +561,16 @@ export interface components {
              */
             token_type: string;
             user: components["schemas"]["UserOut"];
+        };
+        /** UnrecognizedItem */
+        UnrecognizedItem: {
+            /** Text */
+            text: string;
+            /**
+             * Routine Index
+             * @description Posição em `routines` da rotina onde o trecho estava; nulo se antes de todas.
+             */
+            routine_index: number | null;
         };
         /**
          * UserOut
@@ -973,6 +1074,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoutineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_import_routines_import_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_sheet_routines_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
                 };
             };
             /** @description Validation Error */
