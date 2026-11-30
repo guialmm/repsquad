@@ -1,0 +1,44 @@
+name: Auditoria semanal
+
+# As mesmas auditorias do CI, rodando sozinhas toda semana na main: uma falha
+# descoberta depois do merge aparece aqui mesmo sem ninguém abrir PR.
+# Também dá para rodar na mão: Actions → Auditoria semanal → Run workflow.
+on:
+  schedule:
+    - cron: "0 11 * * 1" # segunda-feira, 8h no horário de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Dependências sem falha conhecida (pip-audit)
+        run: |
+          uv export --frozen --format requirements.txt --no-emit-project --quiet -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 -r "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
+
+  mobile:
+    name: npm audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      # Lê só o package-lock.json: não precisa instalar nada.
+      - name: Dependências sem falha grave (npm audit)
+        run: npm audit --audit-level=high

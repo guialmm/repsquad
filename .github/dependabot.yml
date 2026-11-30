@@ -1,0 +1,42 @@
+# Dependabot: abre PRs atualizando as dependências, uma vez por semana, com tudo
+# do mesmo lado agrupado num PR só (para não encher a lista de PRs).
+# Os PRs dele passam pelo mesmo CI e pelo mesmo review que qualquer outro.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      api:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore(api)
+
+  - package-ecosystem: npm
+    directory: /apps/mobile
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      mobile:
+        patterns: ["*"]
+    ignore:
+      # Versão nova "major" (ex.: Expo SDK 54 → 55) pede migração e checagem no
+      # Expo Go: essa troca é feita à mão, com `npx expo install --fix`.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: chore(mobile)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
