@@ -15,7 +15,10 @@ from app.exercises.catalog import Equipment, Muscle
 def normalize_name(name: str) -> str:
     if "\x00" in name:
         raise ValueError("O nome não pode conter o caractere NUL.")
-    return " ".join(name.split())
+    normalized = " ".join(name.split())
+    if not normalized:
+        raise ValueError("Informe um nome para o exercício.")
+    return normalized
 
 
 class ExerciseCreate(BaseModel):

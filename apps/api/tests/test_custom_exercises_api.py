@@ -68,6 +68,7 @@ def test_create_requires_login_and_allows_repeated_names(auth_client, client):
     "invalid",
     [
         {"name": " "},
+        {"name": "\x1c"},
         {"name": "Elevação\x00lateral"},
         {"name": "a" * 201},
         {"equipment": "halter"},
