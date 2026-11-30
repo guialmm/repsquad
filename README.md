@@ -62,3 +62,48 @@ Em outro terminal:
 ```powershell
 cd apps/mobile; npm install; npx expo start
 ```
+
+## Deploy
+
+A API roda no [Render](https://render.com) e o banco no [Neon](https://neon.com), os dois no plano grátis.
+
+| Ambiente | API | Banco | Quando sobe |
+|---|---|---|---|
+| **dev** | `repsquad-api-dev` | branch `dev` do Neon | sozinho, depois de cada CI verde na `main` |
+| **produção** | `repsquad-api` | branch `production` do Neon | na mão: **Actions → Deploy → Run workflow → `production`** |
+
+O endereço de cada API aparece no painel do Render (algo como `https://repsquad-api-dev.onrender.com`). Para o app falar com a API de dev sem Docker, coloque esse endereço no `apps/mobile/.env` (veja o `.env.example`).
+
+O plano grátis **dorme** depois de 15 minutos sem uso e leva cerca de 1 minuto para acordar. O app chama o `/health` ao abrir para acordar a API.
+
+### Como um deploy funciona
+
+O workflow `.github/workflows/deploy.yml`:
+
+1. roda as migrações (`alembic upgrade head`) e o seed da biblioteca de exercícios no Neon. **Se a migração falhar, para aqui** e a versão antiga continua no ar;
+2. chama o Render (deploy hook) com o commit exato que passou no CI;
+3. espera o `/health` responder com esse commit (até 10 minutos). Se não responder, o workflow fica vermelho.
+
+Os serviços e as variáveis do Render estão no `render.yaml`. O deploy automático do Render fica desligado de propósito: quem decide é o workflow.
+
+### Configuração (uma vez só, feita pelo guialmm)
+
+Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola segredo.
+
+1. **Neon:** crie um projeto na região **AWS us-east-1**. Ele já vem com a branch `production`; crie também a branch `dev`. De cada branch, guarde duas URLs: a **pooled** (com `-pooler` no endereço, para a API) e a **direta** (sem `-pooler`, para as migrações).
+2. **Render:** **New → Blueprint**, escolha este repositório. Ele lê o `render.yaml` e cria os dois serviços. Quando pedir o `DATABASE_URL`, cole a URL **pooled** da branch certa (`dev` no `repsquad-api-dev`, `production` no `repsquad-api`). O `JWT_SECRET` é gerado pelo próprio Render.
+3. **Deploy hook:** em cada serviço do Render, **Settings → Deploy Hook**, copie a URL.
+4. **GitHub:** em **Settings → Environments**, crie `dev` e `production`. Em cada um:
+   - secret `DATABASE_URL_DIRECT`: a URL **direta** do Neon daquele ambiente;
+   - secret `RENDER_DEPLOY_HOOK`: o deploy hook daquele serviço;
+   - variable `API_URL`: o endereço da API daquele ambiente, sem `/` no final.
+
+   Em `production`, dá para marcar **Required reviewers**, para alguém aprovar antes de subir.
+5. Rode **Actions → Deploy → Run workflow → `dev`** e depois `production`. Os dois devem terminar verdes.
+6. Confira que a API enxerga o **IP real** de quem acessa (o limite de tentativas de login usa o IP): erre a senha 2 vezes em dois celulares diferentes, em redes diferentes, e confira na tabela `login_attempt` que apareceram **duas** chaves `ip:` diferentes.
+
+### Se algo der errado
+
+- **Workflow vermelho na migração:** nada subiu. Veja o log do passo "Migrações", corrija num PR e faça o merge.
+- **Workflow vermelho no `/health`:** o Render não subiu a versão nova. Veja os logs do deploy no painel do Render.
+- **Voltar para a versão anterior:** no Render, **Events → Rollback** (o plano grátis guarda os dois últimos deploys). Uma migração já aplicada **não** volta sozinha.
