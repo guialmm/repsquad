@@ -1,4 +1,5 @@
 import pytest
+from psycopg.errors import CheckViolation
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
@@ -23,6 +24,30 @@ def test_exercise_source_id_is_unique(db):
     db.add_all([make_exercise("Same_Id"), make_exercise("Same_Id")])
     with pytest.raises(IntegrityError):
         db.commit()
+
+
+@pytest.mark.parametrize("has_source_and_owner", [False, True])
+def test_exercise_requires_exactly_one_source_or_owner(db, user, has_source_and_owner):
+    exercise = Exercise(
+        name="Exercício inválido",
+        source_id="Invalid_Exercise" if has_source_and_owner else None,
+        owner_id=user.id if has_source_and_owner else None,
+    )
+    db.add(exercise)
+    with pytest.raises(IntegrityError) as error:
+        db.flush()
+
+    assert isinstance(error.value.orig, CheckViolation)
+    assert error.value.orig.diag.constraint_name == "ck_exercise_source_or_owner"
+
+
+def test_custom_exercise_can_have_owner_without_source(db, user):
+    exercise = Exercise(name="Exercício personalizado", owner_id=user.id)
+    db.add(exercise)
+    db.flush()
+
+    assert exercise.id is not None
+    assert exercise.source_id is None
 
 
 def test_exercise_has_primary_and_secondary_muscles(db):

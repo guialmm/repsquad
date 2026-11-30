@@ -21,9 +21,15 @@ def upgrade() -> None:
         "fk_exercise_owner_id_app_user", "exercise", "app_user", ["owner_id"], ["id"]
     )
     op.create_index(op.f("ix_exercise_owner_id"), "exercise", ["owner_id"])
+    op.create_check_constraint(
+        "ck_exercise_source_or_owner",
+        "exercise",
+        "(source_id IS NULL) <> (owner_id IS NULL)",
+    )
 
 
 def downgrade() -> None:
+    op.drop_constraint("ck_exercise_source_or_owner", "exercise", type_="check")
     op.drop_index(op.f("ix_exercise_owner_id"), table_name="exercise")
     op.drop_constraint("fk_exercise_owner_id_app_user", "exercise", type_="foreignkey")
     op.drop_column("exercise", "owner_id")
