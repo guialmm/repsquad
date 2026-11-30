@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#1B1B1D",
+        "backgroundColor": "#171717",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -27,12 +27,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F8F6F1",
+          "backgroundColor": "#F3F1EB",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 144,
+          "imageWidth": 200,
           "resizeMode": "contain",
           "dark": {
-            "backgroundColor": "#141416",
+            "backgroundColor": "#171717",
             "image": "./assets/images/splash-icon-dark.png"
           }
         }

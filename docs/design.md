@@ -1,17 +1,19 @@
 # Identidade visual do RepSquad
 
-A marca usa um **R** inclinado e uma perna laranja. O nome exibido no app e na tela inicial do celular é **RepSquad**.
+O **RepSquad** usa a linguagem de um cartaz xerocado de academia. A marca combina um **R** de tinta gasta, retícula nas bordas, tipografia condensada e laranja vivo. O escudo e o nome em recortes aparecem na abertura. Para ícones pequenos e na versão monocromática, o contorno do R tem prioridade sobre a textura.
 
 | Uso | Claro | Escuro |
 | --- | --- | --- |
-| Fundo da tela | `#F8F6F1` | `#141416` |
-| Superfície | `#FFFFFF` | `#1E1E22` |
-| Superfície alternativa | `#EEEAE2` | `#2B2A2F` |
-| Texto principal | `#1B1B1D` | `#FBF8F1` |
+| Fundo da tela | `#F3F1EB` | `#171717` |
+| Superfície | `#FFFCF7` | `#202020` |
+| Superfície alternativa | `#E8E5DD` | `#2B2B2B` |
+| Texto principal | `#171717` | `#FBF8F1` |
 | Texto secundário | `#595956` | `#B9B2A8` |
 | Borda | `#D6D0C5` | `#49474C` |
-| Ação principal | `#AA3F13` | `#FF9A61` |
-| Texto sobre ação principal | `#FFFFFF` | `#21120E` |
+| Ação principal | `#A63412` | `#FF682E` |
+| Texto sobre ação principal | `#FFFFFF` | `#171717` |
+| Acento da marca | `#FF682E` | `#FF682E` |
+| Texto sobre o acento | `#171717` | `#171717` |
 | Sucesso | `#17643D` | `#79D7A1` |
 | Aviso | `#865000` | `#FFC36F` |
 | Erro | `#A32C39` | `#FFA6AE` |
@@ -28,6 +30,12 @@ Os cabeçalhos de navegação e os títulos em destaque usam **Barlow Semi Conde
 | 12 | Legenda ou mensagem de validação abaixo de um campo |
 
 No botão **Entrar**, use a cor de ação como fundo e sua cor de texto correspondente. Em um card, use a superfície com texto principal para o título e texto secundário para informações complementares. Os avisos combinam cor com texto ou ícone.
+
+## Exemplo de registro de treino
+
+Na prancha de referência, **Supino reto** tem **110 kg** e **4 × 8** (séries × repetições) em números grandes sobre papel claro. O cronômetro aparece logo abaixo, com **Descanso** em grafite e **01:30** em laranja. O selo **Novo recorde** usa o mesmo acento. A textura fica nas bordas e no selo, com fundos lisos atrás dos dados.
+
+Este cartão é uma referência visual para a tela de treino ao vivo.
 
 ## Como conferir
 

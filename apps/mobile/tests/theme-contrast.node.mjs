@@ -25,5 +25,7 @@ for (const [name, colors] of [["claro", lightColors], ["escuro", darkColors]]) {
       }
     }
     assertContrast(colors, "primaryText", "primary");
+    assert.equal(colors.accent, "#FF682E");
+    assertContrast(colors, "accentText", "accent");
   });
 }

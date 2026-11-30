@@ -2,7 +2,7 @@ import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 
 import { useTheme } from "@/theme";
 
-const markSize = 144;
+const markSize = 200;
 const lightMark = require("../../assets/images/splash-icon.png");
 const darkMark = require("../../assets/images/splash-icon-dark.png");
 

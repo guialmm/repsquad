@@ -52,7 +52,16 @@ export default function LoginScreen() {
     >
       <View style={[styles.content, { gap: spacing.lg }]}>
         <View style={styles.header}>
-          <Text style={[styles.brand, { color: colors.primary, fontSize: fontSize.sm }]}>
+          <Text
+            style={[
+              styles.brand,
+              {
+                backgroundColor: colors.accent,
+                color: colors.accentText,
+                fontSize: fontSize.sm,
+              },
+            ]}
+          >
             REPSQUAD
           </Text>
           <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.title }]}>
@@ -137,6 +146,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   brand: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    transform: [{ rotate: "-2deg" }],
     fontWeight: "800",
     letterSpacing: 1.5,
   },
