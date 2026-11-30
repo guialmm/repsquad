@@ -1,0 +1,71 @@
+/**
+ * Exemplo de teste de componente (modelo para copiar nas telas).
+ *
+ * Receita:
+ * 1. combine as respostas da API com o mockApi;
+ * 2. renderize a tela com o renderScreen (já com login e status da API);
+ * 3. procure o que a pessoa vê: botões com getByRole("button", { name }), textos com
+ *    getByText, e findBy* para o que aparece depois (resposta da API);
+ * 4. toque com o userEvent (sempre com await) e confira o que mudou.
+ */
+import { screen, userEvent } from "@testing-library/react-native";
+
+import ProfileScreen from "@/app/(tabs)/profile";
+import { loadSession } from "@/auth/storage";
+
+import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
+import { renderScreen } from "./helpers/render-screen";
+
+const GUI = { name: "Gui", email: "gui@exemplo.com" };
+
+test("mostra quem está logado e a API conectada", async () => {
+  mockApi({ "GET /health": { body: { status: "ok" } } });
+
+  await renderScreen(<ProfileScreen />, { user: GUI });
+
+  expect(screen.getByText("gui@exemplo.com")).toBeOnTheScreen();
+  expect(await screen.findByText("API: conectada")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Verificar novamente" })).toBeOnTheScreen();
+});
+
+test("mostra 'sem conexão' quando a API não responde", async () => {
+  mockApiOffline();
+
+  await renderScreen(<ProfileScreen />, { user: GUI });
+
+  expect(await screen.findByText("API: sem conexão")).toBeOnTheScreen();
+});
+
+test("enquanto verifica, não mostra o botão de verificar de novo", async () => {
+  mockApiHanging();
+
+  await renderScreen(<ProfileScreen />, { user: GUI });
+
+  expect(screen.getByText("API: verificando")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Verificar novamente" })).not.toBeOnTheScreen();
+});
+
+test("'Verificar novamente' chama a API de novo e atualiza o status", async () => {
+  const user = userEvent.setup();
+  const api = mockApiOffline();
+  await renderScreen(<ProfileScreen />, { user: GUI });
+  await screen.findByText("API: sem conexão");
+
+  mockApi({ "GET /health": { body: { status: "ok" } } });
+  await user.press(screen.getByRole("button", { name: "Verificar novamente" }));
+
+  expect(await screen.findByText("API: conectada")).toBeOnTheScreen();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+test("'Sair da conta' apaga a sessão salva no celular", async () => {
+  const user = userEvent.setup();
+  mockApi({ "GET /health": { body: { status: "ok" } } });
+  await renderScreen(<ProfileScreen />, { user: GUI });
+  await screen.findByText("API: conectada");
+
+  await user.press(screen.getByRole("button", { name: "Sair da conta" }));
+
+  expect(await screen.findByText("Perfil")).toBeOnTheScreen(); // sem usuário, volta ao título padrão
+  expect(await loadSession()).toBeNull();
+});
