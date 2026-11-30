@@ -37,7 +37,9 @@ export function translateAuthError(error: unknown): string {
   }
 
   const message = error.message.toLowerCase();
-  const status = message.match(/\b[45]\d{2}\b/)?.[0];
+  const status = "status" in error && typeof error.status === "number"
+    ? String(error.status)
+    : message.match(/\b[45]\d{2}\b/)?.[0];
 
   if (status === "422") {
     return "Dados inválidos. Confira os campos e tente novamente.";
