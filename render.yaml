@@ -17,7 +17,7 @@ services:
     rootDir: apps/api # o Python vem do apps/api/.python-version (3.12)
     buildCommand: uv sync --locked --no-dev
     startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000}
-    healthCheckPath: /health
+    healthCheckPath: /ready # só aceita a versão nova se o banco responde
     autoDeployTrigger: "off"
     envVars:
       # A URL "pooled" da branch dev do Neon. Pedida uma vez, na criação do Blueprint.
@@ -37,7 +37,7 @@ services:
     rootDir: apps/api
     buildCommand: uv sync --locked --no-dev
     startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000}
-    healthCheckPath: /health
+    healthCheckPath: /ready # só aceita a versão nova se o banco responde
     autoDeployTrigger: "off"
     envVars:
       - key: ENVIRONMENT

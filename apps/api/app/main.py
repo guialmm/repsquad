@@ -1,8 +1,12 @@
-from fastapi import FastAPI
+import anyio
+from fastapi import FastAPI, HTTPException, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
+from app import db
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
 from app.config import settings
@@ -36,5 +40,35 @@ class Health(BaseModel):
 
 @app.get("/health")
 def health() -> Health:
-    """Usado pelo app para saber se a API está no ar (e para acordá-la no Render)."""
+    """Leve, sem banco: o app chama ao abrir para saber se a API está no ar e acordá-la."""
     return Health(status="ok", version=settings.render_git_commit)
+
+
+# Prazo do /ready. O health check do Render e o deploy não podem ficar presos num banco
+# que não responde (ex.: DATABASE_URL apontando para o lugar errado).
+READY_TIMEOUT_SECONDS = 3.0
+DATABASE_UNAVAILABLE = "Banco de dados indisponível."
+
+
+def _database_answers() -> None:
+    # Conexão própria, e não a sessão da requisição: se o prazo estourar, esta tentativa
+    # continua sozinha em segundo plano até desistir, sem atrapalhar o fim da requisição.
+    with db.engine.connect() as connection:
+        connection.execute(text("select 1"))
+
+
+@app.get("/ready", responses={503: {"description": DATABASE_UNAVAILABLE}})
+async def ready() -> Health:
+    """Pronta para atender: o banco responde. É o que o Render e o deploy conferem.
+
+    Sem isso, um DATABASE_URL errado passaria despercebido: o /health dá "ok" e só o
+    cadastro e o login quebram. A resposta de erro não traz detalhes do banco.
+    """
+    with anyio.move_on_after(READY_TIMEOUT_SECONDS):
+        try:
+            await anyio.to_thread.run_sync(_database_answers, abandon_on_cancel=True)
+        except SQLAlchemyError:
+            pass
+        else:
+            return Health(status="ok", version=settings.render_git_commit)
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, DATABASE_UNAVAILABLE)

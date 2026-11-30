@@ -280,9 +280,32 @@ export interface paths {
         };
         /**
          * Health
-         * @description Usado pelo app para saber se a API está no ar (e para acordá-la no Render).
+         * @description Leve, sem banco: o app chama ao abrir para saber se a API está no ar e acordá-la.
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description Pronta para atender: o banco responde. É o que o Render e o deploy conferem.
+         *
+         *     Sem isso, um DATABASE_URL errado passaria despercebido: o /health dá "ok" e só o
+         *     cadastro e o login quebram. A resposta de erro não traz detalhes do banco.
+         */
+        get: operations["ready_ready_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1305,6 +1328,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Health"];
                 };
+            };
+        };
+    };
+    ready_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description Banco de dados indisponível. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

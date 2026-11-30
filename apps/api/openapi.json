@@ -1035,7 +1035,7 @@
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "Usado pelo app para saber se a API está no ar (e para acordá-la no Render).",
+        "description": "Leve, sem banco: o app chama ao abrir para saber se a API está no ar e acordá-la.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -1047,6 +1047,28 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Ready",
+        "description": "Pronta para atender: o banco responde. É o que o Render e o deploy conferem.\n\nSem isso, um DATABASE_URL errado passaria despercebido: o /health dá \"ok\" e só o\ncadastro e o login quebram. A resposta de erro não traz detalhes do banco.",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco de dados indisponível."
           }
         }
       }
