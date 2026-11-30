@@ -99,6 +99,7 @@ Os commits e PRs são **das pessoas do time**, não da IA. Por isso:
 - **PRs pequenos**: meta de até cerca de 300 linhas alteradas, sem contar arquivos gerados (`openapi.json`, `schema.d.ts`, lockfiles). Se a tarefa for maior, divida em mais de um PR.
 - Siga o template de PR (`.github/pull_request_template.md`). A descrição é **em português simples**, com "o que mudou", "por quê" e "como testar no celular", escrita para que um iniciante em programação consiga revisar.
 - Inclua `Closes #N` com o número da issue.
+- **Todo PR pede revisão de todas as outras pessoas do time**: guialmm, LGvinagre, MarcosBertamini e PedroSouza347, menos quem abriu. O `.github/CODEOWNERS` já faz o pedido sozinho; mesmo assim, depois de abrir o PR, confira com `gh pr view N --json reviewRequests -q "[.reviewRequests[].login]"` e acrescente quem faltar com `gh pr edit N --add-reviewer <login>`. Ao abrir pelo terminal, já dá para passar todos de uma vez, por exemplo `gh pr create ... --reviewer LGvinagre,MarcosBertamini,PedroSouza347` (tire o seu próprio login da lista).
 - O merge é por squash, feito por uma pessoa depois de 1 aprovação e do CI verde. A IA **não faz merge**.
 
 ## Antes de dizer que terminou
