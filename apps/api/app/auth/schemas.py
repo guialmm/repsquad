@@ -17,6 +17,13 @@ class RegisterRequest(BaseModel):
     password: Password
 
 
+class LoginRequest(BaseModel):
+    # Sem validar o formato do e-mail nem o mínimo de 8 aqui: dado errado no login é só
+    # "e-mail ou senha incorretos" (401). O máximo continua valendo pelo custo do hash.
+    email: Annotated[str, Field(min_length=1, max_length=320)]
+    password: Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
+
+
 class UserOut(BaseModel):
     """Dados do usuário que podem sair da API (nunca a senha nem o hash)."""
 

@@ -1,0 +1,99 @@
+"""Integração: POST /auth/login (entrar com e-mail e senha)."""
+
+from datetime import UTC, datetime
+
+import pytest
+
+import app.auth.router as auth_router
+from app.models import User
+from app.security import decode_access_token, hash_password
+
+EMAIL = "gui@exemplo.com"
+PASSWORD = "senha-forte-123"
+WRONG_CREDENTIALS = "E-mail ou senha incorretos."
+
+
+@pytest.fixture
+def user(db) -> User:
+    user = User(name="Gui", email=EMAIL, password_hash=hash_password(PASSWORD))
+    db.add(user)
+    db.flush()
+    return user
+
+
+def login(client, email=EMAIL, password=PASSWORD):
+    return client.post("/auth/login", json={"email": email, "password": password})
+
+
+def test_login_returns_a_working_token_and_the_user(client, user):
+    response = login(client)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["token_type"] == "bearer"
+    assert body["user"] == {"id": user.id, "name": "Gui", "email": EMAIL}
+    assert decode_access_token(body["access_token"]) == user.id
+
+
+def test_email_is_matched_ignoring_case_and_spaces(client, user):
+    assert login(client, email="  GUI@Exemplo.com ").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("email", "password"),
+    [
+        (EMAIL, "senha-errada-123"),
+        (EMAIL, PASSWORD.upper()),  # a senha diferencia maiúsculas
+        ("ninguem@exemplo.com", PASSWORD),
+        ("nao-e-um-email", PASSWORD),
+    ],
+    ids=["senha-errada", "senha-maiuscula", "email-inexistente", "email-mal-formado"],
+)
+def test_wrong_credentials_return_401_without_saying_which_part_is_wrong(
+    client, user, email, password
+):
+    response = login(client, email=email, password=password)
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == WRONG_CREDENTIALS
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_deleted_account_cannot_log_in(client, db, user):
+    user.deleted_at = datetime.now(UTC)
+    db.flush()
+
+    response = login(client)
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == WRONG_CREDENTIALS
+
+
+def test_unknown_email_still_checks_a_password(client, user, monkeypatch):
+    """Sem isso, "e-mail não existe" responde bem mais rápido que "senha errada", e o
+    tempo de resposta contaria quem tem conta. O Argon2 roda nos dois casos."""
+    calls = []
+    original = auth_router.verify_password
+    monkeypatch.setattr(
+        auth_router, "verify_password", lambda *args: calls.append(args) or original(*args)
+    )
+
+    login(client, email="ninguem@exemplo.com")
+    login(client, password="senha-errada-123")
+
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"password": PASSWORD},
+        {"email": EMAIL},
+        {"email": "", "password": PASSWORD},
+        {"email": EMAIL, "password": ""},
+        {"email": EMAIL, "password": "x" * 129},
+    ],
+    ids=["sem-email", "sem-senha", "email-vazio", "senha-vazia", "senha-longa-demais"],
+)
+def test_invalid_body_returns_422(client, body):
+    assert client.post("/auth/login", json=body).status_code == 422

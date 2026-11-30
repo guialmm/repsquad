@@ -5,14 +5,19 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.schemas import RegisterRequest, TokenResponse, UserOut
+from app.auth.schemas import LoginRequest, RegisterRequest, TokenResponse, UserOut
 from app.db import get_session
 from app.models import User
-from app.security import create_access_token, hash_password
+from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["autenticação"])
 
 EMAIL_TAKEN = "Já existe uma conta com este e-mail."
+WRONG_CREDENTIALS = "E-mail ou senha incorretos."
+
+# Hash de uma senha qualquer, usado quando o e-mail não existe: o login confere a senha
+# do mesmo jeito, então a resposta demora o mesmo e não denuncia quem tem conta.
+_DUMMY_HASH = hash_password("senha-que-ninguem-usa")
 
 
 def _token_response(user: User) -> TokenResponse:
@@ -43,4 +48,24 @@ def register(
     except IntegrityError:  # dois cadastros com o mesmo e-mail ao mesmo tempo
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN) from None
+    return _token_response(user)
+
+
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    responses={401: {"description": WRONG_CREDENTIALS}},
+)
+def login(data: LoginRequest, session: Annotated[Session, Depends(get_session)]) -> TokenResponse:
+    """Entra com e-mail e senha. Erro único para e-mail inexistente e senha errada."""
+    email = data.email.strip().lower()
+    user = session.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
+
+    password_ok = verify_password(data.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not password_ok:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            WRONG_CREDENTIALS,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return _token_response(user)
