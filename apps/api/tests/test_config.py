@@ -6,12 +6,13 @@ from pydantic import ValidationError
 from app.config import DEV_JWT_SECRET, Settings
 
 STRONG_SECRET = "x" * 32
+NEON_URL = "postgresql+psycopg://app:senha@ep-exemplo.neon.tech/app?sslmode=require"
 
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch):
     """Cada teste começa sem as variáveis da máquina (ou do CI) que mudam a configuração."""
-    for name in ("ENVIRONMENT", "RENDER", "JWT_SECRET"):
+    for name in ("ENVIRONMENT", "RENDER", "JWT_SECRET", "DATABASE_URL"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -34,11 +35,13 @@ def test_development_accepts_the_default_secret():
 )
 def test_production_refuses_insecure_secret(secret):
     with pytest.raises(ValidationError, match="JWT_SECRET"):
-        make_settings(environment="production", jwt_secret=secret)
+        make_settings(environment="production", jwt_secret=secret, database_url=NEON_URL)
 
 
 def test_production_accepts_a_long_secret():
-    settings = make_settings(environment="production", jwt_secret=STRONG_SECRET)
+    settings = make_settings(
+        environment="production", jwt_secret=STRONG_SECRET, database_url=NEON_URL
+    )
 
     assert settings.jwt_secret == STRONG_SECRET
 
@@ -46,7 +49,7 @@ def test_production_accepts_a_long_secret():
 def test_production_without_jwt_secret_variable_does_not_start(monkeypatch):
     """O caso real do deploy: ENVIRONMENT=production e alguém esqueceu o JWT_SECRET."""
     monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.setenv("DATABASE_URL", NEON_URL)
 
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         make_settings()
@@ -55,6 +58,7 @@ def test_production_without_jwt_secret_variable_does_not_start(monkeypatch):
 def test_on_render_without_environment_variable_the_default_secret_is_refused(monkeypatch):
     """Esqueceram o ENVIRONMENT no Render: o RENDER=true que o próprio Render define já trava."""
     monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("DATABASE_URL", NEON_URL)
 
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         make_settings()
@@ -63,7 +67,26 @@ def test_on_render_without_environment_variable_the_default_secret_is_refused(mo
 def test_on_render_a_long_secret_is_accepted(monkeypatch):
     monkeypatch.setenv("RENDER", "true")
 
-    assert make_settings(jwt_secret=STRONG_SECRET).jwt_secret == STRONG_SECRET
+    settings = make_settings(jwt_secret=STRONG_SECRET, database_url=NEON_URL)
+
+    assert settings.jwt_secret == STRONG_SECRET
+
+
+@pytest.mark.parametrize(
+    "hosted", [{"environment": "production"}, {"render": True}], ids=["production", "render"]
+)
+def test_hosted_api_refuses_the_local_database_default(hosted):
+    """Esqueceram o DATABASE_URL no Render: a API não sobe tentando o Postgres local."""
+    with pytest.raises(ValidationError, match="DATABASE_URL"):
+        make_settings(jwt_secret=STRONG_SECRET, **hosted)
+
+
+def test_hosted_api_accepts_a_real_database_url():
+    settings = make_settings(
+        environment="production", jwt_secret=STRONG_SECRET, database_url=NEON_URL
+    )
+
+    assert settings.database_url == NEON_URL
 
 
 def test_error_does_not_print_the_secrets():

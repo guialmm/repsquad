@@ -1,13 +1,28 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Response
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import and_, or_, select
 
 from app.auth.dependencies import CurrentUser
-from app.models import Exercise, Routine, RoutineExercise, RoutineSet
-from app.routines.folders import Db, OrderInput, ResourceId, find_folder, lock_owner
-from app.routines.ordering import assign_positions, ordered_routines, reorder_items
-from app.routines.schemas import ExerciseInput, RoutineInput, RoutineOut, RoutineSummary, SetInput
+from app.models import Exercise, Routine, RoutineExercise, RoutineFolder, RoutineSet
+from app.routines.folders import Db, FolderOut, OrderInput, ResourceId, find_folder, lock_owner
+from app.routines.importer import read_sheet
+from app.routines.ordering import (
+    assign_positions,
+    ordered_folders,
+    ordered_routines,
+    reorder_items,
+)
+from app.routines.schemas import (
+    ExerciseInput,
+    ImportInput,
+    ImportOut,
+    RoutineInput,
+    RoutineOut,
+    RoutineSummary,
+    SetInput,
+)
 
 router = APIRouter(prefix="/routines", tags=["rotinas"])
 
@@ -146,6 +161,53 @@ def create_routine(data: RoutineInput, db: Db, user: CurrentUser):
     _add_children(db, routine.id, data.exercises)
     db.flush()
     result = _details(db, user.id, routine.id)
+    db.commit()
+    return result
+
+
+@router.post("/import/preview", response_model=ImportOut)
+def preview_import(data: ImportInput, db: Db, user: CurrentUser):
+    """Lê a ficha colada e mostra o que seria criado, sem gravar nada (tela de revisão)."""
+    return read_sheet(db, user.id, data.text)
+
+
+@router.post("/import", status_code=201, response_model=ImportOut)
+def import_sheet(data: ImportInput, db: Db, user: CurrentUser):
+    """Cria uma pasta com as rotinas da ficha. O que não for reconhecido não é salvo."""
+    result = read_sheet(db, user.id, data.text)
+    if not any(routine.exercises for routine in result.routines):
+        # Mesmo formato do 422 de validação (`detail` em lista, como declara o OpenAPI),
+        # para o app tratar os dois do mesmo jeito.
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("body", "text"),
+                    "msg": "Nenhum exercício reconhecido na ficha.",
+                    "type": "no_exercise_recognized",
+                }
+            ]
+        )
+
+    lock_owner(db, user.id)
+    folder = RoutineFolder(
+        owner_id=user.id, name=data.folder_name, position=len(ordered_folders(db, user.id))
+    )
+    db.add(folder)
+    db.flush()
+    for position, imported in enumerate(result.routines):
+        routine = Routine(
+            owner_id=user.id, name=imported.name, folder_id=folder.id, position=position
+        )
+        db.add(routine)
+        db.flush()
+        _add_children(
+            db,
+            routine.id,
+            [ExerciseInput(exercise_id=e.exercise_id, sets=e.sets) for e in imported.exercises],
+        )
+        imported.id = routine.id
+    db.flush()
+    result.folder = FolderOut.model_validate(folder)
     db.commit()
     return result
 
