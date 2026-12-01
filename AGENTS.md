@@ -137,3 +137,20 @@ Se algo falhar, diga o que falhou. Não diga "pronto" com teste vermelho.
 Na raiz, rode `uv tool install pre-commit` e `pre-commit install` depois de
 instalar as dependências da API e do app. Confira todos os arquivos com
 `pre-commit run --all-files`. O CI roda o mesmo comando.
+
+## Versões e changelog
+
+O Release Please lê os títulos dos PRs depois do squash na `main`. Use
+`fix:` para subir o patch, `feat:` para subir a versão minor e `feat!:`
+para subir a major quando houver quebra de compatibilidade.
+
+O bot abre um PR com o changelog e a nova versão de cada componente alterado.
+A API usa tags `api-vX.Y.Z` e o app usa `mobile-vX.Y.Z`. O PR atualiza
+`pyproject.toml` e `uv.lock` na API, e `package.json`, `package-lock.json`
+e `app.json` no app. O merge humano publica as releases pelo workflow.
+
+Para o PR do bot disparar o CI normalmente, o mantenedor pode configurar
+`RELEASE_PLEASE_TOKEN` com um token dedicado ao repositório, com escrita
+em Contents, Pull requests e Issues. Com o token padrão do Actions, permita
+a criação de PRs por workflows nas configurações do GitHub e confira se
+os checks do PR de release precisam ser executados manualmente.
