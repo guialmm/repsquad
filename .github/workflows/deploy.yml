@@ -5,7 +5,8 @@ name: Deploy
 #
 # Ordem: confere o commit (só a main, com CI verde, e a ponta dela) → migrações e seed
 # no Neon → deploy hook do Render → espera o /ready responder com o commit novo.
-# Se a migração falhar, o Render nem é chamado e a versão antiga continua no ar. Configuração (uma vez só): README.md, seção "Deploy".
+# Se a migração falhar, o Render nem é chamado e a versão antiga continua no ar.
+# Configuração (uma vez só): README.md, seção "Deploy".
 on:
   workflow_run:
     workflows: [CI]

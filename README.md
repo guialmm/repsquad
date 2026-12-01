@@ -85,6 +85,8 @@ O workflow `.github/workflows/deploy.yml`:
 3. chama o Render (deploy hook) com esse commit;
 4. espera o `/ready` responder com esse commit (até 10 minutos). Se não responder, o workflow fica vermelho.
 
+**Migração precisa funcionar com a versão anterior.** A migração roda antes de a versão nova subir, então por alguns minutos a versão **antiga** roda com o banco **novo**. Apagar ou renomear uma coluna que o código ainda usa derruba a API nesse intervalo. Nesse caso, faça em dois PRs: primeiro o código para de usar a coluna (e sobe), depois a migração apaga.
+
 `/health` e `/ready`: o `/health` é leve e não toca no banco (o app chama ao abrir, para acordar a API). O `/ready` só responde "ok" se o banco também responde; é ele que o Render e o deploy conferem, para um `DATABASE_URL` errado não passar despercebido.
 
 Os serviços e as variáveis do Render estão no `render.yaml`. O deploy automático do Render fica desligado de propósito: quem decide é o workflow.
@@ -104,7 +106,8 @@ Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola s
 
    Em `production`, dá para marcar **Required reviewers**, para alguém aprovar antes de subir.
 5. Rode **Actions → Deploy → Run workflow → `dev`** e depois `production`. Os dois devem terminar verdes.
-6. Confira que a API enxerga o **IP real** de quem acessa (o limite de tentativas de login usa o IP): erre a senha 2 vezes em dois celulares diferentes, em redes diferentes, e confira na tabela `login_attempt` que apareceram **duas** chaves `ip:` diferentes.
+6. Nos primeiros dias, confira que os dois serviços **dormem** quando ninguém usa (no Render, o serviço aparece como suspenso e o primeiro acesso demora ~1 min) e acompanhe o consumo de horas no Render e de computação no Neon. As horas grátis do Render (750 h/mês) são somadas entre os dois serviços, e o Neon também tem um limite mensal de computação.
+7. Confira que a API enxerga o **IP real** de quem acessa (o limite de tentativas de login usa o IP): erre a senha 2 vezes em dois celulares diferentes, em redes diferentes, e confira na tabela `login_attempt` que apareceram **duas** chaves `ip:` diferentes.
 
 ### Se algo der errado
 
