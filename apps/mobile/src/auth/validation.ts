@@ -41,6 +41,9 @@ export function translateAuthError(error: unknown): string {
     ? String(error.status)
     : message.match(/\b[45]\d{2}\b/)?.[0];
 
+  if (status === "429") {
+    return "Muitas tentativas. Tente novamente em alguns minutos.";
+  }
   if (status === "422") {
     return "Dados inválidos. Confira os campos e tente novamente.";
   }

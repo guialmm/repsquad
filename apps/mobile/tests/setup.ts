@@ -1,3 +1,5 @@
+import { setAuthToken } from "@/api/client";
+
 import { takeUnmatchedRequests } from "./helpers/mock-api";
 
 /**
@@ -16,7 +18,10 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: async (key: string) => void mockSecureStore.delete(key),
 }));
 
-beforeEach(() => mockSecureStore.clear());
+beforeEach(() => {
+  mockSecureStore.clear();
+  setAuthToken(null);
+});
 
 // Chamada à API que o teste não combinou no mockApi reprova o teste, mesmo que a tela
 // tenha tratado o erro (ex.: mostrado "sem conexão").

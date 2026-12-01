@@ -271,6 +271,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/routine-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_routine_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routine-templates/{template_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Template
+         * @description Copia o modelo para a conta: uma pasta nova com as rotinas, na ordem do modelo.
+         */
+        post: operations["use_template_routine_templates__template_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -280,9 +317,33 @@ export interface paths {
         };
         /**
          * Health
-         * @description Usado pelo app para saber se a API está no ar (e para acordá-la no Render).
+         * @description Leve, sem banco: o app chama ao abrir para saber se a API está no ar e acordá-la.
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description Pronta para atender: o banco responde. É o que o Render e o deploy conferem.
+         *
+         *     Sem isso, um DATABASE_URL errado passaria despercebido: o /health dá "ok" e só o
+         *     cadastro e o login quebram. A resposta de erro não traz detalhes do banco. Como a
+         *     sondagem funciona (uma por vez, conexão própria, prazos): app/readiness.py.
+         */
+        get: operations["ready_ready_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -397,6 +458,13 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Health */
+        Health: {
+            /** Status */
+            status: string;
+            /** Version */
+            version: string | null;
         };
         /** ImportInput */
         ImportInput: {
@@ -548,6 +616,39 @@ export interface components {
             /** Rpe */
             rpe?: string | null;
         };
+        /** TemplateExerciseOut */
+        TemplateExerciseOut: {
+            /** Source Id */
+            source_id: string;
+            /** Exercise Id */
+            exercise_id: number | null;
+            /** Name */
+            name: string;
+            /** Sets */
+            sets: number;
+            /** Reps */
+            reps: number;
+            /** Rest Seconds */
+            rest_seconds: number | null;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Routines */
+            routines: components["schemas"]["TemplateRoutineOut"][];
+        };
+        /** TemplateRoutineOut */
+        TemplateRoutineOut: {
+            /** Name */
+            name: string;
+            /** Exercises */
+            exercises: components["schemas"]["TemplateExerciseOut"][];
+        };
         /**
          * TokenResponse
          * @description Resposta do cadastro e do login: o app guarda o token e já entra.
@@ -571,6 +672,12 @@ export interface components {
              * @description Posição em `routines` da rotina onde o trecho estava; nulo se antes de todas.
              */
             routine_index: number | null;
+        };
+        /** UsedTemplateOut */
+        UsedTemplateOut: {
+            folder: components["schemas"]["FolderOut"];
+            /** Routines */
+            routines: components["schemas"]["RoutineSummary"][];
         };
         /**
          * UserOut
@@ -1281,6 +1388,71 @@ export interface operations {
             };
         };
     };
+    list_templates_routine_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    use_template_routine_templates__template_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsedTemplateOut"];
+                };
+            };
+            /** @description Rotina pronta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description A biblioteca de exercícios ainda não foi carregada no servidor. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -1296,10 +1468,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["Health"];
                 };
+            };
+        };
+    };
+    ready_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description Banco de dados indisponível. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

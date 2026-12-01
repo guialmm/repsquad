@@ -1,8 +1,23 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
-import { setAuthToken } from "@/api/client";
+import {
+  ApiRequestError,
+  getCurrentUser,
+  login,
+  register,
+  setAuthToken,
+  type AuthUser,
+} from "@/api/client";
 
-import { clearSession, loadSession, saveSession, type AuthUser } from "./storage";
+import { clearSession, loadSession, saveSession, type AuthSession } from "./storage";
 
 type AuthContextValue = {
   token: string | null;
@@ -22,73 +37,86 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => {},
 });
 
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const signingIn = useRef(false);
+
+  const activate = useCallback((next: AuthSession | null) => {
+    setAuthToken(next?.token ?? null);
+    setSession(next);
+  }, []);
 
   useEffect(() => {
     let active = true;
-    loadSession()
-      .then((session) => {
-        if (!active) return;
-        if (session) {
-          setToken(session.token);
-          setUser(session.user);
-          setAuthToken(session.token);
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
 
+    async function restoreSession() {
+      try {
+        const saved = await loadSession();
+        if (!active || !saved) return;
+
+        try {
+          const user = await getCurrentUser(saved.token);
+          if (active) activate({ token: saved.token, user });
+        } catch (error) {
+          if (!active) return;
+          if (error instanceof ApiRequestError && error.status === 401) {
+            await clearSession();
+          } else if (
+            error instanceof TypeError ||
+            (error instanceof Error && error.name === "AbortError") ||
+            (error instanceof ApiRequestError && error.status >= 500)
+          ) {
+            // Mantém a última sessão verificada durante uma indisponibilidade temporária.
+            activate(saved);
+          }
+        }
+      } catch {
+        // Se o cofre estiver indisponível, segue para a tela de login.
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }
+
+    void restoreSession();
     return () => {
       active = false;
     };
-  }, []);
+  }, [activate]);
 
-  const signIn = useCallback(async (email: string, _password: string) => {
-    // TODO(#4): substituir pelo POST real de login quando a API de auth entrar na main.
-    await delay(400);
-    const normalizedEmail = email.trim().toLowerCase();
-    const demoToken = `demo-token-${Date.now()}`;
-    const demoUser: AuthUser = {
-      name: normalizedEmail.split("@")[0] || "Atleta",
-      email: normalizedEmail,
-    };
-    await saveSession(demoToken, demoUser);
-    setAuthToken(demoToken);
-    setToken(demoToken);
-    setUser(demoUser);
-  }, []);
+  const authenticate = useCallback(async (request: () => ReturnType<typeof login>) => {
+    if (signingIn.current) throw new Error("Autenticação em andamento.");
+    signingIn.current = true;
+    try {
+      const { access_token: token, user } = await request();
+      const next = { token, user };
+      await saveSession(next);
+      activate(next);
+    } finally {
+      signingIn.current = false;
+    }
+  }, [activate]);
 
-  const signUp = useCallback(async (name: string, email: string, _password: string) => {
-    // TODO(#4): substituir pelo POST real de cadastro quando a API de auth entrar na main.
-    await delay(400);
-    const demoToken = `demo-token-${Date.now()}`;
-    const demoUser: AuthUser = {
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-    };
-    await saveSession(demoToken, demoUser);
-    setAuthToken(demoToken);
-    setToken(demoToken);
-    setUser(demoUser);
-  }, []);
+  const signIn = useCallback(
+    (email: string, password: string) => authenticate(() => login({ email: email.trim(), password })),
+    [authenticate],
+  );
+
+  const signUp = useCallback(
+    (name: string, email: string, password: string) =>
+      authenticate(() => register({ name: name.trim(), email: email.trim(), password })),
+    [authenticate],
+  );
 
   const signOut = useCallback(async () => {
     await clearSession();
-    setAuthToken(null);
-    setToken(null);
-    setUser(null);
-  }, []);
+    activate(null);
+  }, [activate]);
 
   return (
-    <AuthContext.Provider value={{ token, user, isLoading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{
+      token: session?.token ?? null, user: session?.user ?? null, isLoading, signIn, signUp, signOut,
+    }}>
       {children}
     </AuthContext.Provider>
   );

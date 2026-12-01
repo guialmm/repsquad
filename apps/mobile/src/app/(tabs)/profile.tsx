@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { API_URL } from "@/api/client";
@@ -17,6 +18,20 @@ export default function ProfileScreen() {
   const { status, refresh } = useApiHealth();
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
   const dotColor = statusColor(status, colors);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    setSignOutError(false);
+    try {
+      await signOut();
+    } catch {
+      setSignOutError(true);
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, padding: spacing.lg }]}>
@@ -79,9 +94,15 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      {signOutError ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger, textAlign: "center" }}>
+          Não foi possível sair da conta. Tente novamente.
+        </Text>
+      ) : null}
       <Pressable
         accessibilityRole="button"
-        onPress={signOut}
+        onPress={handleSignOut}
+        disabled={signingOut}
         style={[
           styles.logoutButton,
           {
@@ -92,7 +113,7 @@ export default function ProfileScreen() {
         ]}
       >
         <Text style={[styles.logoutText, { color: colors.danger, fontSize: fontSize.md }]}>
-          Sair da conta
+          {signingOut ? "Saindo…" : "Sair da conta"}
         </Text>
       </Pressable>
     </View>
