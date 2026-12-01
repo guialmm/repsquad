@@ -18,10 +18,14 @@ Um teste que passa no SQLite e quebra no Postgres não serve para nada.
 
 ## Decisão
 
-Testes de integração rodam no **Postgres de verdade** (o do Docker Compose, ou o
-`TEST_DATABASE_URL`):
+Testes de integração rodam no **Postgres de verdade**: o do Docker Compose ou, sem
+Docker, o banco apontado pelo `TEST_DATABASE_URL`. Detalhes no
+[guia de testes](../TESTES.md).
 
-- o banco de teste é recriado do zero e migrado com o Alembic a cada execução;
+- o banco de teste é **apagado e recriado do zero** e migrado com o Alembic a cada
+  execução. Por isso ele precisa ter `test` no nome (senão os testes se recusam a rodar),
+  e o `TEST_DATABASE_URL` deve apontar para um banco **dedicado e descartável**, também
+  no Neon, nunca para o banco de desenvolvimento ou de produção;
 - cada teste roda dentro de uma transação desfeita no final, então um nunca enxerga o
   que o outro gravou;
 - regras de negócio puras (1RM, parser de ficha) têm testes unitários, sem banco.

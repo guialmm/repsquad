@@ -7,9 +7,9 @@
 ## Contexto
 
 O nome natural da tabela seria `user`, mas `user` é **palavra reservada no Postgres**:
-`SELECT * FROM user` devolve o usuário conectado ao banco, não a tabela. Daria para usar
-aspas (`"user"`) em toda consulta, mas é fácil esquecer, e o erro confunde quem está
-começando.
+`SELECT * FROM user` dá erro de sintaxe, e `SELECT user` devolve o usuário conectado ao
+banco, não um dado da tabela. Daria para usar aspas (`"user"`) em toda consulta, mas é
+fácil esquecer, e o erro confunde quem está começando.
 
 ## Decisão
 

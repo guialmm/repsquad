@@ -26,7 +26,11 @@ App em **React Native com Expo** e TypeScript, com o **Expo Router** para a nave
 - Os recursos importantes (cronômetro de descanso, treino sem internet, notificações
   locais) funcionam melhor no nativo do que numa PWA.
 - **Só bibliotecas compatíveis com o Expo Go** podem entrar, senão o iPhone para de
-  conseguir testar. O CI confere isso desde o #102.
+  conseguir testar. Desde o #102, o CI roda `npx expo install --check`, mas ele só
+  confere se as **versões** batem com o SDK. Uma biblioteca nova que precise de um módulo
+  nativo que o Expo Go não tem passa nesse check e mesmo assim quebra no iPhone. Por
+  isso a compatibilidade de biblioteca nova com o Expo Go é confirmada **no review**,
+  pela documentação do Expo ou testando no Expo Go.
 - Bibliotecas novas entram com `npx expo install`, que escolhe a versão certa para o SDK.
 - Navegação e algumas bibliotecas são diferentes das do React web.
 - Usar o app na academia pelo iPhone fica fora da v1.
