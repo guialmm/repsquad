@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { FlyerHeading } from "@/components/flyer-heading";
 import { useExercises } from "@/exercises/exercises-context";
 import { useTheme } from "@/theme";
 
@@ -29,7 +30,8 @@ export default function ExerciseDetailScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.container, { padding: spacing.lg, gap: spacing.lg }]}
     >
-      <Stack.Screen options={{ title: exercise.name }} />
+      <Stack.Screen options={{ title: "Exercício" }} />
+      <FlyerHeading title={exercise.name} subtitle={exercise.equipment} compact />
 
       {exercise.imageUrl ? (
         <Image
@@ -55,33 +57,22 @@ export default function ExerciseDetailScreen() {
         </View>
       )}
 
-      <View style={{ gap: spacing.xs }}>
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.xl }]}>
-            {exercise.name}
-          </Text>
-          {exercise.isCustom ? (
-            <View
-              style={[
-                styles.badge,
-                {
-                  backgroundColor: colors.surfaceAlt,
-                  borderRadius: radius.full,
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: 4,
-                },
-              ]}
-            >
-              <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontWeight: "700" }}>
-                Personalizado
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <Text style={{ color: colors.textMuted, fontSize: fontSize.md }}>
-          Equipamento: {exercise.equipment}
+      {exercise.isCustom ? (
+        <Text
+          style={[
+            styles.badge,
+            {
+              backgroundColor: colors.accent,
+              color: colors.accentText,
+              fontSize: fontSize.xs,
+              paddingHorizontal: spacing.sm,
+              paddingVertical: 4,
+            },
+          ]}
+        >
+          Personalizado
         </Text>
-      </View>
+      ) : null}
 
       <View
         style={[
@@ -95,7 +86,7 @@ export default function ExerciseDetailScreen() {
           },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fontSize.md }]}>
+        <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
           Músculos trabalhados
         </Text>
         <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
@@ -127,7 +118,7 @@ export default function ExerciseDetailScreen() {
             },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fontSize.md }]}>
+          <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
             Execução
           </Text>
           {exercise.instructions.map((step, index) => (
@@ -162,22 +153,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  title: {
-    fontWeight: "700",
-  },
   badge: {
     alignSelf: "flex-start",
   },
   card: {
     borderWidth: 1,
-  },
-  sectionTitle: {
-    fontWeight: "700",
   },
 });

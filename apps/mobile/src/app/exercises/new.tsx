@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AuthField } from "@/components/auth-field";
+import { FlyerHeading } from "@/components/flyer-heading";
 import { FilterChips } from "@/components/filter-chips";
 import { useExercises } from "@/exercises/exercises-context";
 import {
@@ -51,7 +52,8 @@ export default function NewExerciseScreen() {
       contentContainerStyle={[styles.container, { padding: spacing.lg, gap: spacing.lg }]}
       keyboardShouldPersistTaps="handled"
     >
-      <Stack.Screen options={{ title: "Novo exercício" }} />
+      <Stack.Screen options={{ title: "Exercícios" }} />
+      <FlyerHeading title="Novo exercício" compact />
 
       <AuthField
         label="Nome do exercício"
@@ -90,13 +92,13 @@ export default function NewExerciseScreen() {
         style={[
           styles.saveButton,
           {
-            backgroundColor: colors.primary,
+            backgroundColor: colors.accent,
             borderRadius: radius.md,
             paddingVertical: spacing.md,
           },
         ]}
       >
-        <Text style={[styles.saveButtonText, { color: colors.primaryText, fontSize: fontSize.md }]}>
+        <Text style={[styles.saveButtonText, { color: colors.accentText, fontSize: fontSize.md }]}>
           Salvar exercício
         </Text>
       </Pressable>
