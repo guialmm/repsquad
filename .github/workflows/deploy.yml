@@ -87,27 +87,50 @@ jobs:
       run:
         working-directory: apps/api
     steps:
+      # O job "check" roda antes da fila e da aprovação do Environment. Se a main andou
+      # enquanto este deploy esperava, este commit já ficou velho: pula (o mais novo sobe).
+      - name: O commit ainda é a ponta da main?
+        id: fresh
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          main_sha=$(gh api "repos/${REPO}/commits/main" --jq .sha)
+          if [ "$main_sha" != "$SHA" ]; then
+            echo "::notice::A main andou para ${main_sha} enquanto este deploy esperava. Pulando ${SHA}."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.fresh.outputs.go == 'true'
         with:
           ref: ${{ env.SHA }}
       - uses: astral-sh/setup-uv@v7
+        if: steps.fresh.outputs.go == 'true'
         with:
           python-version: "3.12"
       - run: uv sync --locked --no-dev
+        if: steps.fresh.outputs.go == 'true'
 
       # URL "direta" do Neon (sem o pool): migração precisa de uma conexão só do começo ao fim.
       - name: Migrações (para aqui se falhar)
+        if: steps.fresh.outputs.go == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
         run: uv run --no-sync alembic upgrade head
 
       - name: Biblioteca de exercícios (seed; pode rodar de novo)
+        if: steps.fresh.outputs.go == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
         run: uv run --no-sync python -m app.seed.exercises
 
       # ref=<commit>: o Render sobe exatamente o commit que passou no CI.
       - name: Chama o Render
+        if: steps.fresh.outputs.go == 'true'
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: curl --fail --silent --show-error --output /dev/null -X POST "${DEPLOY_HOOK}&ref=${SHA}"
@@ -115,6 +138,7 @@ jobs:
       # /ready: só responde "ok" se o banco também responde (DATABASE_URL certo no Render).
       # O Render leva alguns minutos para construir; o grátis pode estar dormindo (~1 min).
       - name: Espera o /ready responder com o commit novo (até 10 min)
+        if: steps.fresh.outputs.go == 'true'
         env:
           API_URL: ${{ vars.API_URL }}
         run: |
