@@ -1,4 +1,4 @@
-import type { Exercise, ExerciseFilters } from "./types";
+import type { Exercise, ExerciseCatalog, ExerciseFilters, ExercisePage, ExerciseSummary } from "./types";
 
 export const DEFAULT_PAGE_SIZE = 20;
 
@@ -34,26 +34,52 @@ export function filterExercises(exercises: Exercise[], filters: ExerciseFilters)
   });
 }
 
-export function paginateExercises(
-  exercises: Exercise[],
-  page: number,
-  pageSize: number = DEFAULT_PAGE_SIZE,
-): Exercise[] {
-  const safePage = Math.max(1, page);
-  return exercises.slice(0, safePage * pageSize);
+export function getFilterGroups(options: ExerciseCatalog["muscles"]): string[] {
+  return [...new Set(options.map(({ group }) => group))];
 }
 
 export function buildExerciseQueryParams(
   filters: ExerciseFilters,
+  catalog: ExerciseCatalog,
   page: number = 1,
   pageSize: number = DEFAULT_PAGE_SIZE,
-): Record<string, string> {
-  const params: Record<string, string> = {
-    page: String(Math.max(1, page)),
-    limit: String(pageSize),
-  };
-  if (filters.search.trim()) params.q = filters.search.trim();
-  if (filters.muscle) params.muscle = filters.muscle;
-  if (filters.equipment) params.equipment = filters.equipment;
+): URLSearchParams {
+  const params = new URLSearchParams();
+  params.set("page", String(Math.max(1, Math.trunc(page))));
+  params.set("limit", String(Math.min(100, Math.max(1, Math.trunc(pageSize)))));
+
+  const search = filters.search.trim();
+  if (search) params.set("q", search);
+
+  for (const option of catalog.muscles) {
+    if (option.group === filters.muscle) params.append("muscle", option.code);
+  }
+  for (const option of catalog.equipment) {
+    if (option.group === filters.equipment) params.append("equipment", option.code);
+  }
   return params;
+}
+
+export function hasMoreExercises({ page, limit, total }: Pick<ExercisePage, "page" | "limit" | "total">) {
+  return page * limit < total;
+}
+
+export function toExercise(item: ExerciseSummary, catalog: ExerciseCatalog): Exercise {
+  function muscleLabels(codes: readonly string[]) {
+    return [...new Set(codes.map((code) =>
+      catalog.muscles.find((option) => option.code === code)?.label ?? code
+    ))];
+  }
+
+  return {
+    id: String(item.id),
+    name: item.name,
+    equipment: catalog.equipment.find((option) => option.code === item.equipment)?.label
+      ?? item.equipment
+      ?? "Não informado",
+    primaryMuscles: muscleLabels(item.primary_muscles),
+    secondaryMuscles: muscleLabels(item.secondary_muscles),
+    imageUrl: item.image_url ?? undefined,
+    isCustom: item.is_custom,
+  };
 }

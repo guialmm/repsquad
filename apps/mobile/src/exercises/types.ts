@@ -1,3 +1,9 @@
+import type { components } from "@/api/schema";
+
+export type ExerciseCatalog = components["schemas"]["ExerciseFilters"];
+export type ExercisePage = components["schemas"]["ExercisePage"];
+export type ExerciseSummary = components["schemas"]["ExerciseSummary"];
+
 export const MUSCLE_GROUPS = [
   "Peito",
   "Costas",
@@ -22,9 +28,9 @@ export type Equipment = (typeof EQUIPMENT_LIST)[number];
 export type Exercise = {
   id: string;
   name: string;
-  equipment: Equipment;
-  primaryMuscles: MuscleGroup[];
-  secondaryMuscles: MuscleGroup[];
+  equipment: string;
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
   imageUrl?: string;
   isCustom: boolean;
   instructions?: string[];
@@ -32,6 +38,6 @@ export type Exercise = {
 
 export type ExerciseFilters = {
   search: string;
-  muscle: MuscleGroup | null;
-  equipment: Equipment | null;
+  muscle: string | null;
+  equipment: string | null;
 };
