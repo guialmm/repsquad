@@ -11,6 +11,7 @@ from app.errors import validation_error_without_input
 from app.exercises.router import router as exercises_router
 from app.routines.folders import router as routine_folders_router
 from app.routines.router import router as routines_router
+from app.routines.templates_router import router as routine_templates_router
 
 app = FastAPI(title="RepSquad API")
 app.add_exception_handler(RequestValidationError, validation_error_without_input)
@@ -27,6 +28,7 @@ app.include_router(me_router)
 app.include_router(exercises_router)
 app.include_router(routine_folders_router)
 app.include_router(routines_router)
+app.include_router(routine_templates_router)
 
 
 class Health(BaseModel):

@@ -1032,6 +1032,92 @@
         }
       }
     },
+    "/routine-templates": {
+      "get": {
+        "tags": [
+          "rotinas prontas"
+        ],
+        "summary": "List Templates",
+        "operationId": "list_templates_routine_templates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Templates Routine Templates Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/routine-templates/{template_id}/use": {
+      "post": {
+        "tags": [
+          "rotinas prontas"
+        ],
+        "summary": "Use Template",
+        "description": "Copia o modelo para a conta: uma pasta nova com as rotinas, na ordem do modelo.",
+        "operationId": "use_template_routine_templates__template_id__use_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Template Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsedTemplateOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Rotina pronta não encontrada."
+          },
+          "503": {
+            "description": "A biblioteca de exercícios ainda não foi carregada no servidor."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1928,6 +2014,110 @@
         "type": "object",
         "title": "SetInput"
       },
+      "TemplateExerciseOut": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sets": {
+            "type": "integer",
+            "title": "Sets"
+          },
+          "reps": {
+            "type": "integer",
+            "title": "Reps"
+          },
+          "rest_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "exercise_id",
+          "name",
+          "sets",
+          "reps",
+          "rest_seconds"
+        ],
+        "title": "TemplateExerciseOut"
+      },
+      "TemplateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateRoutineOut"
+            },
+            "type": "array",
+            "title": "Routines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "routines"
+        ],
+        "title": "TemplateOut"
+      },
+      "TemplateRoutineOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateExerciseOut"
+            },
+            "type": "array",
+            "title": "Exercises"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "exercises"
+        ],
+        "title": "TemplateRoutineOut"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -1976,6 +2166,26 @@
           "routine_index"
         ],
         "title": "UnrecognizedItem"
+      },
+      "UsedTemplateOut": {
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/FolderOut"
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/RoutineSummary"
+            },
+            "type": "array",
+            "title": "Routines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder",
+          "routines"
+        ],
+        "title": "UsedTemplateOut"
       },
       "UserOut": {
         "properties": {
