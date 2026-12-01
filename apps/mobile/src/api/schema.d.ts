@@ -303,7 +303,8 @@ export interface paths {
          * @description Pronta para atender: o banco responde. É o que o Render e o deploy conferem.
          *
          *     Sem isso, um DATABASE_URL errado passaria despercebido: o /health dá "ok" e só o
-         *     cadastro e o login quebram. A resposta de erro não traz detalhes do banco.
+         *     cadastro e o login quebram. A resposta de erro não traz detalhes do banco. Como a
+         *     sondagem funciona (uma por vez, conexão própria, prazos): app/readiness.py.
          */
         get: operations["ready_ready_get"];
         put?: never;
