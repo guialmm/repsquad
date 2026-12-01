@@ -109,7 +109,16 @@ test.each(flows)("$button aguarda a API, guarda o token e abre a sessão", async
   expect(await loadSession()).toEqual(saved);
 });
 
-test.each(flows)("$button mostra o erro em português e reabilita o botão", async ({
+test.each([
+  ...flows,
+  {
+    button: "Entrar",
+    method: "POST /auth/login",
+    registering: false,
+    status: 429,
+    error: "Muitas tentativas. Tente novamente em alguns minutos.",
+  },
+])("$button mostra o erro em português e reabilita o botão", async ({
   button, method, registering, status, error,
 }) => {
   mockApi({ ...health, [method]: { status } });
