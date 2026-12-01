@@ -6,6 +6,15 @@ Uso (dentro de apps/api, com o banco rodando e as migrações aplicadas):
 
 Rodar de novo é seguro: nada é duplicado, só o que mudou é atualizado.
 Os nomes em pt-BR e os sinônimos vêm de data/exercises_pt_br.csv, se o arquivo existir.
+
+A base é baixada de um commit fixo (SOURCE_COMMIT), não da branch main dela, para o que
+o seed importa não mudar sozinho. data/free_exercise_db_ids.txt guarda os ids dessa
+mesma versão, e os testes conferem com ele, sem rede, que as rotinas prontas e o CSV só
+usam exercícios que existem. Para atualizar a base:
+
+1. troque SOURCE_COMMIT pelo commit novo da yuhonas/free-exercise-db;
+2. rode `uv run python -m app.seed.exercises --write-ids` (baixa e regrava a lista);
+3. rode `uv run pytest` e confira o que saiu ou mudou na lista.
 """
 
 import argparse
@@ -22,8 +31,12 @@ from sqlalchemy.orm import Session
 
 from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
 
-SOURCE_URL = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json"
-TRANSLATIONS_CSV = Path(__file__).resolve().parents[2] / "data" / "exercises_pt_br.csv"
+SOURCE_COMMIT = "f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5"  # yuhonas/free-exercise-db, 2026-09-27
+SOURCE_URL = f"https://raw.githubusercontent.com/yuhonas/free-exercise-db/{SOURCE_COMMIT}/dist/exercises.json"
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+TRANSLATIONS_CSV = DATA_DIR / "exercises_pt_br.csv"
+SOURCE_IDS = DATA_DIR / "free_exercise_db_ids.txt"
+_COMMIT_LINE = "# free-exercise-db commit "
 LOCALE = "pt-BR"
 
 # Campos copiados da fonte como estão: (campo no model, campo no JSON)
@@ -59,6 +72,22 @@ def load_source(source: str) -> list[dict]:
         with urllib.request.urlopen(source, timeout=60) as response:  # noqa: S310
             return json.load(response)
     return json.loads(Path(source).read_text(encoding="utf-8"))
+
+
+def write_source_ids(records: list[dict], commit: str, path: Path = SOURCE_IDS) -> None:
+    """Grava os ids da base (um por linha, em ordem), com o commit na primeira linha."""
+    ids = sorted({record["id"] for record in records})
+    Path(path).write_text(
+        "\n".join([f"{_COMMIT_LINE}{commit}", *ids]) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
+def load_source_ids(path: Path = SOURCE_IDS) -> tuple[str, set[str]]:
+    """Lê a lista versionada: (commit da base, ids dos exercícios)."""
+    first, *ids = Path(path).read_text(encoding="utf-8").splitlines()
+    if not first.startswith(_COMMIT_LINE):
+        raise ValueError(f"{path}: a primeira linha precisa dizer o commit da base.")
+    return first.removeprefix(_COMMIT_LINE), {i.strip() for i in ids if i.strip()}
 
 
 def normalize_alias(alias: str) -> str:
@@ -173,11 +202,24 @@ def main() -> None:
     parser.add_argument(
         "--translations", default=str(TRANSLATIONS_CSV), help="CSV com nomes pt-BR e sinônimos"
     )
+    parser.add_argument(
+        "--write-ids",
+        action="store_true",
+        help=f"só regrava {SOURCE_IDS.name} com os ids da base (não mexe no banco)",
+    )
     args = parser.parse_args()
+    if args.write_ids and args.source != SOURCE_URL:
+        # A lista leva SOURCE_COMMIT no cabeçalho: os ids precisam vir desse mesmo commit.
+        parser.error("--write-ids só funciona com a base fixada (SOURCE_URL), sem --source.")
+
+    records = load_source(args.source)
+    if args.write_ids:
+        write_source_ids(records, SOURCE_COMMIT)
+        print(f"{len(records)} ids gravados em {SOURCE_IDS} (commit {SOURCE_COMMIT}).")
+        return
 
     from app.db import SessionLocal
 
-    records = load_source(args.source)
     translations_path = Path(args.translations)
     translations = load_translations(translations_path) if translations_path.exists() else {}
     if not translations:
