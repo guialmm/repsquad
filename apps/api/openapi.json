@@ -1054,7 +1054,7 @@
     "/ready": {
       "get": {
         "summary": "Ready",
-        "description": "Pronta para atender: o banco responde. É o que o Render e o deploy conferem.\n\nSem isso, um DATABASE_URL errado passaria despercebido: o /health dá \"ok\" e só o\ncadastro e o login quebram. A resposta de erro não traz detalhes do banco.",
+        "description": "Pronta para atender: o banco responde. É o que o Render e o deploy conferem.\n\nSem isso, um DATABASE_URL errado passaria despercebido: o /health dá \"ok\" e só o\ncadastro e o login quebram. A resposta de erro não traz detalhes do banco. Como a\nsondagem funciona (uma por vez, conexão própria, prazos): app/readiness.py.",
         "operationId": "ready_ready_get",
         "responses": {
           "200": {

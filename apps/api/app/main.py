@@ -1,12 +1,9 @@
-import anyio
 from fastapi import FastAPI, HTTPException, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
 
-from app import db
+from app import readiness
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
 from app.config import settings
@@ -51,25 +48,14 @@ READY_TIMEOUT_SECONDS = 3.0
 DATABASE_UNAVAILABLE = "Banco de dados indisponível."
 
 
-def _database_answers() -> None:
-    # Conexão própria, e não a sessão da requisição: se o prazo estourar, esta tentativa
-    # continua sozinha em segundo plano até desistir, sem atrapalhar o fim da requisição.
-    with db.engine.connect() as connection:
-        connection.execute(text("select 1"))
-
-
 @app.get("/ready", responses={503: {"description": DATABASE_UNAVAILABLE}})
 async def ready() -> Health:
     """Pronta para atender: o banco responde. É o que o Render e o deploy conferem.
 
     Sem isso, um DATABASE_URL errado passaria despercebido: o /health dá "ok" e só o
-    cadastro e o login quebram. A resposta de erro não traz detalhes do banco.
+    cadastro e o login quebram. A resposta de erro não traz detalhes do banco. Como a
+    sondagem funciona (uma por vez, conexão própria, prazos): app/readiness.py.
     """
-    with anyio.move_on_after(READY_TIMEOUT_SECONDS):
-        try:
-            await anyio.to_thread.run_sync(_database_answers, abandon_on_cancel=True)
-        except SQLAlchemyError:
-            pass
-        else:
-            return Health(status="ok", version=settings.render_git_commit)
+    if await readiness.database_is_ready(READY_TIMEOUT_SECONDS):
+        return Health(status="ok", version=settings.render_git_commit)
     raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, DATABASE_UNAVAILABLE)
