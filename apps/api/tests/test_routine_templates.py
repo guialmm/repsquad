@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.routines.templates import TEMPLATES_JSON, all_templates, load_templates
-from app.seed.exercises import TRANSLATIONS_CSV, load_translations
+from app.seed.exercises import TRANSLATIONS_CSV, load_source_ids, load_translations
 
 VALID = {
     "id": "abc-iniciante",
@@ -34,16 +34,23 @@ def test_the_file_has_the_four_templates_of_the_issue() -> None:
     assert all_templates() == tuple(load_templates())
 
 
-def test_every_exercise_of_the_file_exists_in_the_library() -> None:
-    library = load_translations(TRANSLATIONS_CSV)
-    missing = {
+def _template_ids() -> set[str]:
+    return {
         exercise.source_id
         for template in load_templates()
         for routine in template.routines
         for exercise in routine.exercises
-        if exercise.source_id not in library
     }
-    assert missing == set()
+
+
+def test_every_exercise_of_the_file_exists_in_the_base_the_seed_imports() -> None:
+    """A lista versionada vem da mesma versão (commit) da base que o seed baixa."""
+    _commit, catalog = load_source_ids()
+    assert _template_ids() - catalog == set()
+
+
+def test_every_exercise_of_the_file_has_a_name_in_portuguese() -> None:
+    assert _template_ids() - load_translations(TRANSLATIONS_CSV).keys() == set()
 
 
 def test_every_routine_has_exercises_and_sensible_sets() -> None:
