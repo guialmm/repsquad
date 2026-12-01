@@ -1,18 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { FlyerHeading } from "@/components/flyer-heading";
 import { FilterChips } from "@/components/filter-chips";
+import { FlyerHeading } from "@/components/flyer-heading";
 import { useExercises } from "@/exercises/exercises-context";
-import { filterExercises } from "@/exercises/filters";
-import {
-  EQUIPMENT_LIST,
-  MUSCLE_GROUPS,
-  type Equipment,
-  type MuscleGroup,
-} from "@/exercises/types";
+import { filterExercises, getFilterGroups } from "@/exercises/filters";
+import { EQUIPMENT_LIST, MUSCLE_GROUPS } from "@/exercises/types";
+import { useExerciseLibrary } from "@/exercises/use-exercise-library";
 import { useTheme } from "@/theme";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -23,18 +19,24 @@ export default function ExercisesScreen() {
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
-  const [equipment, setEquipment] = useState<Equipment | null>(null);
+  const [muscle, setMuscle] = useState<string | null>(null);
+  const [equipment, setEquipment] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchInput), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const filtered = useMemo(
-    () => filterExercises(exercises, { search: debouncedSearch, muscle, equipment }),
-    [exercises, debouncedSearch, muscle, equipment],
+  const filters = { search: debouncedSearch, muscle, equipment };
+  const library = useExerciseLibrary(filters);
+  const localItems = filterExercises(
+    library.usingExamples ? exercises : exercises.filter((exercise) => exercise.isCustom),
+    filters,
   );
+  const items = [...localItems, ...(library.page?.items ?? [])];
+  const total = localItems.length + (library.page?.total ?? 0);
+  const muscleOptions = library.catalog ? getFilterGroups(library.catalog.muscles) : MUSCLE_GROUPS;
+  const equipmentOptions = library.catalog ? getFilterGroups(library.catalog.equipment) : EQUIPMENT_LIST;
 
   const hasActiveFilters = Boolean(searchInput || muscle || equipment);
 
@@ -48,7 +50,7 @@ export default function ExercisesScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
-        data={filtered}
+        data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
         keyboardShouldPersistTaps="handled"
@@ -71,6 +73,8 @@ export default function ExercisesScreen() {
                 <TextInput
                   value={searchInput}
                   onChangeText={setSearchInput}
+                  accessibilityLabel="Buscar exercício"
+                  maxLength={100}
                   placeholder="Buscar exercício..."
                   placeholderTextColor={colors.textMuted}
                   style={[styles.searchInput, { color: colors.text, fontSize: fontSize.md }]}
@@ -102,13 +106,13 @@ export default function ExercisesScreen() {
             </View>
 
             <FilterChips
-              options={MUSCLE_GROUPS}
+              options={muscleOptions}
               selected={muscle}
               onSelect={setMuscle}
               allLabel="Todos os músculos"
             />
             <FilterChips
-              options={EQUIPMENT_LIST}
+              options={equipmentOptions}
               selected={equipment}
               onSelect={setEquipment}
               allLabel="Todos os equipamentos"
@@ -117,7 +121,7 @@ export default function ExercisesScreen() {
             {hasActiveFilters ? (
               <View style={styles.filterStatusRow}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
-                  {filtered.length} {filtered.length === 1 ? "exercício" : "exercícios"}
+                  {library.loading ? "Buscando…" : `${total} ${total === 1 ? "exercício" : "exercícios"}`}
                 </Text>
                 <Pressable onPress={clearFilters} hitSlop={8}>
                   <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontWeight: "700" }}>
@@ -126,9 +130,36 @@ export default function ExercisesScreen() {
                 </Pressable>
               </View>
             ) : null}
+            {library.usingExamples ? (
+              <View style={styles.filterStatusRow}>
+                <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
+                  Biblioteca indisponível. Exibindo exercícios de exemplo.
+                </Text>
+                <Pressable accessibilityRole="button" onPress={library.retry} hitSlop={8}>
+                  <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontWeight: "700" }}>
+                    Tentar novamente
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         }
-        ListEmptyComponent={
+        ListFooterComponent={library.hasMore ? (
+          <View style={[styles.empty, { padding: spacing.md }]}>
+            {library.loadingMore ? (
+              <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando exercícios" />
+            ) : (
+              <Pressable accessibilityRole="button" onPress={library.loadMore} hitSlop={8}>
+                <Text style={{ color: colors.primary, fontSize: fontSize.sm, fontWeight: "700" }}>
+                  {library.pageError ? "Falha ao carregar. Tentar novamente" : "Carregar mais"}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        ) : undefined}
+        ListEmptyComponent={library.loading ? (
+          <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando exercícios" />
+        ) : (
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="barbell-outline" size={32} color={colors.textMuted} />
             <Text style={[styles.emptyText, { color: colors.textMuted, fontSize: fontSize.md }]}>
@@ -153,7 +184,7 @@ export default function ExercisesScreen() {
               </Pressable>
             ) : null}
           </View>
-        }
+        )}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push({ pathname: "/exercises/[id]", params: { id: item.id } })}
@@ -192,7 +223,7 @@ export default function ExercisesScreen() {
                 ) : null}
               </View>
               <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
-                {item.primaryMuscles.join(", ")} · {item.equipment}
+                {[item.primaryMuscles.join(", "), item.equipment].filter(Boolean).join(" · ")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
