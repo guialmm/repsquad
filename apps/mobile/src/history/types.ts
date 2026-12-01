@@ -17,7 +17,6 @@ export type WorkoutRecord = {
   title: string;
   startedAt: string;
   durationSeconds: number;
-  totalVolumeKg: number;
   exercises: WorkoutExerciseItem[];
 };
 

@@ -49,9 +49,18 @@ export function formatDuration(seconds: number): string {
   return `${hours}h ${pad2(minutes)}min`;
 }
 
+type SetLoad = Pick<WorkoutSetItem, "weightKg" | "reps">;
+
+export function calculateVolumeLoadKg(sets: readonly SetLoad[]): number {
+  return sets.reduce((total, set) => total + set.weightKg * set.reps, 0);
+}
+
+export function calculateWorkoutVolumeKg(exercises: readonly { sets: readonly SetLoad[] }[]): number {
+  return exercises.reduce((total, exercise) => total + calculateVolumeLoadKg(exercise.sets), 0);
+}
+
 export function formatVolumeKg(volumeKg: number): string {
-  const rounded = Math.round(volumeKg);
-  return `${rounded.toLocaleString("pt-BR")} kg`;
+  return `${volumeKg.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`;
 }
 
 export function calculateEstimated1RM(weightKg: number, reps: number): number {
@@ -125,7 +134,7 @@ export function buildExerciseProgress(
   return { exerciseName, points, repRecords, history };
 }
 
-export function formatExerciseStats(sets: readonly Pick<WorkoutSetItem, "weightKg" | "reps">[]) {
+export function formatExerciseStats(sets: readonly SetLoad[]) {
   if (sets.length === 0) return { load: "—", setsAndReps: "—" };
 
   function formatRange(values: number[]) {

@@ -2,8 +2,11 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { FlyerHeading } from "@/components/flyer-heading";
 import {
   calculateEstimated1RM,
+  calculateVolumeLoadKg,
+  calculateWorkoutVolumeKg,
   formatDuration,
   formatExerciseStats,
   formatVolumeKg,
@@ -12,6 +15,7 @@ import {
 import { SAMPLE_WORKOUTS } from "@/history/sample-data";
 import type { WorkoutExerciseItem } from "@/history/types";
 import { useTheme } from "@/theme";
+import { darkColors, lightColors } from "@/theme-colors";
 
 const workoutCollage = require("../../../assets/images/workout-collage.png");
 
@@ -39,7 +43,8 @@ export default function WorkoutDetailScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
     >
-      <Stack.Screen options={{ title: workout.title }} />
+      <Stack.Screen options={{ title: "Treino registrado" }} />
+      <FlyerHeading title={workout.title} subtitle={formatWorkoutDate(workout.startedAt)} compact />
 
       <View
         style={[
@@ -53,9 +58,6 @@ export default function WorkoutDetailScreen() {
           },
         ]}
       >
-        <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
-          {formatWorkoutDate(workout.startedAt)}
-        </Text>
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
             <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Duração</Text>
@@ -66,7 +68,7 @@ export default function WorkoutDetailScreen() {
           <View style={styles.summaryItem}>
             <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Volume total</Text>
             <Text style={[styles.summaryValue, { color: colors.text, fontSize: fontSize.md }]}>
-              {formatVolumeKg(workout.totalVolumeKg)}
+              {formatVolumeKg(calculateWorkoutVolumeKg(workout.exercises))}
             </Text>
           </View>
           <View style={styles.summaryItem}>
@@ -88,11 +90,12 @@ export default function WorkoutDetailScreen() {
 function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
   const { load, setsAndReps } = formatExerciseStats(exercise.sets);
-  const { surface, text, textMuted, border } = colors;
+  const volumeKg = calculateVolumeLoadKg(exercise.sets);
+  const { surface, text, textMuted, border } = lightColors;
   const hasRecord = exercise.sets.some((set) => set.isPr);
 
   return (
-    <View style={[styles.exerciseCard, { backgroundColor: colors.background, borderRadius: radius.md, padding: spacing.md }]}>
+    <View style={[styles.exerciseCard, { borderRadius: radius.md, padding: spacing.md }]}>
       <Image
         accessible={false}
         source={workoutCollage}
@@ -102,7 +105,7 @@ function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push(`/history/exercise/${exercise.exerciseId}`)}
-        style={[styles.exerciseHeader, { backgroundColor: colors.surfaceAlt }]}
+        style={[styles.exerciseHeader, { backgroundColor: lightColors.surfaceAlt }]}
       >
         <Text style={[styles.exerciseTitle, headingStyle, { color: text, fontSize: fontSize.xl }]}>
           {exercise.exerciseName}
@@ -124,6 +127,15 @@ function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
               Séries × repetições
             </Text>
           </View>
+        </View>
+
+        <View style={[styles.volumeRow, { backgroundColor: lightColors.surfaceAlt }]}>
+          <Text style={[styles.caption, { color: textMuted, fontSize: fontSize.xs }]}>
+            Volume do exercício
+          </Text>
+          <Text style={[headingStyle, styles.volumeValue, { color: text, fontSize: fontSize.lg }]}>
+            {formatVolumeKg(volumeKg)}
+          </Text>
         </View>
 
         <View style={[styles.tableHeader, { borderBottomColor: border }]}>
@@ -191,6 +203,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   exerciseCard: {
+    backgroundColor: darkColors.background,
     overflow: "hidden",
   },
   collage: {
@@ -227,6 +240,18 @@ const styles = StyleSheet.create({
   caption: {
     textAlign: "center",
     textTransform: "uppercase",
+  },
+  volumeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  volumeValue: {
+    fontVariant: ["tabular-nums"],
   },
   recordSticker: {
     alignSelf: "center",

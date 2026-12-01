@@ -5,6 +5,8 @@
 import {
   buildExerciseProgress,
   calculateEstimated1RM,
+  calculateVolumeLoadKg,
+  calculateWorkoutVolumeKg,
   formatDuration,
   formatShortDate,
   formatVolumeKg,
@@ -35,8 +37,25 @@ test.each([
   expect(formatDuration(seconds)).toBe(expected);
 });
 
-test("formatVolumeKg arredonda e separa milhar no padrão brasileiro", () => {
-  expect(formatVolumeKg(12345.6)).toBe("12.346 kg");
+test("formatVolumeKg preserva a fração e separa milhar no padrão brasileiro", () => {
+  expect(formatVolumeKg(12345.6)).toBe("12.345,6 kg");
+});
+
+test("calcula o volume de cada série com a carga e as repetições realizadas", () => {
+  expect(calculateVolumeLoadKg([
+    { weightKg: 50, reps: 10 },
+    { weightKg: 50, reps: 10 },
+    { weightKg: 50, reps: 10 },
+  ])).toBe(1500);
+});
+
+test("soma todos os exercícios da sessão, incluindo séries com cargas diferentes", () => {
+  expect(calculateWorkoutVolumeKg([
+    { sets: [{ weightKg: 40, reps: 10 }, { weightKg: 50, reps: 8 }] },
+    { sets: [{ weightKg: 12.5, reps: 12 }] },
+    { sets: [] },
+  ])).toBe(950);
+  expect(calculateWorkoutVolumeKg([])).toBe(0);
 });
 
 describe("calculateEstimated1RM (fórmula de Epley)", () => {
@@ -62,7 +81,6 @@ describe("buildExerciseProgress", () => {
     title: `Treino ${id}`,
     startedAt,
     durationSeconds: 3600,
-    totalVolumeKg: 0,
     exercises: [
       {
         exerciseId: "supino",
