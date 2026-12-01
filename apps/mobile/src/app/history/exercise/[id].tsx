@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { FlyerHeading } from "@/components/flyer-heading";
 import { buildExerciseProgress } from "@/history/formatters";
 import { SAMPLE_WORKOUTS } from "@/history/sample-data";
 import { useTheme } from "@/theme";
@@ -9,7 +10,7 @@ const CHART_MAX_HEIGHT = 120;
 
 export default function ExerciseProgressScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   const { exerciseName, points, repRecords, history } = buildExerciseProgress(
     SAMPLE_WORKOUTS,
@@ -34,7 +35,8 @@ export default function ExerciseProgressScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
     >
-      <Stack.Screen options={{ title: exerciseName }} />
+      <Stack.Screen options={{ title: "Evolução" }} />
+      <FlyerHeading title={exerciseName} compact />
 
       <View
         style={[
@@ -49,7 +51,7 @@ export default function ExerciseProgressScreen() {
         ]}
       >
         <View>
-          <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fontSize.md }]}>
+          <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
             1RM estimado ao longo do tempo
           </Text>
           <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
@@ -70,7 +72,7 @@ export default function ExerciseProgressScreen() {
                     styles.bar,
                     {
                       height: barHeight,
-                      backgroundColor: colors.primary,
+                      backgroundColor: colors.accent,
                       borderRadius: radius.sm,
                     },
                   ]}
@@ -96,7 +98,7 @@ export default function ExerciseProgressScreen() {
           },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fontSize.md }]}>
+        <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
           Recordes por repetições
         </Text>
         {repRecords.map((record) => (
@@ -124,7 +126,7 @@ export default function ExerciseProgressScreen() {
           },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fontSize.md }]}>
+        <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
           Histórico completo
         </Text>
         {history.map((entry) => (
@@ -161,9 +163,6 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-  },
-  sectionTitle: {
-    fontWeight: "700",
   },
   chartArea: {
     flexDirection: "row",

@@ -7,7 +7,6 @@ export const SAMPLE_WORKOUTS: WorkoutRecord[] = [
     title: "Treino A — Peito e Tríceps",
     startedAt: "2026-11-26T18:30:00-03:00",
     durationSeconds: 3240,
-    totalVolumeKg: 4860,
     exercises: [
       {
         exerciseId: "1",
@@ -34,7 +33,6 @@ export const SAMPLE_WORKOUTS: WorkoutRecord[] = [
     title: "Treino C — Pernas",
     startedAt: "2026-11-24T19:00:00-03:00",
     durationSeconds: 4080,
-    totalVolumeKg: 6420,
     exercises: [
       {
         exerciseId: "2",
@@ -60,7 +58,6 @@ export const SAMPLE_WORKOUTS: WorkoutRecord[] = [
     title: "Treino B — Costas e Bíceps",
     startedAt: "2026-11-21T10:15:00-03:00",
     durationSeconds: 2880,
-    totalVolumeKg: 3910,
     exercises: [
       {
         exerciseId: "3",
@@ -85,7 +82,6 @@ export const SAMPLE_WORKOUTS: WorkoutRecord[] = [
     title: "Treino A — Peito e Tríceps",
     startedAt: "2026-11-18T18:45:00-03:00",
     durationSeconds: 3000,
-    totalVolumeKg: 4210,
     exercises: [
       {
         exerciseId: "1",

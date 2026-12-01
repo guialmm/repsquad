@@ -2,12 +2,18 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { formatDuration, formatVolumeKg, formatWorkoutDate } from "@/history/formatters";
+import { FlyerHeading } from "@/components/flyer-heading";
+import {
+  calculateWorkoutVolumeKg,
+  formatDuration,
+  formatVolumeKg,
+  formatWorkoutDate,
+} from "@/history/formatters";
 import { SAMPLE_WORKOUTS } from "@/history/sample-data";
 import { useTheme } from "@/theme";
 
 export default function HistoryScreen() {
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
   const workouts = SAMPLE_WORKOUTS;
 
   return (
@@ -16,6 +22,7 @@ export default function HistoryScreen() {
         data={workouts}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
+        ListHeaderComponent={<FlyerHeading title="Histórico" />}
         ListEmptyComponent={
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="time-outline" size={32} color={colors.textMuted} />
@@ -35,6 +42,7 @@ export default function HistoryScreen() {
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
+                borderLeftColor: colors.primary,
                 borderRadius: radius.md,
                 padding: spacing.md,
                 gap: spacing.sm,
@@ -43,7 +51,7 @@ export default function HistoryScreen() {
           >
             <View style={styles.cardHeader}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.title, { color: colors.text, fontSize: fontSize.md }]}>
+                <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
                   {item.title}
                 </Text>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
@@ -56,19 +64,19 @@ export default function HistoryScreen() {
             <View style={[styles.statsRow, { borderTopColor: colors.border, paddingTop: spacing.sm }]}>
               <View style={styles.stat}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Duração</Text>
-                <Text style={[styles.statValue, { color: colors.text, fontSize: fontSize.sm }]}>
+                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
                   {formatDuration(item.durationSeconds)}
                 </Text>
               </View>
               <View style={styles.stat}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Volume</Text>
-                <Text style={[styles.statValue, { color: colors.text, fontSize: fontSize.sm }]}>
-                  {formatVolumeKg(item.totalVolumeKg)}
+                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
+                  {formatVolumeKg(calculateWorkoutVolumeKg(item.exercises))}
                 </Text>
               </View>
               <View style={styles.stat}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Exercícios</Text>
-                <Text style={[styles.statValue, { color: colors.text, fontSize: fontSize.sm }]}>
+                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
                   {item.exercises.length}
                 </Text>
               </View>
@@ -100,6 +108,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
+    borderLeftWidth: 3,
   },
   cardHeader: {
     flexDirection: "row",
@@ -116,8 +125,5 @@ const styles = StyleSheet.create({
   },
   stat: {
     gap: 2,
-  },
-  statValue: {
-    fontWeight: "600",
   },
 });
