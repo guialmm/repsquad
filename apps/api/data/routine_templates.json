@@ -1,0 +1,132 @@
+[
+  {
+    "id": "abc-iniciante",
+    "name": "ABC iniciante",
+    "description": "Três treinos que se alternam (A, B, C), cada grupo muscular uma vez por semana. Bom para começar na academia.",
+    "routines": [
+      {
+        "name": "A - Peito, ombro e tríceps",
+        "exercises": [
+          {"source_id": "Barbell_Bench_Press_-_Medium_Grip", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Incline_Dumbbell_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Butterfly", "sets": 3, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Dumbbell_Shoulder_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Side_Lateral_Raise", "sets": 3, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Triceps_Pushdown", "sets": 3, "reps": 12, "rest_seconds": 60}
+        ]
+      },
+      {
+        "name": "B - Costas e bíceps",
+        "exercises": [
+          {"source_id": "Wide-Grip_Lat_Pulldown", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Seated_Cable_Rows", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "One-Arm_Dumbbell_Row", "sets": 3, "reps": 10, "rest_seconds": 60},
+          {"source_id": "Barbell_Curl", "sets": 3, "reps": 10, "rest_seconds": 60},
+          {"source_id": "Hammer_Curls", "sets": 3, "reps": 12, "rest_seconds": 60}
+        ]
+      },
+      {
+        "name": "C - Pernas",
+        "exercises": [
+          {"source_id": "Barbell_Squat", "sets": 3, "reps": 10, "rest_seconds": 120},
+          {"source_id": "Leg_Press", "sets": 3, "reps": 12, "rest_seconds": 90},
+          {"source_id": "Leg_Extensions", "sets": 3, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Lying_Leg_Curls", "sets": 3, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Standing_Calf_Raises", "sets": 3, "reps": 15, "rest_seconds": 45}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upper-lower",
+    "name": "Upper/Lower",
+    "description": "Parte de cima e parte de baixo do corpo, alternando. Feito 4 vezes na semana, cada grupo treina duas vezes.",
+    "routines": [
+      {
+        "name": "Upper - Parte de cima",
+        "exercises": [
+          {"source_id": "Barbell_Bench_Press_-_Medium_Grip", "sets": 4, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Bent_Over_Barbell_Row", "sets": 4, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Standing_Military_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Wide-Grip_Lat_Pulldown", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Barbell_Curl", "sets": 2, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Triceps_Pushdown", "sets": 2, "reps": 12, "rest_seconds": 60}
+        ]
+      },
+      {
+        "name": "Lower - Parte de baixo",
+        "exercises": [
+          {"source_id": "Barbell_Squat", "sets": 4, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Stiff-Legged_Barbell_Deadlift", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Leg_Press", "sets": 3, "reps": 12, "rest_seconds": 90},
+          {"source_id": "Seated_Leg_Curl", "sets": 3, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Standing_Calf_Raises", "sets": 4, "reps": 15, "rest_seconds": 45}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "full-body-3x",
+    "name": "Full Body 3x",
+    "description": "Corpo inteiro em cada treino, 3 vezes na semana (ex.: segunda, quarta e sexta), alternando A e B.",
+    "routines": [
+      {
+        "name": "Full Body A",
+        "exercises": [
+          {"source_id": "Barbell_Squat", "sets": 3, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Barbell_Bench_Press_-_Medium_Grip", "sets": 3, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Bent_Over_Barbell_Row", "sets": 3, "reps": 8, "rest_seconds": 90},
+          {"source_id": "Dumbbell_Shoulder_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Barbell_Curl", "sets": 2, "reps": 12, "rest_seconds": 60}
+        ]
+      },
+      {
+        "name": "Full Body B",
+        "exercises": [
+          {"source_id": "Leg_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Incline_Dumbbell_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Wide-Grip_Lat_Pulldown", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Stiff-Legged_Barbell_Deadlift", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Side_Lateral_Raise", "sets": 3, "reps": 12, "rest_seconds": 60}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "push-pull-legs",
+    "name": "Push/Pull/Legs",
+    "description": "Empurrar, puxar e pernas. Feito 3 vezes na semana, ou 6 para quem já treina há mais tempo.",
+    "routines": [
+      {
+        "name": "Push - Empurrar",
+        "exercises": [
+          {"source_id": "Barbell_Bench_Press_-_Medium_Grip", "sets": 4, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Incline_Dumbbell_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Dumbbell_Shoulder_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Side_Lateral_Raise", "sets": 3, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Triceps_Pushdown", "sets": 3, "reps": 12, "rest_seconds": 60}
+        ]
+      },
+      {
+        "name": "Pull - Puxar",
+        "exercises": [
+          {"source_id": "Wide-Grip_Lat_Pulldown", "sets": 4, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Bent_Over_Barbell_Row", "sets": 3, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Seated_Cable_Rows", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Barbell_Curl", "sets": 3, "reps": 10, "rest_seconds": 60},
+          {"source_id": "Hammer_Curls", "sets": 3, "reps": 12, "rest_seconds": 60}
+        ]
+      },
+      {
+        "name": "Legs - Pernas",
+        "exercises": [
+          {"source_id": "Barbell_Squat", "sets": 4, "reps": 8, "rest_seconds": 120},
+          {"source_id": "Leg_Press", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Stiff-Legged_Barbell_Deadlift", "sets": 3, "reps": 10, "rest_seconds": 90},
+          {"source_id": "Lying_Leg_Curls", "sets": 3, "reps": 12, "rest_seconds": 60},
+          {"source_id": "Standing_Calf_Raises", "sets": 4, "reps": 15, "rest_seconds": 45}
+        ]
+      }
+    ]
+  }
+]
