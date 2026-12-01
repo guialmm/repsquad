@@ -9,6 +9,9 @@
  * 4. toque com o userEvent (sempre com await) e confira o que mudou.
  */
 import { screen, userEvent } from "@testing-library/react-native";
+import * as SecureStore from "expo-secure-store";
+
+import { API_URL } from "@/api/client";
 
 import ProfileScreen from "@/app/(tabs)/profile";
 import { loadSession } from "@/auth/storage";
@@ -16,10 +19,10 @@ import { loadSession } from "@/auth/storage";
 import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 import { renderScreen } from "./helpers/render-screen";
 
-const GUI = { name: "Gui", email: "gui@exemplo.com" };
+const GUI = { id: 1, name: "Gui", email: "gui@exemplo.com" };
 
 test("mostra quem está logado e a API conectada", async () => {
-  mockApi({ "GET /health": { body: { status: "ok" } } });
+  mockApi({ "GET /health": { body: { status: "ok" } }, "GET /me": { body: GUI } });
 
   await renderScreen(<ProfileScreen />, { user: GUI });
 
@@ -39,7 +42,7 @@ test("mostra 'sem conexão' quando a API não responde", async () => {
 test("enquanto verifica, não mostra o botão de verificar de novo", async () => {
   mockApiHanging();
 
-  await renderScreen(<ProfileScreen />, { user: GUI });
+  await renderScreen(<ProfileScreen />);
 
   expect(screen.getByText("API: verificando")).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Verificar novamente" })).not.toBeOnTheScreen();
@@ -51,16 +54,16 @@ test("'Verificar novamente' chama a API de novo e atualiza o status", async () =
   await renderScreen(<ProfileScreen />, { user: GUI });
   await screen.findByText("API: sem conexão");
 
-  mockApi({ "GET /health": { body: { status: "ok" } } });
+  mockApi({ "GET /health": { body: { status: "ok" } }, "GET /me": { body: GUI } });
   await user.press(screen.getByRole("button", { name: "Verificar novamente" }));
 
   expect(await screen.findByText("API: conectada")).toBeOnTheScreen();
-  expect(api).toHaveBeenCalledTimes(2);
+  expect(api.mock.calls.filter(([url]) => url === `${API_URL}/health`)).toHaveLength(2);
 });
 
 test("'Sair da conta' apaga a sessão salva no celular", async () => {
   const user = userEvent.setup();
-  mockApi({ "GET /health": { body: { status: "ok" } } });
+  mockApi({ "GET /health": { body: { status: "ok" } }, "GET /me": { body: GUI } });
   await renderScreen(<ProfileScreen />, { user: GUI });
   await screen.findByText("API: conectada");
 
@@ -68,4 +71,15 @@ test("'Sair da conta' apaga a sessão salva no celular", async () => {
 
   expect(await screen.findByText("Perfil")).toBeOnTheScreen(); // sem usuário, volta ao título padrão
   expect(await loadSession()).toBeNull();
+});
+
+test("mostra um aviso e mantém a sessão se não puder apagar do cofre", async () => {
+  mockApi({ "GET /health": { body: { status: "ok" } }, "GET /me": { body: GUI } });
+  await renderScreen(<ProfileScreen />, { user: GUI });
+  jest.spyOn(SecureStore, "deleteItemAsync").mockRejectedValueOnce(new Error("Cofre indisponível"));
+
+  await userEvent.setup().press(screen.getByRole("button", { name: "Sair da conta" }));
+
+  expect(await screen.findByText("Não foi possível sair da conta. Tente novamente.")).toBeOnTheScreen();
+  expect(await loadSession()).toEqual({ token: "token-de-teste", user: GUI });
 });

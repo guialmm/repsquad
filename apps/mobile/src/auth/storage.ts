@@ -1,62 +1,56 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
-const TOKEN_KEY = "repsquad_auth_token";
-const USER_KEY = "repsquad_auth_user";
+import type { AuthUser } from "@/api/client";
 
-export type AuthUser = {
-  name: string;
-  email: string;
-};
+const SESSION_KEY = "repsquad_auth_session";
+const LEGACY_TOKEN_KEY = "repsquad_auth_token";
+const LEGACY_USER_KEY = "repsquad_auth_user";
 
-let webMemoryToken: string | null = null;
-let webMemoryUser: string | null = null;
+export type AuthSession = { token: string; user: AuthUser };
 
-async function setItem(key: string, value: string): Promise<void> {
+let webSession: AuthSession | null = null;
+
+export async function saveSession(session: AuthSession): Promise<void> {
   if (Platform.OS === "web") {
-    if (key === TOKEN_KEY) webMemoryToken = value;
-    if (key === USER_KEY) webMemoryUser = value;
+    webSession = session;
     return;
   }
-  await SecureStore.setItemAsync(key, value);
+  await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
 }
 
-async function getItem(key: string): Promise<string | null> {
-  if (Platform.OS === "web") {
-    if (key === TOKEN_KEY) return webMemoryToken;
-    if (key === USER_KEY) return webMemoryUser;
+export async function loadSession(): Promise<AuthSession | null> {
+  if (Platform.OS === "web") return webSession;
+  const raw = await SecureStore.getItemAsync(SESSION_KEY);
+  if (!raw) {
+    // Versões anteriores guardavam a sessão de demonstração em chaves separadas.
+    if (await SecureStore.getItemAsync(LEGACY_TOKEN_KEY)) {
+      await SecureStore.deleteItemAsync(LEGACY_USER_KEY);
+      await SecureStore.deleteItemAsync(LEGACY_TOKEN_KEY);
+    }
     return null;
   }
-  return SecureStore.getItemAsync(key);
-}
-
-async function deleteItem(key: string): Promise<void> {
-  if (Platform.OS === "web") {
-    if (key === TOKEN_KEY) webMemoryToken = null;
-    if (key === USER_KEY) webMemoryUser = null;
-    return;
-  }
-  await SecureStore.deleteItemAsync(key);
-}
-
-export async function saveSession(token: string, user: AuthUser): Promise<void> {
-  await Promise.all([setItem(TOKEN_KEY, token), setItem(USER_KEY, JSON.stringify(user))]);
-}
-
-export async function loadSession(): Promise<{ token: string; user: AuthUser | null } | null> {
-  const token = await getItem(TOKEN_KEY);
-  if (!token) return null;
-
-  const rawUser = await getItem(USER_KEY);
-  if (!rawUser) return { token, user: null };
 
   try {
-    return { token, user: JSON.parse(rawUser) as AuthUser };
+    const session = JSON.parse(raw) as Partial<AuthSession> | null;
+    if (
+      typeof session?.token === "string" && session.token &&
+      typeof session.user?.id === "number" &&
+      typeof session.user.name === "string" &&
+      typeof session.user.email === "string"
+    ) {
+      return { token: session.token, user: session.user };
+    }
   } catch {
-    return { token, user: null };
+    // Uma sessão local inválida não pode ser restaurada.
   }
+  return null;
 }
 
 export async function clearSession(): Promise<void> {
-  await Promise.all([deleteItem(TOKEN_KEY), deleteItem(USER_KEY)]);
+  if (Platform.OS === "web") {
+    webSession = null;
+    return;
+  }
+  await SecureStore.deleteItemAsync(SESSION_KEY);
 }
