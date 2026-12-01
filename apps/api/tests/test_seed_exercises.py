@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
+from app.seed import exercises as seed
 from app.seed.exercises import (
     SOURCE_URL,
     TRANSLATIONS_CSV,
@@ -61,6 +62,32 @@ def test_id_list_is_written_and_read_back(tmp_path):
         {"Barbell_Bench_Press_-_Medium_Grip", "Barbell_Squat", "90_90_Hamstring"},
     )
     assert path.read_text(encoding="utf-8").splitlines()[1] == "90_90_Hamstring"  # ordenada
+
+
+def test_write_ids_refuses_a_source_other_than_the_pinned_one(monkeypatch, capsys):
+    """Senão a lista ganharia o commit oficial no cabeçalho com ids de outra origem."""
+    written = []
+    monkeypatch.setattr(seed, "write_source_ids", lambda *args: written.append(args))
+    monkeypatch.setattr("sys.argv", ["seed", "--write-ids", "--source", str(SOURCE)])
+
+    with pytest.raises(SystemExit) as exit_info:
+        seed.main()
+
+    assert exit_info.value.code == 2
+    assert "--write-ids" in capsys.readouterr().err
+    assert written == []
+
+
+def test_write_ids_uses_the_pinned_source_and_commit(monkeypatch):
+    sources, written = [], []
+    monkeypatch.setattr(seed, "load_source", lambda source: sources.append(source) or [])
+    monkeypatch.setattr(seed, "write_source_ids", lambda *args: written.append(args))
+    monkeypatch.setattr("sys.argv", ["seed", "--write-ids"])
+
+    seed.main()
+
+    assert sources == [SOURCE_URL]
+    assert written == [([], seed.SOURCE_COMMIT)]
 
 
 def test_id_list_without_the_commit_line_is_rejected(tmp_path):

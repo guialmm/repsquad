@@ -208,6 +208,9 @@ def main() -> None:
         help=f"só regrava {SOURCE_IDS.name} com os ids da base (não mexe no banco)",
     )
     args = parser.parse_args()
+    if args.write_ids and args.source != SOURCE_URL:
+        # A lista leva SOURCE_COMMIT no cabeçalho: os ids precisam vir desse mesmo commit.
+        parser.error("--write-ids só funciona com a base fixada (SOURCE_URL), sem --source.")
 
     records = load_source(args.source)
     if args.write_ids:
