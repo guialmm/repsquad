@@ -45,7 +45,8 @@ def health() -> Health:
 
 
 # Prazo do /ready. O health check do Render e o deploy não podem ficar presos num banco
-# que não responde (ex.: DATABASE_URL apontando para o lugar errado).
+# que não responde (ex.: DATABASE_URL apontando para o lugar errado). Precisa ficar abaixo
+# dos 5 s que o Render espera pela resposta, senão ele conta como falha sem o 503.
 READY_TIMEOUT_SECONDS = 3.0
 DATABASE_UNAVAILABLE = "Banco de dados indisponível."
 
