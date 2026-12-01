@@ -34,21 +34,25 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarActiveTintColor: colors.accentText,
+        tabBarActiveBackgroundColor: colors.accent,
+        tabBarInactiveTintColor: "#F3F1EB",
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          backgroundColor: "#171717",
+          borderTopColor: colors.accent,
+          borderTopWidth: 2,
         },
         tabBarLabelStyle: {
           fontSize: fontSize.xs,
-          fontWeight: "600",
+          ...headingStyle,
         },
         headerStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: "#171717",
         },
-        headerTintColor: colors.text,
-        headerTitleStyle: headingStyle,
+        headerTintColor: "#FBF8F1",
+        headerTitle: "RepSquad",
+        headerTitleAlign: "left",
+        headerTitleStyle: { ...headingStyle, fontSize: 23 },
         headerShadowVisible: false,
       }}
     >
