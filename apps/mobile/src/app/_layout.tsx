@@ -22,19 +22,19 @@ export default function RootLayout() {
 }
 
 function AppNavigator() {
-  const { colors, headingStyle } = useTheme();
+  const { headingStyle } = useTheme();
 
   return (
     <AuthProvider>
       <ApiHealthProvider>
         <ExercisesProvider>
-          <StatusBar style="auto" />
+          <StatusBar style="light" />
           <Stack
             screenOptions={{
               headerShown: false,
-              headerStyle: { backgroundColor: colors.surface },
-              headerTintColor: colors.text,
-              headerTitleStyle: headingStyle,
+              headerStyle: { backgroundColor: "#171717" },
+              headerTintColor: "#FBF8F1",
+              headerTitleStyle: { ...headingStyle, fontSize: 20 },
               headerShadowVisible: false,
             }}
           >

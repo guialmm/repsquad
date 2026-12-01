@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { Link } from "expo-router";
 import type { ComponentProps } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { FlyerHeading } from "@/components/flyer-heading";
 import { useTheme } from "@/theme";
 
 type PlaceholderScreenProps = {
@@ -14,43 +16,71 @@ export function PlaceholderScreen({ title, description, icon }: PlaceholderScree
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, padding: spacing.lg }]}>
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={{ padding: spacing.md, gap: spacing.md }}
+    >
+      <FlyerHeading title={title} brand />
       <View
         style={[
-          styles.iconBadge,
+          styles.sheet,
           {
-            backgroundColor: colors.surfaceAlt,
-            borderRadius: radius.full,
-            padding: spacing.md,
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+            borderLeftColor: colors.primary,
+            padding: spacing.lg,
+            gap: spacing.sm,
           },
         ]}
       >
-        <Ionicons name={icon} size={32} color={colors.primary} />
+        <Ionicons name={icon} size={40} color={colors.primary} />
+        <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.xl }]}>
+          Registro de treino
+        </Text>
+        <Text style={{ color: colors.textMuted, fontSize: fontSize.md }}>{description}</Text>
       </View>
-      <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.xl }]}>{title}</Text>
-      <Text style={[styles.description, { color: colors.textMuted, fontSize: fontSize.md }]}>
-        {description}
-      </Text>
-    </View>
+      <Link href="/exercises" asChild>
+        <Pressable
+          accessibilityRole="link"
+          style={StyleSheet.flatten([
+            styles.action,
+            { backgroundColor: colors.accent, borderRadius: radius.sm },
+          ])}
+        >
+          <Text style={[headingStyle, { color: colors.accentText, fontSize: fontSize.lg }]}>
+            Explorar exercícios
+          </Text>
+          <Ionicons name="arrow-forward" size={18} color={colors.accentText} />
+        </Pressable>
+      </Link>
+      <Link href="/history" asChild>
+        <Pressable
+          accessibilityRole="link"
+          style={StyleSheet.flatten([
+            styles.action,
+            styles.secondary,
+            { borderColor: colors.border, borderRadius: radius.sm },
+          ])}
+        >
+          <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
+            Ver histórico
+          </Text>
+          <Ionicons name="arrow-forward" size={18} color={colors.text} />
+        </Pressable>
+      </Link>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  sheet: { borderWidth: 1, borderLeftWidth: 3 },
+  action: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
+    gap: 8,
+    paddingHorizontal: 12,
+    minHeight: 48,
   },
-  iconBadge: {
-    marginBottom: 4,
-  },
-  title: {
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  description: {
-    textAlign: "center",
-    maxWidth: 280,
-  },
+  secondary: { borderWidth: 1 },
 });

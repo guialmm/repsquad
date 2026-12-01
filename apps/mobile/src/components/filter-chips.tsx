@@ -25,13 +25,15 @@ export function FilterChips<T extends string>({
     >
       {allLabel ? (
         <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: selected === null }}
           onPress={() => onSelect(null)}
           style={[
             styles.chip,
             {
-              backgroundColor: selected === null ? colors.primary : colors.surface,
-              borderColor: selected === null ? colors.primary : colors.border,
-              borderRadius: radius.full,
+              backgroundColor: selected === null ? colors.accent : colors.surface,
+              borderColor: selected === null ? colors.accentText : colors.border,
+              borderRadius: radius.sm,
               paddingHorizontal: spacing.md,
               paddingVertical: spacing.xs + 2,
             },
@@ -39,7 +41,7 @@ export function FilterChips<T extends string>({
         >
           <Text
             style={{
-              color: selected === null ? colors.primaryText : colors.text,
+              color: selected === null ? colors.accentText : colors.text,
               fontSize: fontSize.xs,
               fontWeight: "600",
             }}
@@ -53,13 +55,15 @@ export function FilterChips<T extends string>({
         return (
           <Pressable
             key={option}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             onPress={() => onSelect(active && allLabel ? null : option)}
             style={[
               styles.chip,
               {
-                backgroundColor: active ? colors.primary : colors.surface,
-                borderColor: active ? colors.primary : colors.border,
-                borderRadius: radius.full,
+                backgroundColor: active ? colors.accent : colors.surface,
+                borderColor: active ? colors.accentText : colors.border,
+                borderRadius: radius.sm,
                 paddingHorizontal: spacing.md,
                 paddingVertical: spacing.xs + 2,
               },
@@ -67,7 +71,7 @@ export function FilterChips<T extends string>({
           >
             <Text
               style={{
-                color: active ? colors.primaryText : colors.text,
+                color: active ? colors.accentText : colors.text,
                 fontSize: fontSize.xs,
                 fontWeight: "600",
               }}
