@@ -5,8 +5,8 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 
 import { FilterChips } from "@/components/filter-chips";
 import { FlyerHeading } from "@/components/flyer-heading";
-import { useExercises } from "@/exercises/exercises-context";
 import { filterExercises, getFilterGroups } from "@/exercises/filters";
+import { SAMPLE_EXERCISES } from "@/exercises/sample-data";
 import { EQUIPMENT_LIST, MUSCLE_GROUPS } from "@/exercises/types";
 import { useExerciseLibrary } from "@/exercises/use-exercise-library";
 import { useTheme } from "@/theme";
@@ -14,7 +14,6 @@ import { useTheme } from "@/theme";
 const SEARCH_DEBOUNCE_MS = 300;
 
 export default function ExercisesScreen() {
-  const { exercises } = useExercises();
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   const [searchInput, setSearchInput] = useState("");
@@ -29,12 +28,10 @@ export default function ExercisesScreen() {
 
   const filters = { search: debouncedSearch, muscle, equipment };
   const library = useExerciseLibrary(filters);
-  const localItems = filterExercises(
-    library.usingExamples ? exercises : exercises.filter((exercise) => exercise.isCustom),
-    filters,
-  );
-  const items = [...localItems, ...(library.page?.items ?? [])];
-  const total = localItems.length + (library.page?.total ?? 0);
+  const items = library.usingExamples
+    ? filterExercises(SAMPLE_EXERCISES, filters)
+    : (library.page?.items ?? []);
+  const total = library.page?.total ?? items.length;
   const muscleOptions = library.catalog ? getFilterGroups(library.catalog.muscles) : MUSCLE_GROUPS;
   const equipmentOptions = library.catalog ? getFilterGroups(library.catalog.equipment) : EQUIPMENT_LIST;
 

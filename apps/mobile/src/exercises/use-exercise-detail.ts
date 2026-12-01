@@ -4,7 +4,7 @@ import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 
 import { getExercise } from "./api";
-import { useExercises } from "./exercises-context";
+import { SAMPLE_EXERCISES } from "./sample-data";
 import type { Exercise } from "./types";
 
 type Detail = { exercise: Exercise } | { message: string; retryable: boolean };
@@ -13,8 +13,7 @@ export function useExerciseDetail(id?: string) {
   const { token, isLoading } = useAuth();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; detail: Detail }>();
-  const { getById } = useExercises();
-  const localExercise = id ? getById(id) : undefined;
+  const sample = SAMPLE_EXERCISES.find((exercise) => exercise.id === id);
   const validId = id && /^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2_147_483_647 ? id : null;
   const key = JSON.stringify([token, id, attempt]);
 
@@ -40,8 +39,8 @@ export function useExerciseDetail(id?: string) {
     return () => controller.abort();
   }, [validId, token, key, isLoading]);
 
-  const detail = localExercise
-    ? { exercise: localExercise }
+  const detail = sample
+    ? { exercise: sample }
     : !validId
       ? { message: "Exercício não encontrado.", retryable: false }
       : result?.key === key
