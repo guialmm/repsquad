@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { FlyerHeading } from "@/components/flyer-heading";
 import { FilterChips } from "@/components/filter-chips";
 import { useExercises } from "@/exercises/exercises-context";
 import { filterExercises } from "@/exercises/filters";
@@ -18,7 +19,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export default function ExercisesScreen() {
   const { exercises } = useExercises();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -46,84 +47,87 @@ export default function ExercisesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.controls, { padding: spacing.md, gap: spacing.sm }]}>
-        <View style={[styles.searchRow, { gap: spacing.sm }]}>
-          <View
-            style={[
-              styles.searchBox,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: radius.md,
-                paddingHorizontal: spacing.sm + 4,
-              },
-            ]}
-          >
-            <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-            <TextInput
-              value={searchInput}
-              onChangeText={setSearchInput}
-              placeholder="Buscar exercício..."
-              placeholderTextColor={colors.textMuted}
-              style={[styles.searchInput, { color: colors.text, fontSize: fontSize.md }]}
-              autoCorrect={false}
-            />
-            {searchInput ? (
-              <Pressable onPress={() => setSearchInput("")} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-              </Pressable>
-            ) : null}
-          </View>
-
-          <Pressable
-            onPress={() => router.push("/exercises/new")}
-            style={[
-              styles.newButton,
-              {
-                backgroundColor: colors.primary,
-                borderRadius: radius.md,
-                paddingHorizontal: spacing.md,
-              },
-            ]}
-          >
-            <Ionicons name="add" size={20} color={colors.primaryText} />
-            <Text style={[styles.newButtonText, { color: colors.primaryText, fontSize: fontSize.sm }]}>
-              Novo
-            </Text>
-          </Pressable>
-        </View>
-
-        <FilterChips
-          options={MUSCLE_GROUPS}
-          selected={muscle}
-          onSelect={setMuscle}
-          allLabel="Todos os músculos"
-        />
-        <FilterChips
-          options={EQUIPMENT_LIST}
-          selected={equipment}
-          onSelect={setEquipment}
-          allLabel="Todos os equipamentos"
-        />
-
-        {hasActiveFilters ? (
-          <View style={styles.filterStatusRow}>
-            <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
-              {filtered.length} {filtered.length === 1 ? "exercício" : "exercícios"}
-            </Text>
-            <Pressable onPress={clearFilters} hitSlop={8}>
-              <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontWeight: "700" }}>
-                Limpar filtros
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
-      </View>
-
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={[styles.list, { paddingHorizontal: spacing.md, gap: spacing.sm }]}
+        contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View style={[styles.controls, { gap: spacing.sm }]}>
+            <FlyerHeading title="Exercícios" />
+            <View style={[styles.searchRow, { gap: spacing.sm }]}>
+              <View
+                style={[
+                  styles.searchBox,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderRadius: radius.md,
+                    paddingHorizontal: spacing.sm + 4,
+                  },
+                ]}
+              >
+                <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+                <TextInput
+                  value={searchInput}
+                  onChangeText={setSearchInput}
+                  placeholder="Buscar exercício..."
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.searchInput, { color: colors.text, fontSize: fontSize.md }]}
+                  autoCorrect={false}
+                />
+                {searchInput ? (
+                  <Pressable onPress={() => setSearchInput("")} hitSlop={8}>
+                    <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <Pressable
+                onPress={() => router.push("/exercises/new")}
+                style={[
+                  styles.newButton,
+                  {
+                    backgroundColor: colors.accent,
+                    borderRadius: radius.md,
+                    paddingHorizontal: spacing.md,
+                  },
+                ]}
+              >
+                <Ionicons name="add" size={20} color={colors.accentText} />
+                <Text style={[styles.newButtonText, { color: colors.accentText, fontSize: fontSize.sm }]}>
+                  Novo
+                </Text>
+              </Pressable>
+            </View>
+
+            <FilterChips
+              options={MUSCLE_GROUPS}
+              selected={muscle}
+              onSelect={setMuscle}
+              allLabel="Todos os músculos"
+            />
+            <FilterChips
+              options={EQUIPMENT_LIST}
+              selected={equipment}
+              onSelect={setEquipment}
+              allLabel="Todos os equipamentos"
+            />
+
+            {hasActiveFilters ? (
+              <View style={styles.filterStatusRow}>
+                <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
+                  {filtered.length} {filtered.length === 1 ? "exercício" : "exercícios"}
+                </Text>
+                <Pressable onPress={clearFilters} hitSlop={8}>
+                  <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontWeight: "700" }}>
+                    Limpar filtros
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        }
         ListEmptyComponent={
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="barbell-outline" size={32} color={colors.textMuted} />
@@ -158,6 +162,7 @@ export default function ExercisesScreen() {
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
+                borderLeftColor: colors.primary,
                 borderRadius: radius.md,
                 padding: spacing.md,
               },
@@ -165,7 +170,7 @@ export default function ExercisesScreen() {
           >
             <View style={styles.cardBody}>
               <View style={styles.cardHeader}>
-                <Text style={[styles.cardTitle, { color: colors.text, fontSize: fontSize.md }]}>
+                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
                   {item.name}
                 </Text>
                 {item.isCustom ? (
@@ -241,6 +246,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
+    borderLeftWidth: 3,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -255,9 +261,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexWrap: "wrap",
     gap: 8,
-  },
-  cardTitle: {
-    fontWeight: "600",
   },
   badge: {
     alignSelf: "flex-start",
