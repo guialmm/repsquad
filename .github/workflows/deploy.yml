@@ -23,6 +23,15 @@ on:
 permissions:
   contents: read
 
+# Um deploy por ambiente de cada vez, e nenhum se perde na fila. Sem `queue: max`, o
+# GitHub guarda só UM esperando e cancela o que já estava esperando quando chega outro:
+# um deploy velho poderia cancelar o da ponta da main e depois ser pulado, e nada subiria.
+# A ordem da fila não é garantida, por isso o job "deploy" ainda reconfere o commit.
+concurrency:
+  group: deploy-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   # Decide SE e QUAL commit sobe, antes de qualquer segredo ser liberado.
   check:
@@ -77,10 +86,6 @@ jobs:
     # Os segredos ficam no Environment do GitHub (Settings → Environments), liberado
     # só para a main (regra "Deployment branches" do Environment).
     environment: ${{ inputs.environment || 'dev' }}
-    # Um deploy por ambiente de cada vez; um novo espera o anterior terminar.
-    concurrency:
-      group: deploy-${{ inputs.environment || 'dev' }}
-      cancel-in-progress: false
     env:
       SHA: ${{ needs.check.outputs.sha }}
     defaults:
