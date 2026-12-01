@@ -1,10 +1,20 @@
 import json
 from pathlib import Path
 
+import pytest
 from sqlalchemy import func, select
 
 from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
-from app.seed.exercises import load_source, load_translations, seed_exercises
+from app.seed import exercises as seed
+from app.seed.exercises import (
+    SOURCE_URL,
+    TRANSLATIONS_CSV,
+    load_source,
+    load_source_ids,
+    load_translations,
+    seed_exercises,
+    write_source_ids,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SOURCE = FIXTURES / "exercises_sample.json"
@@ -26,6 +36,66 @@ def test_load_source_reads_the_json_file():
         "Barbell_Squat",
         "90_90_Hamstring",
     ]
+
+
+def test_seed_downloads_the_same_version_as_the_versioned_id_list():
+    """A base do seed é fixada num commit, e a lista de ids versionada é desse commit."""
+    commit, ids = load_source_ids()
+
+    assert f"/{commit}/" in SOURCE_URL
+    assert "/main/" not in SOURCE_URL
+    assert len(ids) > 800
+
+
+def test_translations_only_use_ids_of_the_pinned_base():
+    _commit, ids = load_source_ids()
+    assert load_translations(TRANSLATIONS_CSV).keys() - ids == set()
+
+
+def test_id_list_is_written_and_read_back(tmp_path):
+    path = tmp_path / "ids.txt"
+
+    write_source_ids(load_source(str(SOURCE)), "abc123", path)
+
+    assert load_source_ids(path) == (
+        "abc123",
+        {"Barbell_Bench_Press_-_Medium_Grip", "Barbell_Squat", "90_90_Hamstring"},
+    )
+    assert path.read_text(encoding="utf-8").splitlines()[1] == "90_90_Hamstring"  # ordenada
+
+
+def test_write_ids_refuses_a_source_other_than_the_pinned_one(monkeypatch, capsys):
+    """Senão a lista ganharia o commit oficial no cabeçalho com ids de outra origem."""
+    written = []
+    monkeypatch.setattr(seed, "write_source_ids", lambda *args: written.append(args))
+    monkeypatch.setattr("sys.argv", ["seed", "--write-ids", "--source", str(SOURCE)])
+
+    with pytest.raises(SystemExit) as exit_info:
+        seed.main()
+
+    assert exit_info.value.code == 2
+    assert "--write-ids" in capsys.readouterr().err
+    assert written == []
+
+
+def test_write_ids_uses_the_pinned_source_and_commit(monkeypatch):
+    sources, written = [], []
+    monkeypatch.setattr(seed, "load_source", lambda source: sources.append(source) or [])
+    monkeypatch.setattr(seed, "write_source_ids", lambda *args: written.append(args))
+    monkeypatch.setattr("sys.argv", ["seed", "--write-ids"])
+
+    seed.main()
+
+    assert sources == [SOURCE_URL]
+    assert written == [([], seed.SOURCE_COMMIT)]
+
+
+def test_id_list_without_the_commit_line_is_rejected(tmp_path):
+    path = tmp_path / "ids.txt"
+    path.write_text("Barbell_Squat\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="commit"):
+        load_source_ids(path)
 
 
 def test_load_translations_splits_and_normalizes_aliases():

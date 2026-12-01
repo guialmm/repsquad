@@ -1,0 +1,26 @@
+# Registro de decisões de arquitetura (ADRs)
+
+Um ADR é um arquivo curto que explica **uma** decisão: o contexto, o que foi decidido e as
+consequências. Serve para daqui a um mês alguém (ou uma IA) entender por que o projeto é
+como é, sem precisar perguntar.
+
+## Como escrever um
+
+1. Copie o [`0000-modelo.md`](0000-modelo.md) com o próximo número: `0009-titulo-curto.md`.
+2. Escreva em português simples, como a descrição de um PR.
+3. Mande no **mesmo PR** da mudança que ele explica (regra do `AGENTS.md`).
+4. Decisão mudou? Não apague o ADR antigo: escreva um novo e marque o antigo como
+   "substituído pelo NNNN".
+
+## Decisões
+
+| Nº | Decisão | Status |
+|---|---|---|
+| [0001](0001-expo-e-expo-router.md) | App em React Native com Expo e Expo Router | aceito |
+| [0002](0002-fastapi.md) | API em Python com FastAPI | aceito |
+| [0003](0003-postgres-neon-e-render.md) | Postgres no Neon e API no Render | aceito |
+| [0004](0004-branch-por-tarefa-e-squash.md) | Uma branch por tarefa e merge por squash | aceito |
+| [0005](0005-tabela-app-user.md) | Tabela de usuários chamada `app_user` | aceito |
+| [0006](0006-argon2-e-jwt.md) | Senha com Argon2 e login com JWT | aceito |
+| [0007](0007-testes-no-postgres-de-verdade.md) | Testes de integração no Postgres de verdade | aceito |
+| [0008](0008-offline-com-fila.md) | Treino sem internet com fila de envio | aceito |
