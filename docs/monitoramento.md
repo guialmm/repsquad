@@ -129,7 +129,9 @@ Cada requisição vira uma linha JSON no log do Render (**Logs** no painel do se
 {"time": "2026-12-02T04:16:24+00:00", "level": "info", "logger": "app.requests", "message": "requisição", "request_id": "f43b294f...", "method": "GET", "path": "/health", "status": 200, "duration_ms": 6.9}
 ```
 
-Sem IP, sem query string, sem headers e sem corpo. Para achar a requisição de um erro do
+O `path` é o padrão da rota (`/exercises/{exercise_id}`, não `/exercises/42`), ou
+`(rota não encontrada)` num 404 de endereço que não existe. Sem IP, sem query string, sem
+headers e sem corpo. Erros do banco aparecem só com o tipo e a pilha. Para achar a requisição de um erro do
 Sentry, copie a tag `request_id` do erro e busque no log do Render. O app também recebe o
 id no header `X-Request-ID` de toda resposta.
 

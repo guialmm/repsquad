@@ -49,15 +49,24 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
      No app, o mesmo filtro roda também no `beforeBreadcrumb`, para limpar cada rastro
      (chamadas à API, mensagens do console) assim que ele é gravado.
      A query string sai porque, na busca de exercícios, ela leva o texto digitado (`q`).
+     Na API, o filtro também troca o caminho da URL pelo **padrão da rota** que o Sentry
+     reconheceu (`/exercises/{exercise_id}`), ou por `(rota não encontrada)`, porque o
+     caminho enviado pode ter texto digitado. E os erros do banco (módulos `sqlalchemy`,
+     `psycopg` e `sqlite3`) vão só com o tipo e a pilha: a mensagem deles pode trazer os
+     parâmetros da consulta e valores de linhas. A engine do SQLAlchemy também é criada
+     com `hide_parameters=True`, para a mensagem já nascer sem os valores.
   A segunda barreira existe porque a primeira depende das opções do SDK, que mudam entre
   versões. Um teste da API força um erro e confere que o evento "enviado" (para um
-  transporte de mentira) não tem e-mail, senha, token, o termo da busca nem o nome
-  usado numa consulta SQL feita antes do erro.
+  transporte de mentira) não tem e-mail, senha, token, o termo da busca, o texto posto
+  no caminho nem o nome usado numa consulta SQL, inclusive quando é a própria consulta
+  que falha.
 - **Só erros:** sem medição de desempenho (`traces_sample_rate = 0`), para caber folgado
   no plano grátis.
 - **Logs da API em JSON:** uma linha por requisição com `time`, `level`, `request_id`,
-  `method`, `path` (sem a query string), `status` e `duration_ms`. Sem IP, sem headers e
-  sem corpo. O log de acesso padrão do uvicorn foi desligado. O `request_id` volta no
+  `method`, `path` (o padrão da rota, como `/exercises/{exercise_id}`, ou
+  `(rota não encontrada)`), `status` e `duration_ms`. Sem IP, sem query string, sem
+  headers e sem corpo. Quando há exceção, o log leva o tipo e a pilha; a mensagem passa
+  pelo filtro, e a dos erros do banco não vai. O log de acesso padrão do uvicorn foi desligado. O `request_id` volta no
   header `X-Request-ID` e vai como tag para o Sentry: do erro no Sentry dá para achar a
   linha no log do Render.
 - **No Expo Go, só erros de JavaScript.** O código do `@sentry/react-native` detecta o Expo
@@ -69,7 +78,7 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
 - O time recebe e-mail quando aparece um erro novo, separado por ambiente, e consegue ligar
   o erro à requisição pelo `request_id`.
 - O Sentry é um serviço a mais nos Estados Unidos que recebe dados do app (mensagem e
-  pilha do erro, modelo e sistema do celular, versão do app, endereço chamado). Isso entrou
+  pilha do erro, modelo e sistema do celular, versão do app, padrão da rota chamada). Isso entrou
   na [política de privacidade](../privacidade.md).
 - O filtro trabalha por **nome de campo**. Um dado pessoal num campo de nome inocente (por
   exemplo, `{"nome": "Ana"}`) passa. Ao criar campo novo com dado pessoal, confira se o

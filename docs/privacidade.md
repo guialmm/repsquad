@@ -31,8 +31,11 @@ rastreamento e **não** vende nem repassa seus dados a ninguém.
 **Relatório de erros:** quando o app ou a API dão erro, um relatório vai para o
 [Sentry](https://sentry.io), um serviço que avisa o time do problema. O relatório tem a
 mensagem e o ponto do código onde o erro aconteceu, o modelo e o sistema do celular, a
-versão do app e o endereço da API que foi chamado, sem a parte depois do `?` (onde vai,
-por exemplo, o que você digitou na busca). Antes de sair, ele passa por um filtro que tira
+versão do app e qual tela da API foi chamada. Da API vai só o modelo do endereço (por
+exemplo, `/exercises/{exercise_id}`), sem os valores que estavam nele nem a parte depois
+do `?` (onde vai, por exemplo, o que você digitou na busca). Quando o erro vem do banco
+de dados, vai só o tipo do erro, sem a mensagem do banco (ela pode ter os valores
+gravados). Antes de sair, ele passa por um filtro que tira
 **senha, token, e-mail, cookies e esses termos de busca**, e ele **não** leva o seu IP, o
 seu nome, o que você digitou nem prints da tela. Também não leva nenhum dado da sua
 conta (nem o número interno dela) nem os valores que a API grava ou lê no banco.
@@ -66,7 +69,8 @@ Como os servidores ficam fora do Brasil, usar o app envolve **transferência int
 dos seus dados (art. 33 da LGPD). Lá, os dados ficam só nas contas do time no Render, no
 Neon e no Sentry, com acesso restrito ao time, e são usados só para fazer o app funcionar.
 
-**Log técnico:** a API registra cada acesso no log do Render (horário, endereço chamado,
+**Log técnico:** a API registra cada acesso no log do Render (horário, modelo do endereço
+chamado, como `/exercises/{exercise_id}`,
 resposta, tempo de resposta e um número de identificação do pedido), para o time investigar
 erros. A API não grava nesse log o seu endereço IP, senha, e-mail nem treinos. Só o time
 vê, e ele é guardado pelo prazo que o Render define para o plano usado; depois disso é
