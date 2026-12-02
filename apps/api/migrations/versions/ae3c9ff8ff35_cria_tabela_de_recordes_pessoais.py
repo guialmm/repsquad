@@ -1,7 +1,7 @@
 """cria tabela de recordes pessoais
 
 Revision ID: ae3c9ff8ff35
-Revises: bdf4d750cc30
+Revises: 0cc77d483665
 Create Date: 2026-12-01 23:49:25.203520
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "ae3c9ff8ff35"
-down_revision: str | Sequence[str] | None = "bdf4d750cc30"
+down_revision: str | Sequence[str] | None = "0cc77d483665"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
