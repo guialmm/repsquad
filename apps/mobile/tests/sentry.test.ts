@@ -82,10 +82,7 @@ describe("filtro de dados pessoais", () => {
 
     expect(cleaned.request?.data).toBeUndefined();
     expect(cleaned.request?.cookies).toBeUndefined();
-    expect(cleaned.request?.headers).toEqual({
-      Authorization: REMOVED,
-      "User-Agent": "app",
-    });
+    expect(cleaned.request?.headers).toBeUndefined();
     expect(cleaned.user).toBeUndefined();
     const sent = JSON.stringify(cleaned);
     for (const secret of [EMAIL, PASSWORD, TOKEN])
@@ -136,6 +133,46 @@ describe("filtro de dados pessoais", () => {
       url: "https://api/exercises",
       status_code: 200,
     });
+  });
+
+  it("tira os cabeçalhos inteiros, mesmo os de nome neutro, do evento e dos rastros", () => {
+    const event: Sentry.Event = {
+      request: {
+        url: "https://api/workouts",
+        headers: { "X-Nota": `treino da ${PERSONAL}`, Accept: "json" },
+      },
+      breadcrumbs: [
+        {
+          category: "xhr",
+          data: {
+            url: "https://api/workouts",
+            request_headers: { "X-Nota": PERSONAL },
+            response_headers: { "X-Eco": PERSONAL },
+            headers: { "X-Nota": PERSONAL },
+          },
+        },
+      ],
+    };
+
+    const cleaned = scrubEvent(event);
+
+    expect(cleaned.request?.headers).toBeUndefined();
+    expect(cleaned.breadcrumbs?.[0].data).toEqual({
+      url: "https://api/workouts",
+    });
+    expect(JSON.stringify(cleaned)).not.toContain(PERSONAL);
+  });
+
+  it("o rastro gravado também sai sem cabeçalhos", () => {
+    const breadcrumb: Sentry.Breadcrumb = {
+      category: "fetch",
+      data: {
+        url: "https://api/x?q=1",
+        request_headers: { "X-Nota": PERSONAL },
+      },
+    };
+
+    expect(scrubBreadcrumb(breadcrumb)?.data).toEqual({ url: "https://api/x" });
   });
 
   it("descarta o rastro do console na hora de gravar: ele pode ter texto livre", () => {

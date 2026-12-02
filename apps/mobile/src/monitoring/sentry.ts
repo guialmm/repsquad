@@ -6,7 +6,7 @@ import * as Sentry from "@sentry/react-native";
  *
  * - Só liga com EXPO_PUBLIC_SENTRY_DSN no .env. Sem ele, nada é inicializado nem enviado.
  * - No Expo Go, só os erros de JavaScript chegam (travamentos nativos pedem o APK).
- * - Antes de cada envio, `scrubEvent` apaga senha, token, header Authorization, cookies,
+ * - Antes de cada envio, `scrubEvent` apaga senha, token, cabeçalhos, cookies,
  *   e-mail, a query string das URLs (na busca, é o texto que a pessoa digitou), os rastros
  *   do console e o usuário. É o mesmo filtro da API (apps/api/app/observability.py).
  */
@@ -34,6 +34,12 @@ const SENSITIVE_KEY_PARTS = [
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // "Bearer eyJ..." no meio de uma mensagem de erro.
 const BEARER_RE = /bearer\s+[A-Za-z0-9._~+/=-]+/gi;
+
+// Cabeçalhos (`headers`, `request_headers`, `response_headers`) saem inteiros: um
+// cabeçalho de nome qualquer pode levar texto livre, que o filtro por nome não pega.
+function isHeadersKey(key: string): boolean {
+  return key.toLowerCase().includes("headers");
+}
 
 function isSensitiveKey(key: string): boolean {
   const name = key.toLowerCase();
@@ -75,7 +81,9 @@ export function scrub<T>(value: T): T {
   }
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, scrubField(key, item)]),
+      Object.entries(value)
+        .filter(([key]) => !isHeadersKey(key))
+        .map(([key, item]) => [key, scrubField(key, item)]),
     ) as T;
   }
   return value;
@@ -96,7 +104,8 @@ export function scrubEvent<T extends Sentry.Event>(event: T): T {
     );
   }
   if (cleaned.request) {
-    // Corpo e cookies nunca saem, nem os campos que não parecem sensíveis.
+    // Corpo e cookies nunca saem (os cabeçalhos já saíram no scrub), nem os campos que
+    // não parecem sensíveis.
     delete cleaned.request.data;
     delete cleaned.request.cookies;
   }
