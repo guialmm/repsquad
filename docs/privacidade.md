@@ -10,7 +10,8 @@ manda a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).
 ## Quem cuida dos seus dados
 
 O time do RepSquad: guialmm, LGvinagre, MarcosBertamini e PedroSouza347 (usuários do
-GitHub). Os pedidos sobre os seus dados são feitos no próprio app: veja
+GitHub). Contato para qualquer assunto de privacidade: **deivertc2014@gmail.com**
+(PedroSouza347, pelo time). Como fazer um pedido está em
 [Seus direitos e como exercer](#seus-direitos-e-como-exercer).
 
 ## Quais dados guardamos
@@ -87,17 +88,26 @@ Pela LGPD, você pode:
 - **apagar** a sua conta e os seus dados;
 - **tirar o consentimento** a qualquer hora, o que, na prática, é apagar a conta.
 
-Como pedir: **pelo próprio app**, na tela **Perfil**, logado na sua conta. Assim só você
-consegue pedir algo sobre os seus dados, sem precisar mandar e-mail nem documento.
+### Como pedir hoje: por e-mail
+
+Mande um e-mail para **deivertc2014@gmail.com** dizendo o que você quer (cópia, correção
+ou exclusão). Vale também se você perdeu o acesso à sua conta.
+
+Para ter certeza de que o pedido é seu, o time responde **para o e-mail cadastrado na
+conta** e só atende depois da sua confirmação por lá. Não mande senha nem documento. O
+prazo de resposta é de até 15 dias.
+
+### Pelo app (planejado)
+
+Quando as issues #59 e #61 entrarem, a tela **Perfil** do app vai ter:
 
 - **Exportar meus dados:** baixa um arquivo com tudo o que é seu (conta sem a senha,
   rotinas, treinos, recordes e grupos).
 - **Apagar minha conta:** pede a senha de novo e apaga a conta e os seus dados **de
   verdade**, na hora. Você sai dos grupos e some dos rankings.
 
-Essas duas opções estão sendo construídas (issues #59 e #61 do repositório). A edição de
-nome e e-mail no Perfil ainda não existe; até ela chegar, para corrigir esses dados você
-pode apagar a conta e criar outra.
+A edição de nome e e-mail no Perfil ainda não está planejada; até lá, a correção é pelo
+e-mail acima.
 
 ## Mudanças nesta política
 

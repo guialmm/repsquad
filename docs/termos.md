@@ -21,7 +21,7 @@ propósito.
 7. **Fim do serviço.** Você pode apagar a sua conta quando quiser. Se o projeto acabar,
    avisamos antes e damos um jeito de você baixar os seus treinos.
 8. **Mudanças.** Se estes termos mudarem, a data lá em cima muda junto e avisamos no app.
-9. **Seus dados.** Exportar os seus dados ou apagar a sua conta é feito no próprio app,
-   na tela Perfil, como explica a [Política de privacidade](privacidade.md#seus-direitos-e-como-exercer).
+9. **Contato.** deivertc2014@gmail.com. Pedidos sobre os seus dados (cópia, correção ou
+   exclusão) seguem a [Política de privacidade](privacidade.md#seus-direitos-e-como-exercer).
 
 Estes termos seguem as leis do Brasil.
