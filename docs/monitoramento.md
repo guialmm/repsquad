@@ -69,3 +69,72 @@ Criar conta e cadastrar e-mails é sempre feito pela própria pessoa, nunca por 
 
 - [ ] Monitor criado, chamando o `/ready` de produção a cada 60 minutos
 - [ ] E-mails do time cadastrados e aviso testado
+
+# Erros da API e do app (Sentry)
+
+O monitor acima só diz se a API está no ar. Para saber **qual erro** aconteceu (um 500 na
+API ou um erro no app), a API e o app mandam os erros para o [Sentry](https://sentry.io),
+no plano grátis. Por que o Sentry e o que é filtrado antes do envio:
+[ADR 0010](adr/0010-sentry-e-logs-em-json.md).
+
+Sem a chave do Sentry (o **DSN**), nada é enviado: a API e o app funcionam normalmente.
+
+## Como configurar (uma vez, feito pelo Gui)
+
+Criar conta, convidar pessoas e mexer nos painéis do Render e do GitHub é sempre feito pela
+própria pessoa, nunca por uma IA.
+
+1. **Conta:** crie uma conta grátis em [sentry.io](https://sentry.io) (plano Developer)
+   e uma organização, por exemplo `repsquad`. Na hora de escolher onde os dados ficam,
+   escolha **Estados Unidos** (é o que a política de privacidade diz).
+2. **Dois projetos**, um para cada lado:
+   - **`repsquad-api`**, plataforma **FastAPI**;
+   - **`repsquad-app`**, plataforma **React Native**.
+   Pule as telas de "instalar o SDK": o código já está pronto.
+3. **Pegue os DSNs:** em cada projeto, **Settings → Client Keys (DSN)**. Copie o DSN, que
+   tem a cara de `https://abc123@o123.ingest.us.sentry.io/456`. O DSN não é senha (o do
+   app vai dentro do APK), mas não precisa ficar no GitHub.
+4. **Render (API):** no painel do Render, em cada serviço, **Environment**:
+   - `repsquad-api-dev`: `SENTRY_DSN` = DSN do projeto `repsquad-api`;
+   - `repsquad-api`: `SENTRY_DSN` = o mesmo DSN.
+   O `SENTRY_ENVIRONMENT` (`dev` e `production`) já vem do `render.yaml`; se o Blueprint
+   não o criou, acrescente à mão. Salve: o Render reinicia a API. O mesmo projeto recebe
+   os dois ambientes, e o painel do Sentry separa por **Environment**.
+5. **App (`.env` de quem quiser ver os erros do Expo Go):** em `apps/mobile/.env`,
+   `EXPO_PUBLIC_SENTRY_DSN` = DSN do projeto `repsquad-app`. Reinicie o `npx expo start`.
+   Sem essa linha, os erros do seu celular não vão para o Sentry (o normal para testar).
+6. **API na sua máquina:** deixe `SENTRY_DSN` vazio no `apps/api/.env`. Só preencha para
+   testar o envio, e com `SENTRY_ENVIRONMENT=local`, para não misturar com o `dev`.
+7. **GitHub:** hoje não precisa de nada: o CI roda sem DSN e não envia nada. Quando o APK
+   (#20) for feito, o `EXPO_PUBLIC_SENTRY_DSN` de produção entra nas variáveis do build
+   (no EAS ou, se o build for pelo GitHub Actions, como *variable* do repositório). Se
+   quiser, ligue também a integração do GitHub no Sentry (**Settings → Integrations →
+   GitHub**), que liga cada erro ao commit que estava no ar.
+8. **Alertas por e-mail para o time:** em **Settings → Members**, convide LGvinagre,
+   MarcosBertamini e PedroSouza347 (cada um aceita o convite). Em cada projeto, **Alerts**:
+   confira que existe a regra "**A new issue is created**" mandando e-mail para o time
+   (o Sentry cria uma assim por padrão); se não existir, crie.
+9. **Teste:** com o DSN no `apps/mobile/.env`, faça o app dar um erro de JavaScript e
+   confira que ele aparece no projeto `repsquad-app`, com ambiente `dev`, **sem** e-mail,
+   senha ou token, e que o e-mail de alerta chegou. Para a API, espere o primeiro 500 de
+   verdade ou rode o teste `uv run pytest tests/test_observability.py` (ele usa um envio
+   de mentira, não manda nada).
+10. Marque em "Situação do Sentry" abaixo.
+
+## Logs da API
+
+Cada requisição vira uma linha JSON no log do Render (**Logs** no painel do serviço):
+
+```json
+{"time": "2026-12-02T04:16:24+00:00", "level": "info", "logger": "app.requests", "message": "requisição", "request_id": "f43b294f...", "method": "GET", "path": "/health", "status": 200, "duration_ms": 6.9}
+```
+
+Sem IP, sem query string, sem headers e sem corpo. Para achar a requisição de um erro do
+Sentry, copie a tag `request_id` do erro e busque no log do Render. O app também recebe o
+id no header `X-Request-ID` de toda resposta.
+
+## Situação do Sentry
+
+- [ ] Conta e os dois projetos criados
+- [ ] `SENTRY_DSN` configurado nos dois serviços do Render
+- [ ] Time convidado e alerta de erro novo por e-mail testado

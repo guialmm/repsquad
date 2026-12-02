@@ -1,0 +1,75 @@
+# 0010. Erros no Sentry e logs da API em JSON, sem dados pessoais
+
+- **Data:** 2026-12-02
+- **Status:** aceito
+- **PR:** #133 (API), #137 (app) e o PR deste arquivo
+
+## Contexto
+
+Se a API dava erro 500 no Render ou o app travava no celular de alguém, ninguém ficava
+sabendo (issue #56). O log da API era o texto padrão do uvicorn: uma linha por requisição,
+com o IP e a query string (onde pode estar o que a pessoa digitou na busca), e sem como
+ligar uma linha de log a um erro.
+
+Restrições: custo zero, o app precisa rodar no **Expo Go** e a
+[política de privacidade](../privacidade.md) promete que o relatório de erros nunca leva
+senha, token nem e-mail.
+
+Opções consideradas para os erros:
+
+- **Sentry (plano grátis):** tem SDK pronto para FastAPI e para React Native, separa por
+  ambiente (`dev` e `production`), manda e-mail quando aparece um erro novo e tem o filtro
+  `before_send` para limpar o evento antes de ele sair.
+- **Só os logs do Render:** grátis e já existe, mas ninguém é avisado e o app fica de fora.
+- **Outros serviços (Bugsnag, Rollbar, Datadog):** planos grátis menores ou sem SDK que
+  rode no Expo Go.
+
+## Decisão
+
+Usar o **Sentry** na API (`sentry-sdk`) e no app (`@sentry/react-native`), cada um num
+projeto próprio, e passar a API para **logs em JSON** com um id por requisição.
+
+- **Só liga com DSN.** Sem `SENTRY_DSN` (API) ou `EXPO_PUBLIC_SENTRY_DSN` (app), nada é
+  inicializado nem enviado. É o normal na máquina de cada um e nos testes.
+- **Ambiente separado:** `SENTRY_ENVIRONMENT` / `EXPO_PUBLIC_SENTRY_ENVIRONMENT`
+  (`dev` ou `production`). Vazio, vem do `ENVIRONMENT` da API ou de o app ser Expo Go ou APK.
+- **Filtro de dados pessoais em duas barreiras:**
+  1. o SDK é configurado para não coletar: usuário, IP, cookies, corpo das requisições,
+     variáveis locais (na API) e print e árvore de telas (no app);
+  2. o `before_send` (`scrub_event` na API, `scrubEvent` no app, com as mesmas regras)
+     troca por `[removido]` todo campo cujo nome tem `password`, `senha`, `token`, `jwt`,
+     `secret`, `authorization`, `cookie`, `email` ou `api_key`; apaga e-mails e
+     `Bearer <token>` no meio de textos; apaga o corpo e os cookies da requisição; e deixa
+     só o id interno do usuário.
+  A segunda barreira existe porque a primeira depende das opções do SDK, que mudam entre
+  versões. Um teste da API força um erro e confere que o evento "enviado" (para um
+  transporte de mentira) não tem e-mail, senha nem token.
+- **Só erros:** sem medição de desempenho (`traces_sample_rate = 0`), para caber folgado
+  no plano grátis.
+- **Logs da API em JSON:** uma linha por requisição com `time`, `level`, `request_id`,
+  `method`, `path` (sem a query string), `status` e `duration_ms`. Sem IP, sem headers e
+  sem corpo. O log de acesso padrão do uvicorn foi desligado. O `request_id` volta no
+  header `X-Request-ID` e vai como tag para o Sentry: do erro no Sentry dá para achar a
+  linha no log do Render.
+- **No Expo Go, só erros de JavaScript.** O código do `@sentry/react-native` detecta o Expo
+  Go e desliga sozinho o que é nativo (travamentos nativos e guardar o envio para depois,
+  sem internet). É o que a issue pede.
+
+## Consequências
+
+- O time recebe e-mail quando aparece um erro novo, separado por ambiente, e consegue ligar
+  o erro à requisição pelo `request_id`.
+- O Sentry é um serviço a mais nos Estados Unidos que recebe dados do app (mensagem e
+  pilha do erro, modelo e sistema do celular, versão do app, endereço chamado). Isso entrou
+  na [política de privacidade](../privacidade.md).
+- O filtro trabalha por **nome de campo**. Um dado pessoal num campo de nome inocente (por
+  exemplo, `{"nome": "Ana"}`) passa. Ao criar campo novo com dado pessoal, confira se o
+  nome cai no filtro ou acrescente o pedaço em `SENSITIVE_KEY_PARTS` (na API e no app).
+- O plano grátis tem limite de eventos por mês. Um erro repetido em massa pode gastar a
+  cota; se acontecer, ajuste os alertas ou o `sample_rate`.
+- **APK (#20):** o config plugin `@sentry/react-native` ficou de fora do `app.json`. Ele
+  serve para enviar os source maps na build nativa e precisa de um token do Sentry no EAS;
+  sem o token, a build falha. Quem fizer o APK decide se liga (com o token) ou se vive com
+  pilhas de erro do app sem os nomes originais das funções.
+- Os logs em JSON ficam mais difíceis de ler a olho no terminal, em troca de serem fáceis
+  de filtrar no painel do Render (por `status`, `path` ou `request_id`).
