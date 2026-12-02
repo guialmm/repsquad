@@ -131,7 +131,9 @@ def test_join_a_deleted_group_is_404(auth_client, db, user):
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("code", ["", "AB", "ABCD-2345", "A" * 13, "ÁBCD2345"])
+@pytest.mark.parametrize(
+    "code", ["", "AB", "ABCD234", "ABCD23456", "ABCD-2345", "A" * 13, "ÁBCD2345"]
+)
 def test_join_rejects_malformed_codes(auth_client, code):
     response = auth_client.post("/groups/join", json={"invite_code": code})
 

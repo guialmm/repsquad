@@ -2084,8 +2084,8 @@
         "properties": {
           "invite_code": {
             "type": "string",
-            "maxLength": 12,
-            "minLength": 4,
+            "maxLength": 8,
+            "minLength": 8,
             "pattern": "^[A-Z0-9]+$",
             "title": "Invite Code"
           }
