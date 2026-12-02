@@ -1,29 +1,42 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { FlyerHeading } from "@/components/flyer-heading";
-import { useExercises } from "@/exercises/exercises-context";
+import { useExerciseDetail } from "@/exercises/use-exercise-detail";
 import { useTheme } from "@/theme";
 
 export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getById } = useExercises();
+  const { detail, retry } = useExerciseDetail(id);
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
 
-  const exercise = id ? getById(id) : undefined;
+  const [failedImage, setFailedImage] = useState<string>();
 
-  if (!exercise) {
+  if (!detail || "message" in detail) {
     return (
       <View style={[styles.notFound, { backgroundColor: colors.background, padding: spacing.lg }]}>
         <Stack.Screen options={{ title: "Exercício" }} />
-        <Text style={{ color: colors.textMuted, fontSize: fontSize.md }}>
-          Exercício não encontrado.
-        </Text>
+        {detail ? (
+          <>
+            <Text style={{ color: colors.textMuted, fontSize: fontSize.md }}>{detail.message}</Text>
+            {detail.retryable ? (
+              <Pressable accessibilityRole="button" onPress={retry}>
+                <Text style={{ color: colors.primary, marginTop: spacing.sm }}>Tentar novamente</Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : (
+          <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando exercício" />
+        )}
       </View>
     );
   }
+
+  const { exercise } = detail;
+  const imageUrl = exercise.imageUrl;
 
   return (
     <ScrollView
@@ -33,9 +46,11 @@ export default function ExerciseDetailScreen() {
       <Stack.Screen options={{ title: "Exercício" }} />
       <FlyerHeading title={exercise.name} subtitle={exercise.equipment} compact />
 
-      {exercise.imageUrl ? (
+      {imageUrl && imageUrl !== failedImage ? (
         <Image
-          source={{ uri: exercise.imageUrl }}
+          source={{ uri: imageUrl }}
+          onError={() => setFailedImage(imageUrl)}
+          accessibilityLabel={`Imagem de ${exercise.name}`}
           style={[styles.image, { borderRadius: radius.lg, backgroundColor: colors.surfaceAlt }]}
           contentFit="cover"
         />
@@ -52,7 +67,7 @@ export default function ExerciseDetailScreen() {
         >
           <Ionicons name="barbell-outline" size={48} color={colors.primary} />
           <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
-            Imagem demonstrativa em breve
+            Imagem indisponível
           </Text>
         </View>
       )}

@@ -2,7 +2,7 @@ import type { Exercise } from "./types";
 
 export const SAMPLE_EXERCISES: Exercise[] = [
   {
-    id: "1",
+    id: "sample-1",
     name: "Supino reto com barra",
     equipment: "Barra",
     primaryMuscles: ["Peito"],
@@ -15,7 +15,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     ],
   },
   {
-    id: "2",
+    id: "sample-2",
     name: "Agachamento livre",
     equipment: "Barra",
     primaryMuscles: ["Pernas"],
@@ -28,7 +28,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     ],
   },
   {
-    id: "3",
+    id: "sample-3",
     name: "Puxada frente na polia",
     equipment: "Cabo",
     primaryMuscles: ["Costas"],
@@ -36,7 +36,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "4",
+    id: "sample-4",
     name: "Remada curvada com barra",
     equipment: "Barra",
     primaryMuscles: ["Costas"],
@@ -44,7 +44,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "5",
+    id: "sample-5",
     name: "Desenvolvimento com halteres",
     equipment: "Halter",
     primaryMuscles: ["Ombros"],
@@ -52,7 +52,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "6",
+    id: "sample-6",
     name: "Elevação lateral com halteres",
     equipment: "Halter",
     primaryMuscles: ["Ombros"],
@@ -60,7 +60,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "7",
+    id: "sample-7",
     name: "Rosca direta com barra",
     equipment: "Barra",
     primaryMuscles: ["Bíceps"],
@@ -68,7 +68,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "8",
+    id: "sample-8",
     name: "Tríceps corda na polia",
     equipment: "Cabo",
     primaryMuscles: ["Tríceps"],
@@ -76,7 +76,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "9",
+    id: "sample-9",
     name: "Leg press 45°",
     equipment: "Máquina",
     primaryMuscles: ["Pernas"],
@@ -84,7 +84,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "10",
+    id: "sample-10",
     name: "Crucifixo na máquina (Peck Deck)",
     equipment: "Máquina",
     primaryMuscles: ["Peito"],
@@ -92,7 +92,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "11",
+    id: "sample-11",
     name: "Flexão de braço",
     equipment: "Peso corporal",
     primaryMuscles: ["Peito"],
@@ -100,7 +100,7 @@ export const SAMPLE_EXERCISES: Exercise[] = [
     isCustom: false,
   },
   {
-    id: "12",
+    id: "sample-12",
     name: "Prancha abdominal",
     equipment: "Peso corporal",
     primaryMuscles: ["Core"],

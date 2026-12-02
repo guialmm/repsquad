@@ -1,0 +1,118 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { router, useLocalSearchParams } from "expo-router";
+
+import { API_URL } from "@/api/client";
+import { useAuth } from "@/auth/auth-context";
+import ExerciseLibraryScreen from "@/app/(tabs)/exercises";
+import ExerciseDetailScreen from "@/app/exercises/[id]";
+
+import { mockApi } from "./helpers/mock-api";
+
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn(), back: jest.fn() },
+  Stack: { Screen: () => null },
+  useLocalSearchParams: jest.fn(),
+}));
+
+jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
+
+const catalog = {
+  muscles: [{ code: "chest", label: "Peitoral", group: "Peito" }],
+  equipment: [{ code: "barbell", label: "Barra reta", group: "Barra" }],
+};
+const exercise = {
+  id: 1, name: "Supino da biblioteca", equipment: "barbell",
+  primary_muscles: ["chest"], secondary_muscles: [], image_url: null, is_custom: false,
+};
+const filters = "GET /exercises/filters";
+const firstPage = "GET /exercises?page=1&limit=20";
+
+function exercisePage(items: (typeof exercise)[], { page = 1, total = items.length } = {}) {
+  return { body: { items, page, total, limit: 20 } };
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: "1" });
+  jest.mocked(useAuth).mockReturnValue({
+    token: null,
+    user: null,
+    isLoading: false,
+    signIn: jest.fn(),
+    signUp: jest.fn(),
+    signOut: jest.fn(),
+  });
+});
+
+test("lista exercícios públicos sem enviar autorização para a consulta pública e abre o detalhe", async () => {
+  const fetch = mockApi({ [filters]: { body: catalog }, [firstPage]: exercisePage([exercise]) });
+  await render(<ExerciseLibraryScreen />);
+
+  await fireEvent.press(await screen.findByText(exercise.name));
+
+  expect(fetch).toHaveBeenCalledWith(`${API_URL}/exercises?page=1&limit=20`, expect.objectContaining({
+    headers: new Headers(),
+  }));
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/exercises/[id]", params: { id: "1" } });
+});
+
+test("carrega a próxima página e mantém os exercícios da primeira", async () => {
+  mockApi({
+    [filters]: { body: catalog },
+    [firstPage]: exercisePage([exercise], { total: 21 }),
+    "GET /exercises?page=2&limit=20": exercisePage([{ ...exercise, id: 2, name: "Outro supino" }], {
+      page: 2, total: 21,
+    }),
+  });
+  await render(<ExerciseLibraryScreen />);
+  await fireEvent.press(await screen.findByText("Carregar mais"));
+  expect(await screen.findByText("Outro supino")).toBeOnTheScreen();
+  expect(screen.getByText(exercise.name)).toBeOnTheScreen();
+  expect(screen.queryByText("Carregar mais")).toBeNull();
+});
+
+test("agrupa a busca digitada e envia o código do filtro escolhido", async () => {
+  const fetch = mockApi({
+    [filters]: { body: catalog },
+    [firstPage]: exercisePage([exercise]),
+    "GET /exercises?page=1&limit=20&q=sup": exercisePage([exercise]),
+    "GET /exercises?page=1&limit=20&q=sup&muscle=chest": exercisePage([]),
+  });
+  await render(<ExerciseLibraryScreen />);
+  await screen.findByText(exercise.name);
+  jest.useFakeTimers();
+  try {
+    const input = screen.getByLabelText("Buscar exercício");
+    await fireEvent.changeText(input, "s");
+    await fireEvent.changeText(input, "su");
+    await fireEvent.changeText(input, "sup");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await act(async () => { jest.advanceTimersByTime(300); });
+    await fireEvent.press(screen.getByText("Peito"));
+    expect(await screen.findByText("Nenhum exercício encontrado.")).toBeOnTheScreen();
+    expect(fetch).toHaveBeenCalledTimes(4);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("informa a falha de rede e mostra exemplos", async () => {
+  mockApi({ [filters]: { status: 503 } });
+  await render(<ExerciseLibraryScreen />);
+  expect(await screen.findByText("Biblioteca indisponível. Exibindo exercícios de exemplo.")).toBeOnTheScreen();
+  expect(screen.getByText("Supino reto com barra")).toBeOnTheScreen();
+});
+
+test("carrega o detalhe direto da API e traduz os músculos", async () => {
+  mockApi({ [filters]: { body: catalog }, "GET /exercises/1": { body: exercise } });
+  await render(<ExerciseDetailScreen />);
+  expect(await screen.findByText("Peitoral")).toBeOnTheScreen();
+  expect(screen.getByText("Barra reta")).toBeOnTheScreen();
+  expect(screen.getByText("Imagem indisponível")).toBeOnTheScreen();
+});
+
+test("mostra quando a API não encontra o exercício", async () => {
+  mockApi({ [filters]: { body: catalog }, "GET /exercises/1": { status: 404 } });
+  await render(<ExerciseDetailScreen />);
+  expect(await screen.findByText("Exercício não encontrado.")).toBeOnTheScreen();
+});
