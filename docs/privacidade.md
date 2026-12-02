@@ -21,7 +21,7 @@ GitHub). Os pedidos sobre os seus dados são feitos no próprio app: veja
 | **Nome** | Mostrar no app e, no modo turma, para o seu grupo. |
 | **Senha** | Entrar na sua conta. Guardamos só um código embaralhado (hash Argon2), nunca a senha em si: nem o time consegue ler. |
 | **Treinos** | Rotinas, pastas, exercícios que você criou, treinos feitos (cargas, repetições, datas) e recordes. É o motivo de o app existir: montar seu histórico, seus gráficos e seus recordes. |
-| **Tentativas de login erradas** | Proteger sua conta contra quem tenta adivinhar a senha. Guardamos só um código embaralhado (hash) do e-mail e do endereço IP, com o número de erros, e o contador deixa de valer depois de 15 minutos. |
+| **Tentativas de login erradas** | Proteger sua conta contra quem tenta adivinhar a senha. Guardamos um código embaralhado (hash) do e-mail e do endereço IP, com o número de erros. O contador deixa de contar depois de 15 minutos, mas o registro fica no banco (ver "Por quanto tempo"). |
 
 **Não** guardamos localização, contatos, fotos nem dados de saúde além dos treinos que
 você mesmo registra. O app **não** tem anúncios, **não** usa ferramentas de análise ou
@@ -29,13 +29,19 @@ rastreamento e **não** vende nem repassa seus dados a ninguém.
 
 ## O que fica no seu celular
 
-- O token de acesso (o "crachá" que mantém você logado), no armazenamento seguro do
-  sistema (`expo-secure-store`).
-- O treino em andamento, uma cópia das rotinas e da biblioteca de exercícios, e os
-  treinos que ainda não foram enviados, para o app funcionar sem internet na academia.
+Hoje:
 
-Sair da conta apaga o token e os seus dados de login do celular. Desinstalar o app apaga
-tudo o que ele guardou no celular.
+- A sua sessão: o token de acesso (o "crachá" que mantém você logado) e o seu nome e
+  e-mail, no armazenamento seguro do sistema (`expo-secure-store`).
+
+Quando o treino sem internet chegar (issue #12), o app também vai guardar no celular o
+treino em andamento, uma cópia das rotinas e da biblioteca de exercícios, e os treinos que
+ainda não foram enviados.
+
+Para tirar a sua sessão do celular, use **Perfil → Sair da conta**: ela apaga o token e
+os seus dados de login. Só desinstalar o app não basta em todos os celulares: no iPhone, o
+sistema pode manter o armazenamento seguro mesmo depois de desinstalar, e a sessão volta
+se o app for instalado de novo.
 
 ## Onde os dados ficam
 
@@ -63,8 +69,14 @@ Ninguém mais. Os seus treinos não são públicos.
 ## Por quanto tempo
 
 Enquanto a sua conta existir. Quando você apaga a conta, os seus dados pessoais e os seus
-treinos são apagados de verdade, e não só escondidos. Os contadores de tentativas de login deixam de valer em 15
-minutos.
+treinos são apagados de verdade, e não só escondidos.
+
+Os contadores de tentativas de login erradas **deixam de contar** depois de 15 minutos, mas
+**continuam guardados** no banco: hoje não há limpeza automática deles. Eles têm só um
+código embaralhado (hash) do e-mail e do IP, o número de erros e a data. O hash esconde
+o e-mail e o IP de quem olha o banco, mas não é impossível de reverter: alguém com acesso
+ao banco consegue descobrir um IP ou conferir um e-mail testando valores possíveis. Por
+isso o acesso ao banco é restrito ao time.
 
 ## Seus direitos e como exercer
 
