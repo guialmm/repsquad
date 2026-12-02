@@ -108,7 +108,7 @@ Rode dentro de `apps/mobile`:
 | Ficar rodando enquanto edita | `npm run test:watch` |
 | Com cobertura (o CI exige 70% nas pastas de lógica) | `npm run test:coverage` |
 
-Os testes ficam em `apps/mobile/tests/`, com o nome `algo.test.ts` (ou `.test.tsx` para tela). Nunca dentro de `src/app`: no Expo Router, todo arquivo ali vira uma tela. A cobertura conta as pastas de lógica (`src/api`, `src/auth`, `src/exercises`, `src/history`); as telas entram na #53.
+Os testes ficam em `apps/mobile/tests/`, com o nome `algo.test.ts` (ou `.test.tsx` para tela). Nunca dentro de `src/app`: no Expo Router, todo arquivo ali vira uma tela. A cobertura conta as pastas de lógica (`src/api`, `src/auth`, `src/exercises`, `src/history`, `src/workouts`); as telas entram na #53.
 
 ### Ferramentas prontas (em `apps/mobile/tests/`)
 
