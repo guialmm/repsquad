@@ -46,8 +46,9 @@ O workflow [`.github/workflows/backup.yml`](../.github/workflows/backup.yml):
 4. guarda o arquivo criptografado como artifact do Actions por **90 dias**.
 
 O repositório é **público**: qualquer pessoa logada no GitHub consegue baixar os artifacts.
-Por isso o arquivo só sobe criptografado. Sem a senha, ele é ilegível. A URL do banco nunca
-aparece no log, e as mensagens de erro saem com o endereço escondido.
+Por isso o arquivo só sobe criptografado. Sem a senha, ele é ilegível. O log nunca mostra
+a URL do banco nem as mensagens de erro das ferramentas (que podem ter dados dos
+usuários): só a causa provável, numa lista fixa, e o código do erro do Postgres.
 
 Se os secrets não estiverem configurados, o workflow **termina verde com um aviso**
 ("Backup pulado"), em vez de falhar.
@@ -157,6 +158,11 @@ O script pede a senha dos backups (ou lê da variável `BACKUP_PASSPHRASE`). Ele
    que ele está completo. Se o arquivo estiver truncado ou a senha estiver errada, para
    aqui, sem tocar no banco;
 3. restaura numa transação só: se der qualquer erro, nada fica gravado;
+   - se algo falhar, o script mostra só a **causa provável** e o código do erro do Postgres
+     (SQLSTATE), nunca as mensagens completas, porque elas podem ter dados dos usuários. Para
+     investigar **na sua máquina**, rode de novo com `ERROS_COMPLETOS_EM=/tmp/erros.txt` na
+     frente do comando: as mensagens completas vão para esse arquivo. Apague-o depois e
+     **nunca** use essa variável no GitHub Actions;
 4. mostra quantas linhas tem cada tabela, a versão das migrações (`alembic_version`) e o
    tempo que levou.
 

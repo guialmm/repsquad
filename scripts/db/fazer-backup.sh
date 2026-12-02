@@ -28,11 +28,16 @@ trap 'rm -rf "$GNUPGHOME" "$log_erros" "$parcial"' EXIT
 inicio=$(date +%s)
 # --no-owner e --no-privileges: os usuários do Neon (neondb_owner etc.) não existem no
 # banco de destino; quem restaura vira o dono de tudo.
-if ! pg_ferramenta pg_dump "$url" --format=custom --no-owner --no-privileges 2>"$log_erros" |
-  gpg --batch --yes --quiet --pinentry-mode loopback --symmetric --cipher-algo AES256 \
-    --passphrase-fd 3 --output "$parcial" 3< <(printf '%s' "$BACKUP_PASSPHRASE"); then
-  echo "O backup falhou. Mensagem do pg_dump (endereços escondidos):" >&2
-  esconder <"$log_erros" >&2
+# LC_ALL=C: mensagens em inglês, que é o que o diagnosticar reconhece.
+set +e
+pg_ferramenta pg_dump "$url" --format=custom --no-owner --no-privileges 2>"$log_erros" |
+  LC_ALL=C gpg --batch --yes --quiet --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+    --passphrase-fd 3 --output "$parcial" 3< <(printf '%s' "$BACKUP_PASSPHRASE") 2>>"$log_erros"
+status=("${PIPESTATUS[@]}")
+set -e
+if [[ "${status[*]}" != "0 0" ]]; then
+  echo "O backup falhou." >&2
+  diagnosticar "$log_erros" "pg_dump=${status[0]} gpg=${status[1]}"
   exit 1
 fi
 mv "$parcial" "$saida"

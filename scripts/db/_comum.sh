@@ -2,8 +2,9 @@
 # Funções usadas pelos scripts de backup e restauração. Não rode este arquivo direto:
 # os outros scripts fazem `source` dele.
 #
-# Regra de ouro: NUNCA imprimir a URL do banco. O repositório é público e o log do
-# GitHub Actions também. Por isso não há `set -x` aqui.
+# Regra de ouro: NUNCA imprimir a URL do banco nem as mensagens de erro das ferramentas
+# (podem ter a URL e dados pessoais). O repositório é público e o log do GitHub Actions
+# também. Por isso não há `set -x` aqui, e os erros passam pelo `diagnosticar`.
 
 # Versão das ferramentas do Postgres (pg_dump, pg_restore, psql) usada quando elas não
 # estão instaladas no computador. O pg_dump precisa ser da mesma versão do banco ou mais
@@ -24,10 +25,49 @@ url_libpq() {
   printf '%s' "$url"
 }
 
-# Esconde endereço, usuário e IP das mensagens de erro do Postgres antes de mostrar.
-# Exemplo: connection to server at "ep-x.neon.tech" (1.2.3.4) -> at "***" (***)
-esconder() {
-  sed -E 's/"[^"]*"/"***"/g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/***/g; s#postgres(ql)?(\+psycopg)?://[^[:space:]]*#***#g'
+# Mostra o que deu errado SEM repetir as mensagens das ferramentas. Elas podem ter o
+# endereço do banco e, em erros de cópia ou de restrição, valores dos registros (o DETAIL
+# "Failing row contains (...)", por exemplo). Por isso só sai daqui o que está numa lista
+# permitida: causas conhecidas, em texto nosso, e os códigos SQLSTATE do Postgres.
+# Uso: diagnosticar <arquivo-com-as-mensagens> <códigos de saída...>
+diagnosticar() {
+  local log="$1"
+  shift
+  echo "Códigos de saída: $*" >&2
+  local achou=0
+  causa() {
+    if grep -q -i -E "$1" "$log"; then
+      echo "Causa provável: $2" >&2
+      achou=1
+    fi
+  }
+  causa 'bad session key|bad passphrase' "senha do backup (BACKUP_PASSPHRASE) errada."
+  # Com a senha errada, o pg_restore também reclama do arquivo: só uma das duas causas.
+  [[ $achou == 1 ]] || causa 'MDC check failed|read error|invalid packet|unexpected end|no valid OpenPGP|could not read from input file|input file is too short|does not appear to be a valid archive|unexpected EOF' \
+    "arquivo de backup estragado ou incompleto (download pela metade?)."
+  causa 'password authentication failed' "usuário ou senha do banco errados na URL."
+  causa 'could not translate host name|nodename nor servname|Name or service not known' "endereço do banco não encontrado (confira a URL)."
+  causa 'Connection refused|timeout expired|Operation timed out|could not connect' "não deu para conectar no banco (ele está no ar?)."
+  causa 'database "[^"]*" does not exist' "o banco da URL não existe."
+  causa 'server version mismatch' "o pg_dump é mais antigo que o banco: use um pg_dump mais novo."
+  # Com VERBOSITY=sqlstate, o psql escreve só "ERROR:  23514". Mesmo assim, pegamos só o
+  # código de 5 letras e números, nada mais da linha.
+  local codigos
+  codigos=$(grep -o -E '(ERROR|FATAL|PANIC): +[0-9A-Z]{5}$' "$log" | grep -o -E '[0-9A-Z]{5}$' | sort -u | paste -s -d ' ' - || true)
+  if [[ -n "$codigos" ]]; then
+    echo "Código do erro no Postgres (SQLSTATE): $codigos" >&2
+    echo "Significado: https://www.postgresql.org/docs/current/errcodes-appendix.html" >&2
+    achou=1
+  fi
+  [[ $achou == 1 ]] || echo "Causa desconhecida." >&2
+  # Na sua máquina, dá para guardar as mensagens completas num arquivo para investigar.
+  # Elas podem ter dados pessoais: nunca use isto no GitHub Actions e apague o arquivo depois.
+  if [[ -n "${ERROS_COMPLETOS_EM:-}" ]]; then
+    (umask 077 && cp "$log" "$ERROS_COMPLETOS_EM")
+    echo "Mensagens completas salvas em $ERROS_COMPLETOS_EM (podem ter dados pessoais: apague depois)." >&2
+  else
+    echo "Para ver as mensagens completas na sua máquina, rode de novo com ERROS_COMPLETOS_EM=<arquivo>." >&2
+  fi
 }
 
 # Roda pg_dump, pg_restore ou psql. Usa a ferramenta instalada, se houver; senão, roda

@@ -198,6 +198,8 @@ jobs:
           fi
           tabelas=$(psql "postgresql://treinos:treinos@localhost:5432/truncado" -tA -c "select count(*) from pg_class where relnamespace = 'public'::regnamespace")
           [[ "$tabelas" == "0" ]] || (echo "::error::Sobraram $tabelas objetos de uma restauração parcial" && exit 1)
+      - name: Erro na restauração não mostra valores dos registros
+        run: ADMIN_DATABASE_URL="$DATABASE_URL" scripts/db/testes/erro-sem-dados-pessoais.sh
       - name: Erro no meio do SQL desfaz tudo
         run: |
           # Uma sequência com o nome de uma do backup: a verificação de "banco vazio" (que
