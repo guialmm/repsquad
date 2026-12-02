@@ -27,6 +27,9 @@ EMAIL = "ana@exemplo.com"
 PASSWORD = "senha-super-secreta"
 TOKEN = "eyJhbGciOiJIUzI1NiJ9.abc.def"
 FAKE_DSN = "https://chave@o0.ingest.sentry.io/0"
+# Montado aos pedaços: o Sentry manda as linhas de código em volta do erro, e o termo não
+# pode estar escrito por inteiro no código do teste.
+SEARCH = "-".join(["supino", "da", "ana"])
 
 
 # --- Filtro de dados pessoais -----------------------------------------------------------
@@ -90,6 +93,23 @@ def test_scrub_event_drops_body_cookies_and_keeps_only_user_id():
     assert TOKEN not in json.dumps(cleaned)
 
 
+def test_scrub_event_removes_the_query_string_with_what_was_typed_in_search():
+    event = {
+        "request": {
+            "url": "https://api/exercises?q=supino+da+ana#topo",
+            "query_string": "q=supino+da+ana",
+        },
+        "breadcrumbs": {"values": [{"data": {"url": "https://api/exercises?q=supino"}}]},
+    }
+
+    cleaned = scrub_event(event)
+
+    assert cleaned["request"]["url"] == "https://api/exercises"
+    assert cleaned["request"]["query_string"] == REMOVED
+    assert cleaned["breadcrumbs"]["values"][0]["data"]["url"] == "https://api/exercises"
+    assert "supino" not in json.dumps(cleaned)
+
+
 def test_scrub_event_without_user_id_drops_the_whole_user():
     assert scrub_event({"user": {"ip_address": "10.0.0.1"}})["user"] == {}
 
@@ -150,12 +170,12 @@ def test_forced_error_reaches_sentry_without_personal_data(sentry_transport):
     app.middleware("http")(log_requests)
 
     @app.post("/boom")
-    async def boom(body: dict) -> None:
+    async def boom(body: dict, q: str = "") -> None:
         raise RuntimeError(f"falhou para {body['email']}")
 
     client = TestClient(app, raise_server_exceptions=False)
     response = client.post(
-        "/boom?email=" + EMAIL,
+        f"/boom?q={SEARCH}&email={EMAIL}",
         json={"email": EMAIL, "password": PASSWORD},
         headers={"Authorization": f"Bearer {TOKEN}", "Cookie": f"session={TOKEN}"},
     )
@@ -168,7 +188,7 @@ def test_forced_error_reaches_sentry_without_personal_data(sentry_transport):
     assert event["exception"]["values"][-1]["type"] == "RuntimeError"
     assert event["tags"]["request_id"]
     sent = json.dumps(event)
-    for secret in (EMAIL, PASSWORD, TOKEN):
+    for secret in (EMAIL, PASSWORD, TOKEN, SEARCH):
         assert secret not in sent
 
 

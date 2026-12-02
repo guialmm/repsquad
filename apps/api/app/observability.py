@@ -3,7 +3,7 @@
 - Logs: uma linha JSON por requisição, com id da requisição, método, caminho, status e
   tempo. Sem IP, sem query string, sem corpo e sem headers.
 - Sentry: só liga quando existe SENTRY_DSN. Antes de cada envio, `scrub_event` apaga
-  senha, token, header Authorization, cookies e e-mail.
+  senha, token, header Authorization, cookies, e-mail e a query string das URLs.
 """
 
 import json
@@ -42,6 +42,8 @@ SENSITIVE_KEY_PARTS = (
     "api_key",
     "api-key",
     "apikey",
+    # query string: na busca de exercícios, é o texto que a pessoa digitou (`q`).
+    "query",
 )
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 # "Bearer eyJ..." no meio de uma mensagem de erro.
@@ -57,15 +59,29 @@ def _is_sensitive_key(key: object) -> bool:
     return any(part in name for part in SENSITIVE_KEY_PARTS)
 
 
+def strip_query(url: str) -> str:
+    """Tira a query string e o fragmento: "/exercises?q=supino" vira "/exercises"."""
+    return url.split("?", 1)[0].split("#", 1)[0]
+
+
+def _scrub_field(key: object, value: Any) -> Any:
+    if _is_sensitive_key(key):
+        return REMOVED
+    if isinstance(value, str) and str(key).lower().endswith("url"):
+        return scrub(strip_query(value))
+    return scrub(value)
+
+
 def scrub(value: Any) -> Any:
     """Copia `value` trocando dados pessoais por "[removido]", em qualquer profundidade.
 
-    Campo com nome sensível perde o valor inteiro. Em textos soltos, e-mails e
+    Campo com nome sensível (inclusive a query string) perde o valor inteiro, e campo
+    terminado em "url" perde a query string. Em textos soltos, e-mails e
     "Bearer <token>" também são apagados. Headers chegam do Sentry como lista de pares
     (["Authorization", "Bearer ..."]); o par é tratado como campo.
     """
     if isinstance(value, dict):
-        return {k: REMOVED if _is_sensitive_key(k) else scrub(v) for k, v in value.items()}
+        return {k: _scrub_field(k, v) for k, v in value.items()}
     if isinstance(value, list | tuple):
         if len(value) == 2 and isinstance(value[0], str) and _is_sensitive_key(value[0]):
             return [value[0], REMOVED]
@@ -108,13 +124,16 @@ def init_sentry(settings: Settings, transport: Transport | None = None) -> bool:
         before_send=scrub_event,
         # Só erros: sem medição de desempenho, cabe folgado no plano grátis.
         traces_sample_rate=0,
-        # Primeira barreira; o scrub_event é a segunda. Sem usuário, sem cookies, sem
-        # corpo e sem variáveis locais (lá podem estar a senha ou o token).
+        # Primeira barreira; o scrub_event é a segunda. Sem usuário, cookies, corpo, query
+        # string, dados das consultas ao banco e variáveis locais (lá podem estar a senha
+        # ou o token).
         data_collection={
             "user_info": False,
             "cookies": {"mode": "off"},
             "http_bodies": [],
             "stack_frame_variables": False,
+            "url_query_params": {"mode": "off"},
+            "database_query_data": False,
         },
         transport=transport,
     )
