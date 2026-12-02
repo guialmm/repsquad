@@ -7,13 +7,14 @@ import secrets
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
 from app.groups.schemas import (
+    CODE_ALPHABET,
     INVITE_CODE_LENGTH,
     GroupInput,
     GroupOut,
@@ -33,9 +34,10 @@ router = APIRouter(prefix="/groups", tags=["modo turma"])
 
 GROUP_NOT_FOUND = "Grupo não encontrado."
 CODE_NOT_FOUND = "Código de convite não encontrado."
-# Sem 0/O e 1/I/L, que confundem quando alguém dita o código.
-CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+GROUP_FULL = "O grupo está cheio."
 CODE_ATTEMPTS = 5
+# A semana e o ranking leem os treinos de todos os membros: um teto evita surpresa.
+MAX_MEMBERS = 50
 
 
 def now() -> datetime:
@@ -69,7 +71,12 @@ def _details(db: Session, group: Group) -> GroupOut:
     members = db.execute(
         select(User.id, User.name)
         .join(GroupMember, GroupMember.user_id == User.id)
-        .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
+        .where(
+            GroupMember.group_id == group.id,
+            GroupMember.deleted_at.is_(None),
+            # Quem apagou a conta some do grupo (política de privacidade, #61).
+            User.deleted_at.is_(None),
+        )
         .order_by(GroupMember.id)
     ).all()
     return GroupOut(
@@ -123,7 +130,10 @@ def create_group(data: GroupInput, db: Db, user: CurrentUser):
 @router.post(
     "/join",
     response_model=GroupOut,
-    responses={404: {"description": CODE_NOT_FOUND}},
+    responses={
+        404: {"description": CODE_NOT_FOUND},
+        409: {"description": f"{GROUP_FULL} Até {MAX_MEMBERS} pessoas por grupo."},
+    },
 )
 def join_group(data: JoinInput, db: Db, user: CurrentUser):
     """Entra no grupo pelo código. Entrar de novo não duplica; quem saiu pode voltar."""
@@ -138,6 +148,14 @@ def join_group(data: JoinInput, db: Db, user: CurrentUser):
     membership = db.scalar(
         select(GroupMember).where(GroupMember.group_id == group.id, GroupMember.user_id == user.id)
     )
+    if membership is None or membership.deleted_at is not None:
+        members = db.scalar(
+            select(func.count())
+            .select_from(GroupMember)
+            .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
+        )
+        if members >= MAX_MEMBERS:
+            raise HTTPException(status.HTTP_409_CONFLICT, GROUP_FULL)
     if membership is None:
         db.add(GroupMember(group_id=group.id, user_id=user.id))
     else:
