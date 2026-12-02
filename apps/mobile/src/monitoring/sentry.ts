@@ -89,10 +89,22 @@ export function scrubEvent<T extends Sentry.Event>(event: T): T {
     delete cleaned.request.cookies;
   }
   if (cleaned.user) {
-    // Fica só o id interno (sem e-mail, nome nem IP), para saber se é a mesma pessoa.
+    // Hoje o app não chama Sentry.setUser, então não vai usuário nenhum. Se um dia chamar,
+    // só o id interno passa (sem e-mail, nome nem IP).
     cleaned.user = cleaned.user.id === undefined ? {} : { id: cleaned.user.id };
   }
   return cleaned;
+}
+
+/**
+ * Filtro `beforeBreadcrumb`: limpa cada rastro (chamada à API, mensagem do console) assim
+ * que ele é gravado, inclusive a query string da URL da busca (`?q=`). O `scrubEvent` limpa
+ * de novo no envio.
+ */
+export function scrubBreadcrumb(
+  breadcrumb: Sentry.Breadcrumb,
+): Sentry.Breadcrumb {
+  return scrub(breadcrumb);
 }
 
 /** Ambiente no Sentry: EXPO_PUBLIC_SENTRY_ENVIRONMENT, senão "dev" no Expo Go e "production" no APK. */
@@ -117,6 +129,7 @@ export function initSentry(
     dsn,
     environment: sentryEnvironment(environment, __DEV__),
     beforeSend: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
     // Primeira barreira; o scrubEvent é a segunda. Sem IP, sem print da tela, sem a
     // árvore de telas (pode ter o e-mail digitado) e sem medição de desempenho.
     sendDefaultPii: false,

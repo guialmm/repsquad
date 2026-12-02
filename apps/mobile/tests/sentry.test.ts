@@ -4,6 +4,7 @@ import {
   REMOVED,
   initSentry,
   scrub,
+  scrubBreadcrumb,
   scrubEvent,
   sentryEnvironment,
 } from "@/monitoring/sentry";
@@ -117,6 +118,24 @@ describe("filtro de dados pessoais", () => {
     expect(JSON.stringify(cleaned)).not.toContain("supino");
   });
 
+  it("no rastro de uma chamada à API, tira a query string da busca na hora de gravar", () => {
+    const breadcrumb: Sentry.Breadcrumb = {
+      type: "http",
+      category: "fetch",
+      data: {
+        method: "GET",
+        url: "https://api/exercises?q=supino%20inclinado",
+        status_code: 200,
+      },
+    };
+
+    expect(scrubBreadcrumb(breadcrumb).data).toEqual({
+      method: "GET",
+      url: "https://api/exercises",
+      status_code: 200,
+    });
+  });
+
   it("sem id, o usuário sai vazio", () => {
     expect(scrubEvent({ user: { ip_address: "10.0.0.1" } }).user).toEqual({});
   });
@@ -145,6 +164,7 @@ describe("liga e desliga", () => {
         dsn: DSN,
         environment: "dev",
         beforeSend: scrubEvent,
+        beforeBreadcrumb: scrubBreadcrumb,
         sendDefaultPii: false,
         attachScreenshot: false,
         attachViewHierarchy: false,
