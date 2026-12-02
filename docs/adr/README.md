@@ -24,4 +24,5 @@ como é, sem precisar perguntar.
 | [0006](0006-argon2-e-jwt.md) | Senha com Argon2 e login com JWT | aceito |
 | [0007](0007-testes-no-postgres-de-verdade.md) | Testes de integração no Postgres de verdade | aceito |
 | [0008](0008-offline-com-fila.md) | Treino sem internet com fila de envio | aceito |
-| [0010](0010-sentry-e-logs-em-json.md) | Erros no Sentry e logs da API em JSON, sem dados pessoais | aceito |
+| [0009](0009-modelo-do-modo-turma.md) | Tabelas do modo turma: `app_group` e `group_member` | aceito |
+| [0012](0012-sentry-e-logs-em-json.md) | Erros no Sentry e logs da API em JSON, sem dados pessoais | aceito |

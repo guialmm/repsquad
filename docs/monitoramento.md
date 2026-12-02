@@ -75,7 +75,7 @@ Criar conta e cadastrar e-mails é sempre feito pela própria pessoa, nunca por 
 O monitor acima só diz se a API está no ar. Para saber **qual erro** aconteceu (um 500 na
 API ou um erro no app), a API e o app mandam os erros para o [Sentry](https://sentry.io),
 no plano grátis. Por que o Sentry e o que é filtrado antes do envio:
-[ADR 0010](adr/0010-sentry-e-logs-em-json.md).
+[ADR 0012](adr/0012-sentry-e-logs-em-json.md).
 
 Sem a chave do Sentry (o **DSN**), nada é enviado: a API e o app funcionam normalmente.
 
