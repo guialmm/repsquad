@@ -1279,6 +1279,9 @@
           "404": {
             "description": "Código de convite não encontrado."
           },
+          "409": {
+            "description": "O grupo está cheio. Até 50 pessoas por grupo."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1416,7 +1419,7 @@
           "modo turma"
         ],
         "summary": "Group Week",
-        "description": "Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.\n\nContam os treinos de quem está no grupo agora, inclusive os de antes de entrar.",
+        "description": "Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.\n\nContam os treinos de quem está no grupo agora, inclusive os de antes de entrar. A\nsequência olha no máximo as últimas 52 semanas (contando a atual).",
         "operationId": "group_week_groups__group_id__week_get",
         "security": [
           {
@@ -2284,7 +2287,7 @@
             "type": "string",
             "maxLength": 8,
             "minLength": 8,
-            "pattern": "^[A-Z0-9]+$",
+            "pattern": "^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]+$",
             "title": "Invite Code"
           }
         },
@@ -3059,7 +3062,7 @@
           "streak_weeks": {
             "type": "integer",
             "title": "Streak Weeks",
-            "description": "Semanas seguidas batendo a meta. A semana atual só conta depois de batida."
+            "description": "Semanas seguidas batendo a meta, até 52. A semana atual só conta depois de batida."
           },
           "members": {
             "items": {

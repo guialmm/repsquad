@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import CurrentUser
 from app.groups.ranking import Contender, rank
 from app.groups.schemas import (
+    CODE_ALPHABET,
     INVITE_CODE_LENGTH,
     GroupInput,
     GroupOut,
@@ -39,9 +40,12 @@ router = APIRouter(prefix="/groups", tags=["modo turma"])
 GROUP_NOT_FOUND = "Grupo não encontrado."
 EXERCISE_NOT_FOUND = "Exercício não encontrado."
 CODE_NOT_FOUND = "Código de convite não encontrado."
-# Sem 0/O e 1/I/L, que confundem quando alguém dita o código.
-CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+GROUP_FULL = "O grupo está cheio."
 CODE_ATTEMPTS = 5
+# A semana e o ranking leem os treinos de todos os membros: um teto evita surpresa.
+MAX_MEMBERS = 50
+# A sequência olha até 1 ano para trás: a consulta não cresce com o histórico.
+STREAK_MAX_WEEKS = 52
 
 
 def now() -> datetime:
@@ -76,7 +80,12 @@ def _members(db: Session, group: Group) -> list[tuple[int, str]]:
     rows = db.execute(
         select(User.id, User.name)
         .join(GroupMember, GroupMember.user_id == User.id)
-        .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
+        .where(
+            GroupMember.group_id == group.id,
+            GroupMember.deleted_at.is_(None),
+            # Quem apagou a conta some do grupo (política de privacidade, #61).
+            User.deleted_at.is_(None),
+        )
         .order_by(GroupMember.id)
     ).all()
     return [(user_id, name) for user_id, name in rows]
@@ -135,7 +144,10 @@ def create_group(data: GroupInput, db: Db, user: CurrentUser):
 @router.post(
     "/join",
     response_model=GroupOut,
-    responses={404: {"description": CODE_NOT_FOUND}},
+    responses={
+        404: {"description": CODE_NOT_FOUND},
+        409: {"description": f"{GROUP_FULL} Até {MAX_MEMBERS} pessoas por grupo."},
+    },
 )
 def join_group(data: JoinInput, db: Db, user: CurrentUser):
     """Entra no grupo pelo código. Entrar de novo não duplica; quem saiu pode voltar."""
@@ -150,6 +162,14 @@ def join_group(data: JoinInput, db: Db, user: CurrentUser):
     membership = db.scalar(
         select(GroupMember).where(GroupMember.group_id == group.id, GroupMember.user_id == user.id)
     )
+    if membership is None or membership.deleted_at is not None:
+        members = db.scalar(
+            select(func.count())
+            .select_from(GroupMember)
+            .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
+        )
+        if members >= MAX_MEMBERS:
+            raise HTTPException(status.HTTP_409_CONFLICT, GROUP_FULL)
     if membership is None:
         db.add(GroupMember(group_id=group.id, user_id=user.id))
     else:
@@ -187,16 +207,19 @@ def update_group(group_id: ResourceId, data: GroupUpdate, db: Db, user: CurrentU
 def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
     """Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
 
-    Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar.
+    Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar. A
+    sequência olha no máximo as últimas 52 semanas (contando a atual).
     """
     group = find_group(db, group_id, user.id)
     members = _members(db, group)
     current = week_start(now())
     _, week_end = week_bounds(current)
+    first_start, _ = week_bounds(current - timedelta(weeks=STREAK_MAX_WEEKS - 1))
     workouts = db.execute(
         select(Workout.owner_id, Workout.start_time).where(
             Workout.owner_id.in_([member_id for member_id, _ in members]),
             Workout.deleted_at.is_(None),
+            Workout.start_time >= first_start,
             Workout.start_time < week_end,
         )
     ).all()

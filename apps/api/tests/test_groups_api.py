@@ -132,7 +132,24 @@ def test_join_a_deleted_group_is_404(auth_client, db, user):
 
 
 @pytest.mark.parametrize(
-    "code", ["", "AB", "ABCD234", "ABCD23456", "ABCD-2345", "A" * 13, "ÁBCD2345"]
+    "code",
+    [
+        "",
+        "AB",
+        "ABCD234",  # 7, logo abaixo de 8
+        "ABCD23456",  # 9, logo acima de 8
+        " abcd234 ",  # 7 depois de tirar os espaços
+        " abcd23456 ",  # 9 depois de tirar os espaços
+        "ABCD-2345",
+        "A" * 13,
+        "ÁBCD2345",
+        # Caracteres que o sorteio nunca usa, por se confundirem ao ditar.
+        "ABCD0234",
+        "ABCD1234",
+        "ABCDO234",
+        "ABCDI234",
+        "ABCDL234",
+    ],
 )
 def test_join_rejects_malformed_codes(auth_client, code):
     response = auth_client.post("/groups/join", json={"invite_code": code})
@@ -167,6 +184,40 @@ def test_list_only_my_active_groups(auth_client, db, user):
 
 def test_list_needs_login(client):
     assert client.get("/groups").status_code == 401
+
+
+def test_member_list_hides_deleted_accounts(auth_client, db, user):
+    group = make_group(db, user)
+    gone = make_user(db, name="Apagou a conta")
+    db.add(GroupMember(group_id=group.id, user_id=gone.id))
+    gone.deleted_at = gone.created_at
+    db.flush()
+
+    members = auth_client.get(f"/groups/{group.id}").json()["members"]
+
+    assert [m["user_id"] for m in members] == [user.id]
+
+
+def test_full_group_cannot_take_one_more(auth_client, db, user, monkeypatch):
+    monkeypatch.setattr(groups_router, "MAX_MEMBERS", 2)
+    group = make_group(db, make_user(db), invite_code="ABCD2345")
+    db.add(GroupMember(group_id=group.id, user_id=make_user(db).id))
+    db.flush()
+
+    response = auth_client.post("/groups/join", json={"invite_code": "ABCD2345"})
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "O grupo está cheio."
+    assert user.id not in active_members(db, group.id)
+
+
+def test_member_of_a_full_group_can_join_again(auth_client, db, user, monkeypatch):
+    monkeypatch.setattr(groups_router, "MAX_MEMBERS", 1)
+    make_group(db, user, invite_code="ABCD2345")
+
+    response = auth_client.post("/groups/join", json={"invite_code": "ABCD2345"})
+
+    assert response.status_code == 200
 
 
 def test_member_sees_the_group(auth_client, db, user):
@@ -250,3 +301,12 @@ def test_leave_needs_login(client, db, user):
     group = make_group(db, user)
 
     assert client.delete(f"/groups/{group.id}/members/me").status_code == 401
+
+
+def test_factory_codes_are_valid_invite_codes(auth_client, db):
+    for _ in range(3):
+        group = make_group(db, make_user(db))
+
+        response = auth_client.post("/groups/join", json={"invite_code": group.invite_code})
+
+        assert response.status_code == 200, group.invite_code

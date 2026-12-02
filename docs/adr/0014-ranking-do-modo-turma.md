@@ -1,4 +1,4 @@
-# 0011. Ranking do modo turma calculado a partir das séries
+# 0014. Ranking do modo turma calculado a partir das séries
 
 - **Data:** 2026-12-02
 - **Status:** aceito

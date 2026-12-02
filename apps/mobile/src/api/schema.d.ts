@@ -407,7 +407,8 @@ export interface paths {
          * Group Week
          * @description Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
          *
-         *     Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar.
+         *     Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar. A
+         *     sequência olha no máximo as últimas 52 semanas (contando a atual).
          */
         get: operations["group_week_groups__group_id__week_get"];
         put?: never;
@@ -1035,7 +1036,7 @@ export interface components {
             goal_reached: boolean;
             /**
              * Streak Weeks
-             * @description Semanas seguidas batendo a meta. A semana atual só conta depois de batida.
+             * @description Semanas seguidas batendo a meta, até 52. A semana atual só conta depois de batida.
              */
             streak_weeks: number;
             /** Members */
@@ -2030,6 +2031,13 @@ export interface operations {
             };
             /** @description Código de convite não encontrado. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O grupo está cheio. Até 50 pessoas por grupo. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

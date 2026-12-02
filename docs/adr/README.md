@@ -25,5 +25,5 @@ como é, sem precisar perguntar.
 | [0007](0007-testes-no-postgres-de-verdade.md) | Testes de integração no Postgres de verdade | aceito |
 | [0008](0008-offline-com-fila.md) | Treino sem internet com fila de envio | aceito |
 | [0009](0009-modelo-do-modo-turma.md) | Tabelas do modo turma: `app_group` e `group_member` | aceito |
-| [0010](0010-semana-e-sequencia-do-modo-turma.md) | Semana, meta coletiva e sequência do modo turma | aceito |
-| [0011](0011-ranking-do-modo-turma.md) | Ranking do modo turma calculado a partir das séries | aceito |
+| [0011](0011-semana-e-sequencia-do-modo-turma.md) | Semana, meta coletiva e sequência do modo turma | aceito |
+| [0014](0014-ranking-do-modo-turma.md) | Ranking do modo turma calculado a partir das séries | aceito |
