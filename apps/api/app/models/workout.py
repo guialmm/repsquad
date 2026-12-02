@@ -29,6 +29,8 @@ class Workout(TimestampMixin, Base):
     __table_args__ = (
         # O app gera o client_id: reenviar o mesmo treino pela fila não duplica.
         UniqueConstraint("owner_id", "client_id"),
+        # Alvo da FK composta do recorde pessoal: o recorde é do mesmo dono do treino.
+        UniqueConstraint("id", "owner_id", name="uq_workout_id_owner_id"),
         CheckConstraint("end_time >= start_time", name="ck_workout_end_time"),
         # A rotina de origem precisa ser do mesmo dono do treino.
         ForeignKeyConstraint(["routine_id", "owner_id"], ["routine.id", "routine.owner_id"]),
@@ -106,11 +108,17 @@ class PersonalRecord(TimestampMixin, Base):
             "previous_kg IS NULL OR value_kg > previous_kg", name="ck_personal_record_beats"
         ),
         Index("ix_personal_record_lookup", "owner_id", "exercise_id", "kind", "reps"),
+        # O treino do recorde precisa ser do mesmo dono do recorde.
+        ForeignKeyConstraint(
+            ["workout_id", "owner_id"],
+            ["workout.id", "workout.owner_id"],
+            name="fk_personal_record_workout_owner",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"))
-    workout_id: Mapped[int] = mapped_column(ForeignKey("workout.id"), index=True)
+    workout_id: Mapped[int] = mapped_column(index=True)
     exercise_id: Mapped[int] = mapped_column(ForeignKey("exercise.id"))
     kind: Mapped[str] = mapped_column(String(20))
     reps: Mapped[int | None]

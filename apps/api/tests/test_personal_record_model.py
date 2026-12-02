@@ -9,7 +9,7 @@ from psycopg.errors import CheckViolation, ForeignKeyViolation
 from sqlalchemy.exc import IntegrityError
 
 from app.models import PersonalRecord, Workout
-from tests.factories import make_exercise
+from tests.factories import make_exercise, make_user
 
 START = datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
 
@@ -86,4 +86,12 @@ def test_database_rejects_invalid_records(db, user, overrides):
 def test_record_needs_an_existing_workout(db, user):
     with pytest.raises(IntegrityError) as error:
         _record(db, user, workout=Workout(id=999_999))
+    assert isinstance(error.value.orig, ForeignKeyViolation)
+
+
+def test_record_cannot_point_to_another_users_workout(db, user):
+    # As FKs separadas aceitariam: o usuário e o treino existem, mas são de contas diferentes.
+    other_workout = _workout(db, make_user(db))
+    with pytest.raises(IntegrityError) as error:
+        _record(db, user, workout=other_workout)
     assert isinstance(error.value.orig, ForeignKeyViolation)
