@@ -42,7 +42,8 @@ o seu IP, o seu nome, o que você digitou, as mensagens internas que o app escre
 enquanto roda (onde poderia aparecer, por exemplo, o nome de um treino) nem prints da
 tela. Também não leva nenhum dado da sua conta (nem o número interno dela) nem os
 valores que a API grava ou lê no banco. O aviso de que apareceu um erro novo chega ao time
-por e-mail, por um grupo de e-mail só do time, com o resumo do erro já filtrado.
+por e-mail (o dono da conta do Sentry encaminha os avisos a um grupo de e-mail só do
+time), com o resumo do erro já filtrado.
 
 ## O que fica no seu celular
 

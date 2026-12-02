@@ -85,8 +85,11 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
 - O time recebe e-mail quando aparece um erro novo, separado por ambiente, e consegue ligar
   o erro à requisição pelo `request_id`.
 - O plano grátis tem um usuário só e não tem integrações (Discord, Slack, GitHub). O
-  aviso para o time vai por e-mail a um grupo com os quatro, verificado como e-mail da
-  conta (passo a passo no `docs/monitoramento.md`). Contas separadas pedem o plano Team.
+  aviso chega ao e-mail pessoal do Gui, dono da conta, e um filtro no e-mail dele
+  encaminha só os alertas dos dois projetos para um grupo com os quatro (passo a passo
+  no `docs/monitoramento.md`). O grupo **não** é cadastrado na conta do Sentry, nem como
+  e-mail secundário: o e-mail da conta recebe a recuperação de senha, que tem de chegar
+  só ao Gui. Contas separadas pedem o plano Team.
 - O Sentry é um serviço a mais nos Estados Unidos que recebe dados do app (mensagem e
   pilha do erro, modelo e sistema do celular, versão do app, padrão da rota chamada). Isso entrou
   na [política de privacidade](../privacidade.md).

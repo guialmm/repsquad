@@ -86,8 +86,8 @@ própria pessoa, nunca por uma IA.
 
 1. **Conta:** crie uma conta grátis em [sentry.io](https://sentry.io) (plano Developer)
    e uma organização, por exemplo `repsquad`. O plano grátis tem **um usuário só**: a
-   conta é do Gui, e o resto do time recebe os alertas por um grupo de e-mail (passo 8),
-   sem precisar de vaga. Na hora de escolher onde os dados ficam,
+   conta é do Gui, **com o e-mail pessoal dele**, e o resto do time recebe os alertas por
+   um grupo de e-mail (passo 8), sem precisar de vaga. Na hora de escolher onde os dados ficam,
    escolha **Estados Unidos** (é o que a política de privacidade diz).
 2. **Dois projetos**, um para cada lado:
    - **`repsquad-api`**, plataforma **FastAPI**;
@@ -114,27 +114,42 @@ própria pessoa, nunca por uma IA.
    cada erro a um commit) não entra no plano grátis.
 8. **Alertas por e-mail para o time (sem vaga a mais):** o plano grátis não deixa
    convidar ninguém nem mandar alerta para Discord ou Slack (as integrações são de plano
-   pago). O jeito grátis é o único usuário receber os alertas num **grupo de e-mail**:
+   pago). O jeito grátis é **encaminhar só os e-mails de alerta** do Gui para um grupo
+   de e-mail do time.
+
+   **O grupo nunca entra na conta do Sentry**, nem como e-mail principal nem como
+   secundário: o e-mail da conta recebe a recuperação de senha, e ela não pode chegar
+   ao time inteiro. A conta fica só com o e-mail pessoal do Gui. O Sentry tem uma opção
+   "Email Routing" nas notificações, mas a documentação não diz se ela manda os avisos de
+   um projeto para outro endereço, e ela exigiria confirmar o grupo na conta. Por isso
+   o guia não usa essa opção.
    1. crie um grupo, por exemplo no [Google Groups](https://groups.google.com)
       (`repsquad-alertas@googlegroups.com`), e adicione os e-mails dos quatro;
-   2. no Sentry, **User Settings → Emails**, acrescente o e-mail do grupo como e-mail
-      secundário. O link de confirmação chega no grupo: confirme;
-   3. ainda em **Emails**, deixe o e-mail do grupo como **principal**. Os alertas passam
-      a ir para ele (o login continua do jeito que o Gui escolheu, por exemplo com o
-      Google ou o GitHub). Se preferir manter o seu e-mail como principal, veja se
-      **User Settings → Notifications** oferece a opção de mandar os avisos de cada
-      projeto para outro e-mail confirmado (a "rota de e-mail") e escolha o do grupo;
-   4. em cada projeto, **Alerts**: confira que existe uma regra para "**A new issue is
+   2. em cada projeto do Sentry, **Alerts**: confira que existe uma regra para "**A new issue is
       created**" que avisa por e-mail (se não existir, crie uma com essa condição e a
-      ação de notificar por e-mail).
+      ação de notificar por e-mail). O aviso chega no e-mail pessoal do Gui;
+   3. force um erro (passo 9) e abra o e-mail de alerta que chegou. Anote o **remetente**
+      e confira que o **assunto** traz o nome do projeto (`repsquad-api` ou
+      `repsquad-app`);
+   4. no Gmail do Gui, **Configurações → Encaminhamento e POP/IMAP → Adicionar um
+      endereço de encaminhamento**, com o e-mail do grupo. O código de confirmação chega
+      no grupo; quem receber passa o código para o Gui;
+   5. crie um filtro (**Pesquisar e-mails → Mostrar opções de pesquisa**) com
+      **De:** o remetente anotado e **Assunto:** `repsquad-api OR repsquad-app`, e escolha
+      **Encaminhar para** o e-mail do grupo. Só os alertas dos dois projetos são
+      encaminhados; e-mails da conta (recuperação de senha, confirmação de e-mail,
+      cobrança) não têm o nome dos projetos no assunto e ficam só com o Gui. Se algum
+      e-mail da conta tiver esse nome no assunto, acrescente ao filtro, em **Não contém**,
+      as palavras dele (por exemplo, `senha password recovery`).
    Se o time quiser contas separadas (cada um com o seu login e a sua configuração de
    avisos), o mais barato é o plano **Team** (US$ 29 por mês em dez/2026, usuários
    ilimitados). Aí sim: **Settings → Members** e convide LGvinagre, MarcosBertamini e
    PedroSouza347.
 9. **Teste:** com o DSN no `apps/mobile/.env`, faça o app dar um erro de JavaScript e
    confira que ele aparece no projeto `repsquad-app`, com ambiente `dev`, **sem** e-mail,
-   senha ou token, e que o e-mail de alerta chegou para **as quatro pessoas** (cada uma
-   confirma no grupo do time). Para a API, espere o primeiro 500 de
+   senha ou token, e que o e-mail de alerta chegou para **as quatro pessoas** pelo grupo
+   (cada uma confirma). Peça também uma recuperação de senha de teste no Sentry e
+   confira que ela chegou **só** ao Gui, não ao grupo. Para a API, espere o primeiro 500 de
    verdade ou rode o teste `uv run pytest tests/test_observability.py` (ele usa um envio
    de mentira, não manda nada).
 10. Marque em "Situação do Sentry" abaixo.
