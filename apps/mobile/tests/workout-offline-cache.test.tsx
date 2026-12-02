@@ -196,6 +196,20 @@ describe("loadExerciseLibrary e loadRoutines", () => {
     }
   });
 
+  test("busca cancelada (a tela saiu) não lê o cache", async () => {
+    const storage = fakeStorage();
+    const read = jest.spyOn(storage, "getItemAsync");
+    const controller = new AbortController();
+    controller.abort();
+    const cancelled = () => Promise.reject(new DOMException("cancelada", "AbortError"));
+    const isList = (data: unknown): data is string[] => Array.isArray(data);
+
+    await expect(
+      withOfflineCache(storage, "chave", cancelled, isList, undefined, controller.signal),
+    ).rejects.toThrow("cancelada");
+    expect(read).not.toHaveBeenCalled();
+  });
+
   test("não conseguir gravar o cache não estraga os dados que chegaram", async () => {
     const storage = fakeStorage();
     storage.setItemAsync = () => Promise.reject(new Error("disco cheio"));

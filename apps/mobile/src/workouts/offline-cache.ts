@@ -59,11 +59,14 @@ export async function withOfflineCache<T>(
   fetcher: () => Promise<T>,
   isValid: (data: unknown) => data is T,
   now: () => Date = () => new Date(),
+  signal?: AbortSignal,
 ): Promise<Cached<T>> {
   let data: T;
   try {
     data = await fetcher();
   } catch (error) {
+    // A tela saiu e cancelou a busca: ninguém vai usar o resultado, então nem lê o cache.
+    if (signal?.aborted) throw error;
     const cached = await readCache(storage, key, isValid);
     if (!cached) throw error;
     return { data: cached.data, savedAt: cached.savedAt, fromCache: true };
@@ -145,6 +148,7 @@ export function loadExerciseLibrary(
     () => fetchExerciseLibrary(token, signal),
     isExerciseList,
     now,
+    signal,
   );
 }
 
@@ -160,5 +164,6 @@ export function loadRoutines(
     () => fetchRoutines(token, signal),
     isRoutineLibrary,
     now,
+    signal,
   );
 }
