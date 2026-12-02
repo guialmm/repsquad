@@ -1,4 +1,4 @@
-# 0009. APK do Android com EAS Build e um perfil por API
+# 0010. APK do Android com EAS Build e um perfil por API
 
 - **Data:** 2026-12-02
 - **Status:** aceito

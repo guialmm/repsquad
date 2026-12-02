@@ -118,7 +118,7 @@ Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola s
 
 ## App no Android (APK)
 
-Quem usa iPhone continua no **Expo Go**. Quem usa Android pode instalar o app de verdade, com um APK gerado pelo [EAS Build](https://docs.expo.dev/build/introduction/) no plano grátis. A configuração está em `apps/mobile/eas.json`, e o porquê de cada perfil, no [ADR 0009](docs/adr/0009-apk-com-eas-build.md).
+Quem usa iPhone continua no **Expo Go**. Quem usa Android pode instalar o app de verdade, com um APK gerado pelo [EAS Build](https://docs.expo.dev/build/introduction/) no plano grátis. A configuração está em `apps/mobile/eas.json`, e o porquê de cada perfil, no [ADR 0010](docs/adr/0010-apk-com-eas-build.md).
 
 | Perfil | O que gera | Fala com |
 |---|---|---|
