@@ -19,6 +19,8 @@ funcionar em semanas de 167 e de 169 horas.
   Brasília e convertidos para UTC antes de comparar (`app/groups/week.py`).
 - **O que conta:** cada treino de quem está no grupo **agora**, pela hora de início,
   inclusive os de antes de entrar. Treino apagado não conta. Quem saiu deixa de contar.
+  Treino que ainda não terminou (`end_time` depois de agora) também não conta, para uma
+  data no futuro não adiantar a meta nem a sequência.
 - **Meta:** um número de treinos do grupo todo na semana. Qualquer membro pode mudá-la.
 - **Sequência:** semanas seguidas em que o grupo bateu a meta, contando para trás. A
   semana atual só entra depois de bater a meta. Enquanto não bate, ela está "em andamento"

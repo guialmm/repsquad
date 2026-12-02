@@ -201,12 +201,14 @@ def update_group(group_id: ResourceId, data: GroupUpdate, db: Db, user: CurrentU
 def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
     """Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
 
-    Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar. A
+    Contam os treinos já terminados de quem está no grupo agora, inclusive os de antes de
+    entrar. Treino que ainda não terminou (ou com data no futuro) não conta. A
     sequência olha no máximo as últimas 52 semanas (contando a atual).
     """
     group = find_group(db, group_id, user.id)
     members = _members(db, group)
-    current = week_start(now())
+    moment = now()  # uma vez só: a semana e o "já terminou" usam o mesmo relógio
+    current = week_start(moment)
     _, week_end = week_bounds(current)
     first_start, _ = week_bounds(current - timedelta(weeks=STREAK_MAX_WEEKS - 1))
     workouts = db.execute(
@@ -215,6 +217,8 @@ def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
             Workout.deleted_at.is_(None),
             Workout.start_time >= first_start,
             Workout.start_time < week_end,
+            # Treino com data no futuro (relógio errado, digitação) não adianta a meta.
+            Workout.end_time <= moment,
         )
     ).all()
     per_week = workouts_per_week(start for _, start in workouts)

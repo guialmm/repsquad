@@ -29,10 +29,10 @@ def test_week_progress_of_the_group(auth_client, db, user):
     outsider = make_user(db)
     group = make_group(db, user, weekly_goal=3)
     add_member(db, group, friend)
-    # Esta semana: 2 da Lu, 1 do Gui (domingo 23:30 ainda conta), 1 de fora do grupo.
+    # Esta semana: 2 da Lu, 1 do Gui, 1 de fora do grupo.
     make_workout(db, friend, datetime(2026, 11, 30, 0, 0, tzinfo=SP))
     make_workout(db, friend, datetime(2026, 12, 1, 18, tzinfo=SP))
-    make_workout(db, user, datetime(2026, 12, 6, 23, 30, tzinfo=SP))
+    make_workout(db, user, datetime(2026, 12, 2, 8, tzinfo=SP))
     make_workout(db, outsider, datetime(2026, 12, 1, 18, tzinfo=SP))
     # Semana passada bateu a meta (3); a retrasada não (1); a anterior bateu.
     for day in (23, 24, 25):
@@ -178,7 +178,7 @@ def test_update_schema_does_not_advertise_null():
 def test_streak_looks_back_at_most_52_weeks(auth_client, db, user):
     group = make_group(db, user, weekly_goal=1)
     for weeks_ago in range(60):
-        make_workout(db, user, NOW - timedelta(weeks=weeks_ago))
+        make_workout(db, user, NOW - timedelta(weeks=weeks_ago, hours=1))
 
     body = auth_client.get(f"/groups/{group.id}/week").json()
 
@@ -206,3 +206,41 @@ def test_empty_update_changes_nothing(auth_client, db, user):
 
     assert response.status_code == 200
     assert (response.json()["name"], response.json()["weekly_goal"]) == ("Os três", 6)
+
+
+def test_workouts_in_the_future_do_not_count(auth_client, db, user):
+    group = make_group(db, user, weekly_goal=1)
+    # Termina exatamente agora (9h-10h): conta.
+    make_workout(db, user, NOW - timedelta(hours=1))
+    # Começou antes de agora, mas ainda não terminou (9h30-10h30): não conta.
+    make_workout(db, user, NOW - timedelta(minutes=30))
+    # Quinta e sábado desta semana, ainda no futuro: não contam.
+    make_workout(db, user, datetime(2026, 12, 3, 7, tzinfo=SP))
+    make_workout(db, user, datetime(2026, 12, 5, 7, tzinfo=SP))
+
+    body = auth_client.get(f"/groups/{group.id}/week").json()
+
+    assert body["workouts"] == 1
+    assert body["members"] == [{"user_id": user.id, "name": "Gui", "workouts": 1}]
+
+
+def test_future_workouts_do_not_advance_the_streak(auth_client, db, user, monkeypatch):
+    group = make_group(db, user, weekly_goal=1)
+    make_workout(db, user, datetime(2026, 11, 24, 7, tzinfo=SP))  # semana passada
+    make_workout(db, user, datetime(2026, 12, 4, 7, tzinfo=SP))  # sexta, no futuro
+
+    body = auth_client.get(f"/groups/{group.id}/week").json()
+
+    assert (body["workouts"], body["goal_reached"], body["streak_weeks"]) == (0, False, 1)
+
+
+def test_sunday_night_still_counts_for_the_week(auth_client, db, user, monkeypatch):
+    monkeypatch.setattr(
+        groups_router, "now", lambda: datetime(2026, 12, 6, 23, 59, tzinfo=SP).astimezone(UTC)
+    )
+    group = make_group(db, user, weekly_goal=1)
+    make_workout(db, user, datetime(2026, 12, 6, 22, 30, tzinfo=SP))  # termina 23:30
+
+    body = auth_client.get(f"/groups/{group.id}/week").json()
+
+    assert (body["week_start"], body["workouts"]) == ("2026-11-30", 1)
