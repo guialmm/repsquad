@@ -1,7 +1,7 @@
 name: Backup do banco
 
 # Backup semanal do banco de PRODUÇÃO, criptografado antes de sair do runner.
-# Por que assim, e não de outro jeito: docs/adr/0012-backup-semanal-criptografado.md
+# Por que assim, e não de outro jeito: docs/adr/0013-backup-semanal-criptografado.md
 # Como restaurar: docs/operacao.md
 on:
   schedule:

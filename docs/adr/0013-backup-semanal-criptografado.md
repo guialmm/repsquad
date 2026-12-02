@@ -1,4 +1,4 @@
-# 0012. Backup semanal criptografado no GitHub Actions
+# 0013. Backup semanal criptografado no GitHub Actions
 
 - **Data:** 2026-12-02
 - **Status:** aceito

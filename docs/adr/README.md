@@ -25,4 +25,4 @@ como é, sem precisar perguntar.
 | [0007](0007-testes-no-postgres-de-verdade.md) | Testes de integração no Postgres de verdade | aceito |
 | [0008](0008-offline-com-fila.md) | Treino sem internet com fila de envio | aceito |
 | [0009](0009-modelo-do-modo-turma.md) | Tabelas do modo turma: `app_group` e `group_member` | aceito |
-| [0012](0012-backup-semanal-criptografado.md) | Backup semanal criptografado no GitHub Actions | aceito |
+| [0013](0013-backup-semanal-criptografado.md) | Backup semanal criptografado no GitHub Actions | aceito |

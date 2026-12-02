@@ -4,7 +4,7 @@ Backup que nunca foi restaurado não é backup. Esta página explica como os tre
 voltar se algo der errado com o banco de produção, e o roteiro já testado para fazer isso.
 
 A decisão (o que fazer, com que frequência e onde guardar) está no
-[ADR 0012](adr/0012-backup-semanal-criptografado.md).
+[ADR 0013](adr/0013-backup-semanal-criptografado.md).
 
 ## As duas redes de proteção
 
@@ -88,6 +88,17 @@ segredo.
    "Backup pulado", e com um artifact `repsquad-AAAA-MM-DD.dump.gpg` na página da execução.
 6. **Faça o teste de restauração** abaixo com esse primeiro backup e anote o resultado no
    [histórico de testes](#histórico-de-testes-de-restauração).
+
+### Quem fica sabendo se o backup falhar
+
+O GitHub só avisa uma falha de workflow agendado para **quem mexeu por último no `cron`**
+do arquivo, e só se essa pessoa tiver o aviso ligado. Por isso:
+
+- o guialmm liga, em **github.com → Settings → Notifications → Actions**, a opção
+  **Notify me for failed workflows only** (por e-mail ou na web);
+- toda segunda, depois das 03:17, quem estiver de olho na operação confere em **Actions →
+  Backup do banco** se a última execução ficou verde e se tem o artifact. Um backup pulado
+  (secrets faltando) também aparece verde, então confira o aviso "Backup pulado".
 
 **Atenção:** o GitHub **desliga workflows agendados** de repositório público depois de
 60 dias sem nenhum commit. Se o projeto ficar parado, confira em **Actions** se o
