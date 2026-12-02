@@ -64,6 +64,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="routines"
+        options={{
+          title: "Fichas",
+          tabBarIcon: tabIcon("folder", "folder-outline"),
+        }}
+      />
+      <Tabs.Screen
         name="history"
         options={{
           title: "Histórico",
