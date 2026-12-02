@@ -114,4 +114,5 @@ Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola s
 - **Workflow vermelho na migração:** nada subiu. Veja o log do passo "Migrações", corrija num PR e faça o merge.
 - **Workflow vermelho no `/ready`:** o Render não subiu a versão nova, ou ela não alcança o banco (confira o `DATABASE_URL` do serviço). Veja os logs do deploy no painel do Render.
 - **Workflow vermelho em "Qual commit sobe":** alguém rodou o deploy a partir de outra branch, ou o CI da `main` ainda não terminou ou falhou.
+- **Dados apagados ou estragados no banco:** veja `docs/operacao.md` (restauração do Neon para as últimas 6 horas e backup semanal criptografado para até 90 dias).
 - **Voltar para a versão anterior:** no Render, **Events → Rollback** (o plano grátis guarda os dois últimos deploys). Uma migração já aplicada **não** volta sozinha.

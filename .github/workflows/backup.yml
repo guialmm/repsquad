@@ -1,0 +1,74 @@
+name: Backup do banco
+
+# Backup semanal do banco de PRODUÇÃO, criptografado antes de sair do runner.
+# Por que assim, e não de outro jeito: docs/adr/0009-backup-semanal-criptografado.md
+# Como restaurar: docs/operacao.md
+on:
+  schedule:
+    # Toda segunda às 06:17 UTC (03:17 em Brasília), longe dos horários de treino.
+    # Minuto "quebrado" de propósito: no minuto 0 a fila do GitHub fica cheia.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Os secrets ficam no environment "backup", liberado só para a main (docs/operacao.md).
+    environment: backup
+    steps:
+      - name: Secrets configurados?
+        id: secrets
+        env:
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [[ -z "$PROD_DATABASE_URL" || -z "$BACKUP_PASSPHRASE" ]]; then
+            echo "::notice::Backup pulado: configure os secrets PROD_DATABASE_URL e BACKUP_PASSPHRASE no environment 'backup' (passo a passo em docs/operacao.md)."
+            echo "configurado=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configurado=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.configurado == 'true'
+
+      # pg_dump 18: o pg_dump precisa ser da mesma versão do banco ou mais nova, e o 18 lê
+      # bancos do 9.2 ao 18 (o Neon cria projetos do 14 ao 18).
+      - name: Instalar o pg_dump 18
+        if: steps.secrets.outputs.configurado == 'true'
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-18 >/dev/null
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+
+      - name: Fazer o backup criptografado
+        if: steps.secrets.outputs.configurado == 'true'
+        id: backup
+        env:
+          ORIGEM_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          arquivo="repsquad-$(date -u +%Y-%m-%d).dump.gpg"
+          scripts/db/fazer-backup.sh "$RUNNER_TEMP/$arquivo"
+          echo "arquivo=$arquivo" >> "$GITHUB_OUTPUT"
+
+      # O repositório é público: qualquer pessoa logada no GitHub baixa os artifacts.
+      # Por isso só sobe o arquivo criptografado; sem a BACKUP_PASSPHRASE ele é ilegível.
+      - name: Guardar o backup (90 dias)
+        if: steps.secrets.outputs.configurado == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.backup.outputs.arquivo }}
+          path: ${{ runner.temp }}/${{ steps.backup.outputs.arquivo }}
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0

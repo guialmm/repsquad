@@ -1,6 +1,6 @@
 # Política de privacidade do RepSquad
 
-**Última atualização:** 1º de dezembro de 2026
+**Última atualização:** 2 de dezembro de 2026
 
 O RepSquad é um app de registro de treinos de musculação feito por um grupo de amigos,
 sem fins lucrativos. Esta página explica, em linguagem simples, quais dados o app guarda,
@@ -52,13 +52,15 @@ se o app for instalado de novo.
 
 - **API:** no [Render](https://render.com), um serviço de hospedagem.
 - **Banco de dados:** no [Neon](https://neon.tech), um serviço de banco PostgreSQL.
+- **Cópias de segurança do banco:** no [GitHub](https://github.com), criptografadas (veja
+  [Por quanto tempo](#por-quanto-tempo)).
 
-Os dois servidores ficam nos **Estados Unidos**. Usamos os planos gratuitos desses
+Os servidores ficam nos **Estados Unidos**. Usamos os planos gratuitos desses
 serviços, e a conexão entre o app e a API é criptografada (HTTPS).
 
 Como os servidores ficam fora do Brasil, usar o app envolve **transferência internacional**
-dos seus dados (art. 33 da LGPD). Lá, os dados ficam só nas contas do time no Render e no
-Neon, com acesso restrito ao time, e são usados só para fazer o app funcionar.
+dos seus dados (art. 33 da LGPD). Lá, os dados ficam só nas contas do time no Render, no
+Neon e (as cópias criptografadas) no GitHub, com acesso restrito ao time, e são usados só para fazer o app funcionar.
 
 **Log técnico:** a API registra cada acesso no log do Render (horário, endereço chamado,
 resposta e o endereço IP de onde veio o pedido), para o time investigar erros. Esse log não
@@ -84,6 +86,12 @@ Ninguém mais. Os seus treinos não são públicos.
 
 Enquanto a sua conta existir. Quando você apaga a conta, os seus dados pessoais e os seus
 treinos são apagados de verdade, e não só escondidos.
+
+**Cópias de segurança:** uma vez por semana, o banco inteiro é copiado para um arquivo
+**criptografado**, guardado no GitHub (onde fica o código do projeto) por **90 dias** e
+depois apagado sozinho. Só quem tem a senha (o time) consegue abrir. Por isso, dados
+apagados continuam nessas cópias por até 90 dias, e só são usados se for preciso
+recuperar o banco depois de um problema.
 
 Os contadores de tentativas de login erradas **deixam de contar** depois de 15 minutos, mas
 **continuam guardados** no banco: hoje não há limpeza automática deles. Eles têm só um
