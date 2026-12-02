@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.groups import router as groups_router
+from app.main import app
 from app.models import GroupMember
 from app.security import create_access_token
 from tests.factories import make_group, make_user, make_workout
@@ -134,7 +135,8 @@ def test_rename_the_group(auth_client, db, user):
 
 
 @pytest.mark.parametrize(
-    "data", [{"weekly_goal": 0}, {"weekly_goal": 101}, {"name": ""}, {"name": None}]
+    "data",
+    [{"weekly_goal": 0}, {"weekly_goal": 101}, {"name": ""}, {"name": None}, {"weekly_goal": None}],
 )
 def test_update_rejects_invalid_input(auth_client, db, user, data):
     group = make_group(db, user)
@@ -162,3 +164,12 @@ def test_streak_is_shown_with_a_fresh_week_in_progress(auth_client, db, user):
     assert timedelta(days=6) == date.fromisoformat(body["week_end"]) - date.fromisoformat(
         body["week_start"]
     )
+
+
+def test_update_schema_does_not_advertise_null():
+    """O OpenAPI (e o schema.d.ts) não pode prometer `null`: a API responde 422."""
+    schema = app.openapi()["components"]["schemas"]["GroupUpdate"]
+
+    for field in ("name", "weekly_goal"):
+        assert "null" not in str(schema["properties"][field])
+    assert schema.get("required", []) == []

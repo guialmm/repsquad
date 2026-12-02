@@ -2033,36 +2033,22 @@
       "GroupUpdate": {
         "properties": {
           "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
             "title": "Name"
           },
           "weekly_goal": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 100.0,
-                "minimum": 1.0,
-                "description": "Treinos que o grupo todo quer fazer por semana."
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weekly Goal"
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weekly Goal",
+            "description": "Treinos que o grupo todo quer fazer por semana."
           }
         },
         "type": "object",
         "title": "GroupUpdate",
-        "description": "Muda só o que vier. Qualquer membro pode mudar."
+        "description": "Muda só o que vier. Qualquer membro pode mudar.\n\nO `None` é só o \"não veio\": ele fica fora do schema publicado (`SkipJsonSchema`), e um\n`null` enviado de propósito dá 422 (`no_nulls`)."
       },
       "HTTPValidationError": {
         "properties": {

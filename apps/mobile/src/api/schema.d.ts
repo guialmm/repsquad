@@ -652,12 +652,18 @@ export interface components {
         /**
          * GroupUpdate
          * @description Muda só o que vier. Qualquer membro pode mudar.
+         *
+         *     O `None` é só o "não veio": ele fica fora do schema publicado (`SkipJsonSchema`), e um
+         *     `null` enviado de propósito dá 422 (`no_nulls`).
          */
         GroupUpdate: {
             /** Name */
-            name?: string | null;
-            /** Weekly Goal */
-            weekly_goal?: number | null;
+            name?: string;
+            /**
+             * Weekly Goal
+             * @description Treinos que o grupo todo quer fazer por semana.
+             */
+            weekly_goal?: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

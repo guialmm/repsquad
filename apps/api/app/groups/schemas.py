@@ -12,6 +12,7 @@ from pydantic import (
     StringConstraints,
     model_validator,
 )
+from pydantic.json_schema import JsonDict, SkipJsonSchema
 
 
 def _reject_nul(name: str) -> str:
@@ -48,11 +49,20 @@ class GroupInput(BaseModel):
     weekly_goal: WeeklyGoal = 6
 
 
-class GroupUpdate(BaseModel):
-    """Muda só o que vier. Qualquer membro pode mudar."""
+def _no_default(schema: JsonDict) -> None:
+    """Tira o `"default": null` do schema: o campo é opcional, mas nunca nulo."""
+    schema.pop("default", None)
 
-    name: GroupName | None = None
-    weekly_goal: WeeklyGoal | None = None
+
+class GroupUpdate(BaseModel):
+    """Muda só o que vier. Qualquer membro pode mudar.
+
+    O `None` é só o "não veio": ele fica fora do schema publicado (`SkipJsonSchema`), e um
+    `null` enviado de propósito dá 422 (`no_nulls`).
+    """
+
+    name: GroupName | SkipJsonSchema[None] = Field(None, json_schema_extra=_no_default)
+    weekly_goal: WeeklyGoal | SkipJsonSchema[None] = Field(None, json_schema_extra=_no_default)
 
     @model_validator(mode="after")
     def no_nulls(self) -> Self:
