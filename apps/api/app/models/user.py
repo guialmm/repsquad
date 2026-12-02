@@ -1,4 +1,4 @@
-from sqlalchemy import String
+from sqlalchemy import String, text
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db import Base
@@ -20,6 +20,8 @@ class User(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     name: Mapped[str] = mapped_column(String(100))
     password_hash: Mapped[str] = mapped_column(String(255))
+
+    session_version: Mapped[int] = mapped_column(server_default=text("0"))
 
     @validates("email")
     def normalize_email(self, _key: str, email: str | None) -> str | None:
