@@ -138,9 +138,12 @@ function sameSession(a: OutboxSession | null, b: OutboxSession) {
  *
  * - Ler e gravar a fila acontece um de cada vez, mas a trava é solta enquanto a rede
  *   responde: um treino finalizado durante um envio é gravado na hora.
- * - Dois `flush` ao mesmo tempo (ex.: a conexão volta duas vezes seguidas) viram um só.
- * - O envio usa o login de quando ele começou. Se a conta mudar no meio, ele para, e os
- *   treinos que faltam esperam a dona deles entrar de novo.
+ * - Dois `flush` da mesma conta ao mesmo tempo (ex.: a conexão volta duas vezes seguidas)
+ *   viram um só. O `flush` de outra conta espera o envio anterior terminar e então envia
+ *   a fila dela.
+ * - O envio usa o login de quando ele começou e confere esse login logo antes de cada
+ *   treino sair. Se a conta mudar no meio, ele para, e os treinos que faltam esperam a
+ *   dona deles entrar de novo.
  */
 export function createOutbox<T extends OutboxPayload>(
   store: OutboxStore<T>,
@@ -149,7 +152,7 @@ export function createOutbox<T extends OutboxPayload>(
   now: () => Date = () => new Date(),
 ): Outbox<T> {
   let last: Promise<unknown> = Promise.resolve();
-  let flushing: Promise<string[]> | null = null;
+  let flushing: { session: OutboxSession; run: Promise<string[]> } | null = null;
 
   function exclusive<R>(task: () => Promise<R>): Promise<R> {
     const run = last.then(task, task);
@@ -161,7 +164,8 @@ export function createOutbox<T extends OutboxPayload>(
     const sent: string[] = [];
     while (sameSession(getSession(), session)) {
       const item = await exclusive(async () => nextToSend(await store.load(), session.userId));
-      if (!item) break;
+      // A leitura é assíncrona: a conta pode ter mudado enquanto a fila era lida.
+      if (!item || !sameSession(getSession(), session)) break;
 
       const result = await trySend(send, item.payload, session.token);
       await exclusive(async () => {
@@ -183,10 +187,17 @@ export function createOutbox<T extends OutboxPayload>(
     flush() {
       const session = getSession();
       if (!session) return Promise.resolve([]);
-      flushing ??= sendAll(session).finally(() => {
-        flushing = null;
-      });
-      return flushing;
+      if (flushing && sameSession(flushing.session, session)) return flushing.run;
+
+      // Outra conta (ou nenhum envio): começa depois do envio anterior, se houver.
+      const previous = flushing?.run.catch(() => []) ?? Promise.resolve([]);
+      const run: Promise<string[]> = previous
+        .then(() => sendAll(session))
+        .finally(() => {
+          if (flushing?.run === run) flushing = null;
+        });
+      flushing = { session, run };
+      return run;
     },
     pending() {
       return exclusive(() => store.load());
