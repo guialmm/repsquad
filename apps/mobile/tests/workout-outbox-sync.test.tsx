@@ -71,10 +71,13 @@ function fakeTriggers() {
 }
 
 let outbox: ReturnType<typeof useOutbox>;
+let signOut: () => Promise<void>;
 
 function Probe() {
   outbox = useOutbox();
-  const { user } = useAuth();
+  const auth = useAuth();
+  const { user } = auth;
+  signOut = auth.signOut;
   return <Text>{user ? `logado: ${user.name}` : "sem login"}</Text>;
 }
 
@@ -196,7 +199,84 @@ describe("OutboxProvider", () => {
     );
 
     expect(await screen.findByText("na fila")).toBeOnTheScreen();
-    await waitFor(() => expect(store.queued()).toMatchObject([{ ownerId: GUI.id, attempts: 1 }]));
+    await waitFor(() => expect(send).toHaveBeenCalledWith(WORKOUT, "token-do-gui"));
+    expect(store.queued()).toMatchObject([{ ownerId: GUI.id, status: "pending" }]);
+  });
+
+  test("a internet voltando durante um envio não se perde", async () => {
+    const store = memoryStore();
+    const answers: ((result: SendResult) => void)[] = [];
+    const send = jest.fn<Promise<SendResult>, [OutboxPayload, string]>(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const fake = fakeTriggers();
+    await renderApp({ store, send, triggers: fake.triggers, loggedIn: true });
+
+    // O treino sai, mas a resposta demora (sinal fraco)...
+    await act(() => outbox.add(WORKOUT));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    // ...a internet volta de verdade enquanto isso...
+    await act(async () => fake.internetCameBack());
+    // ...e só depois o primeiro envio termina com "tenta de novo".
+    await act(async () => answers[0]({ kind: "retry", reason: "Network request failed" }));
+
+    // O aviso guardado roda um envio novo, que dá certo.
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    await act(async () => answers[1](sent));
+    await waitFor(() => expect(store.queued()).toEqual([]));
+  });
+
+  test("pending mostra só os treinos da conta logada", async () => {
+    const store = memoryStore();
+    const item = (clientId: string, ownerId: number) => ({
+      clientId, ownerId, payload: { client_id: clientId }, queuedAt: "2026-12-01T13:00:00.000Z",
+      attempts: 1, status: "pending" as const, lastError: "Network request failed",
+    });
+    await store.save([item("do-gui", GUI.id), item("do-luiz", 2)]);
+    const send = jest.fn<Promise<SendResult>, [OutboxPayload, string]>(async () => offline);
+    await renderApp({ store, send, triggers: fakeTriggers().triggers, loggedIn: true });
+
+    expect((await outbox.pending()).map((entry) => entry.clientId)).toEqual(["do-gui"]);
+
+    await act(() => signOut());
+    await screen.findByText("sem login");
+    expect(await outbox.pending()).toEqual([]);
+  });
+
+  test("pending não devolve nada se a conta sair durante a leitura", async () => {
+    const memory = memoryStore();
+    // Só a leitura feita com a trava fechada espera o teste liberar.
+    let gate: Promise<void> | null = null;
+    let release: () => void = () => {};
+    const store: OutboxStore<OutboxPayload> = {
+      load: async () => {
+        if (gate) await gate;
+        return memory.load();
+      },
+      save: (items) => memory.save(items),
+    };
+    await memory.save([
+      {
+        clientId: WORKOUT.client_id, ownerId: GUI.id, payload: WORKOUT,
+        queuedAt: "2026-12-01T13:00:00.000Z", attempts: 1, status: "pending", lastError: null,
+      },
+    ]);
+    const send = jest.fn<Promise<SendResult>, [OutboxPayload, string]>(async () => offline);
+    await renderApp({ store, send, triggers: fakeTriggers().triggers, loggedIn: true });
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    await settle();
+
+    gate = new Promise<void>((resolve) => (release = resolve));
+    let reading: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      reading = outbox.pending();
+    });
+    await act(() => signOut());
+    await screen.findByText("sem login");
+    await act(async () => release());
+
+    expect(await reading).toEqual([]);
+    expect(await memory.load()).toHaveLength(1);
   });
 
   test("não envia nada sem login, nem quando a internet volta", async () => {

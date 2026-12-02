@@ -36,6 +36,7 @@ type OutboxContextValue = {
   add(payload: OutboxPayload): Promise<void>;
   /** Tenta enviar agora. Nunca dá erro: o que não foi fica na fila para a próxima vez. */
   flush(): Promise<string[]>;
+  /** Os treinos da conta logada que ainda estão na fila (vazio sem login). */
   pending(): Promise<OutboxItem<OutboxPayload>[]>;
 };
 
@@ -62,7 +63,41 @@ function createSessionOutbox(
     },
   };
   const outbox: Outbox<OutboxPayload> = createOutbox(store, send, session.get);
-  return { outbox, session };
+
+  // Um aviso (internet voltou, app voltou) que chega durante um envio não pode se perder:
+  // o envio em andamento pode terminar com "tenta de novo" logo antes da internet voltar.
+  // O pedido fica guardado e roda uma vez quando o envio atual terminar.
+  let running: Promise<string[]> | null = null;
+  let again = false;
+  function flush(): Promise<string[]> {
+    if (running) {
+      again = true;
+      return running;
+    }
+    const run = (async () => {
+      const sent: string[] = [];
+      do {
+        again = false;
+        sent.push(...(await outbox.flush()));
+      } while (again);
+      return sent;
+    })().finally(() => {
+      running = null;
+    });
+    running = run;
+    return run;
+  }
+
+  /** Só os treinos da conta logada, e nada se a conta mudar durante a leitura. */
+  async function pending(): Promise<OutboxItem<OutboxPayload>[]> {
+    const owner = session.get();
+    if (!owner) return [];
+    const items = await outbox.pending();
+    if (session.get()?.userId !== owner.userId) return [];
+    return items.filter((item) => item.ownerId === owner.userId);
+  }
+
+  return { outbox, session, flush, pending };
 }
 
 export function OutboxProvider({
@@ -73,18 +108,18 @@ export function OutboxProvider({
 }: OutboxProviderProps) {
   const { user, token } = useAuth();
   const userId = user?.id ?? null;
-  const [{ outbox, session }] = useState(() =>
+  const [{ outbox, session, flush: flushQueue, pending }] = useState(() =>
     createSessionOutbox(store ?? createOutboxStore(), send),
   );
 
   const flush = useCallback(
     () =>
-      outbox.flush().catch((error: unknown) => {
+      flushQueue().catch((error: unknown) => {
         // Ex.: a fila gravada está estragada. Ela fica como está (não é apagada).
         console.warn("Não foi possível enviar a fila de treinos.", error);
         return [];
       }),
-    [outbox],
+    [flushQueue],
   );
 
   // A sessão é atualizada já no render, e não num efeito: os efeitos das telas (filhas)
@@ -110,10 +145,7 @@ export function OutboxProvider({
     [outbox, session, flush],
   );
 
-  const value = useMemo(
-    () => ({ add, flush, pending: () => outbox.pending() }),
-    [add, flush, outbox],
-  );
+  const value = useMemo(() => ({ add, flush, pending }), [add, flush, pending]);
 
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>;
 }
