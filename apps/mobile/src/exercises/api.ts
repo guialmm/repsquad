@@ -8,7 +8,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 type ExerciseCreate = components["schemas"]["ExerciseCreate"];
 
-async function request<T>(
+export async function request<T>(
   path: string,
   token: string | null,
   signal: AbortSignal,
