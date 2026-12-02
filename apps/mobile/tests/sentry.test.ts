@@ -1,6 +1,12 @@
 import * as Sentry from "@sentry/react-native";
 
-import { REMOVED, initSentry, scrub, scrubEvent, sentryEnvironment } from "@/monitoring/sentry";
+import {
+  REMOVED,
+  initSentry,
+  scrub,
+  scrubEvent,
+  sentryEnvironment,
+} from "@/monitoring/sentry";
 
 jest.mock("@sentry/react-native", () => ({ init: jest.fn() }));
 
@@ -31,7 +37,9 @@ describe("filtro de dados pessoais", () => {
   });
 
   it("tira e-mail e Bearer token do meio de um texto", () => {
-    const cleaned = scrub(`falhou para ${EMAIL} com Authorization: Bearer ${TOKEN}`);
+    const cleaned = scrub(
+      `falhou para ${EMAIL} com Authorization: Bearer ${TOKEN}`,
+    );
 
     expect(cleaned).not.toContain(EMAIL);
     expect(cleaned).not.toContain(TOKEN);
@@ -61,7 +69,9 @@ describe("filtro de dados pessoais", () => {
         data: { email: EMAIL, password: PASSWORD, name: "Ana" },
       },
       user: { id: "42", email: EMAIL, ip_address: "10.0.0.1", username: "ana" },
-      exception: { values: [{ type: "Error", value: `e-mail ${EMAIL} inválido` }] },
+      exception: {
+        values: [{ type: "Error", value: `e-mail ${EMAIL} inválido` }],
+      },
       breadcrumbs: [{ category: "console", message: `login de ${EMAIL}` }],
     };
 
@@ -69,10 +79,42 @@ describe("filtro de dados pessoais", () => {
 
     expect(cleaned.request?.data).toBeUndefined();
     expect(cleaned.request?.cookies).toBeUndefined();
-    expect(cleaned.request?.headers).toEqual({ Authorization: REMOVED, "User-Agent": "app" });
+    expect(cleaned.request?.headers).toEqual({
+      Authorization: REMOVED,
+      "User-Agent": "app",
+    });
     expect(cleaned.user).toEqual({ id: "42" });
     const sent = JSON.stringify(cleaned);
-    for (const secret of [EMAIL, PASSWORD, TOKEN]) expect(sent).not.toContain(secret);
+    for (const secret of [EMAIL, PASSWORD, TOKEN])
+      expect(sent).not.toContain(secret);
+  });
+
+  it("tira a query string, onde vai o texto digitado na busca", () => {
+    const event: Sentry.Event = {
+      request: {
+        url: "https://api/exercises?q=supino+da+ana#topo",
+        query_string: "q=supino",
+      },
+      breadcrumbs: [
+        {
+          category: "fetch",
+          data: {
+            url: "https://api/exercises?q=supino+da+ana",
+            status_code: 500,
+          },
+        },
+      ],
+    };
+
+    const cleaned = scrubEvent(event);
+
+    expect(cleaned.request?.url).toBe("https://api/exercises");
+    expect(cleaned.request?.query_string).toBe(REMOVED);
+    expect(cleaned.breadcrumbs?.[0].data).toEqual({
+      url: "https://api/exercises",
+      status_code: 500,
+    });
+    expect(JSON.stringify(cleaned)).not.toContain("supino");
   });
 
   it("sem id, o usuário sai vazio", () => {
@@ -80,7 +122,11 @@ describe("filtro de dados pessoais", () => {
   });
 
   it("não mexe em números, nulos e booleanos", () => {
-    expect(scrub({ a: 1, b: null, c: true })).toEqual({ a: 1, b: null, c: true });
+    expect(scrub({ a: 1, b: null, c: true })).toEqual({
+      a: 1,
+      b: null,
+      c: true,
+    });
   });
 });
 

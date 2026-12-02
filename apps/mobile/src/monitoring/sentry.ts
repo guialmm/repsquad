@@ -1,12 +1,13 @@
 import * as Sentry from "@sentry/react-native";
 
 /**
- * Relatório de erros (Sentry) do app, sem dados pessoais. Decisão: docs/adr/0010.
+ * Relatório de erros (Sentry) do app, sem dados pessoais. Decisão: ADR 0012
+ * (docs/adr/0012-sentry-e-logs-em-json.md, no PR de documentação da issue #56).
  *
  * - Só liga com EXPO_PUBLIC_SENTRY_DSN no .env. Sem ele, nada é inicializado nem enviado.
  * - No Expo Go, só os erros de JavaScript chegam (travamentos nativos pedem o APK).
- * - Antes de cada envio, `scrubEvent` apaga senha, token, header Authorization, cookies e
- *   e-mail. É o mesmo filtro da API (apps/api/app/observability.py).
+ * - Antes de cada envio, `scrubEvent` apaga senha, token, header Authorization, cookies,
+ *   e-mail e a query string das URLs (na busca, é o texto que a pessoa digitou). É o mesmo filtro da API (apps/api/app/observability.py).
  */
 
 export const REMOVED = "[removido]";
@@ -26,6 +27,8 @@ const SENSITIVE_KEY_PARTS = [
   "api_key",
   "api-key",
   "apikey",
+  // query string: na busca de exercícios, é o texto que a pessoa digitou (`q`).
+  "query",
 ];
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // "Bearer eyJ..." no meio de uma mensagem de erro.
@@ -36,24 +39,42 @@ function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY_PARTS.some((part) => name.includes(part));
 }
 
-/** Copia `value` trocando dados pessoais por "[removido]", em qualquer profundidade. */
+/** Tira a query string e o fragmento: "/exercises?q=supino" vira "/exercises". */
+export function stripQuery(url: string): string {
+  return url.split("?", 1)[0].split("#", 1)[0];
+}
+
+function scrubField(key: string, value: unknown): unknown {
+  if (isSensitiveKey(key)) return REMOVED;
+  if (typeof value === "string" && key.toLowerCase().endsWith("url")) {
+    return scrub(stripQuery(value));
+  }
+  return scrub(value);
+}
+
+/**
+ * Copia `value` trocando dados pessoais por "[removido]", em qualquer profundidade.
+ * Campo com nome sensível (inclusive a query string) perde o valor inteiro, e campo
+ * terminado em "url" perde a query string (ex.: a URL de uma chamada à API que falhou).
+ */
 export function scrub<T>(value: T): T {
   if (typeof value === "string") {
     return value.replace(EMAIL_RE, REMOVED).replace(BEARER_RE, REMOVED) as T;
   }
   if (Array.isArray(value)) {
     // Headers podem vir como lista de pares: ["Authorization", "Bearer ..."].
-    if (value.length === 2 && typeof value[0] === "string" && isSensitiveKey(value[0])) {
+    if (
+      value.length === 2 &&
+      typeof value[0] === "string" &&
+      isSensitiveKey(value[0])
+    ) {
       return [value[0], REMOVED] as T;
     }
     return value.map((item) => scrub(item)) as T;
   }
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        isSensitiveKey(key) ? REMOVED : scrub(item),
-      ]),
+      Object.entries(value).map(([key, item]) => [key, scrubField(key, item)]),
     ) as T;
   }
   return value;
@@ -75,7 +96,10 @@ export function scrubEvent<T extends Sentry.Event>(event: T): T {
 }
 
 /** Ambiente no Sentry: EXPO_PUBLIC_SENTRY_ENVIRONMENT, senão "dev" no Expo Go e "production" no APK. */
-export function sentryEnvironment(configured: string | undefined, isDev: boolean): string {
+export function sentryEnvironment(
+  configured: string | undefined,
+  isDev: boolean,
+): string {
   if (configured) return configured;
   return isDev ? "dev" : "production";
 }
