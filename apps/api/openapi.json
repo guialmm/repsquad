@@ -1118,6 +1118,59 @@
         }
       }
     },
+    "/workouts": {
+      "post": {
+        "tags": [
+          "treinos"
+        ],
+        "summary": "Finish Workout",
+        "description": "Salva o treino terminado, com os exercícios e as séries feitas.\n\nReenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.\nRecordes e devolver o treino já salvo no reenvio entram na #14.",
+        "operationId": "finish_workout_workouts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Rotina ou exercício não encontrado."
+          },
+          "409": {
+            "description": "Este treino já foi salvo. Mesmo `client_id` de um treino já enviado."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1729,6 +1782,63 @@
         ],
         "title": "OrderInput"
       },
+      "RecordKind": {
+        "type": "string",
+        "enum": [
+          "max_weight",
+          "estimated_1rm",
+          "weight_for_reps"
+        ],
+        "title": "RecordKind"
+      },
+      "RecordOut": {
+        "properties": {
+          "exercise_id": {
+            "type": "integer",
+            "title": "Exercise Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RecordKind"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps",
+            "description": "Só no recorde de carga por número de repetições."
+          },
+          "value_kg": {
+            "type": "string",
+            "title": "Value Kg"
+          },
+          "previous_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Kg",
+            "description": "Marca anterior; nula na primeira vez."
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "kind",
+          "reps",
+          "value_kg",
+          "previous_kg"
+        ],
+        "title": "RecordOut"
+      },
       "RegisterRequest": {
         "properties": {
           "name": {
@@ -2250,6 +2360,255 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WorkoutExerciseInput-Input": {
+        "properties": {
+          "exercise_id": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Exercise Id"
+          },
+          "load_mode": {
+            "type": "string",
+            "enum": [
+              "total",
+              "per_side"
+            ],
+            "title": "Load Mode",
+            "description": "`per_side`: o `weight_kg` das séries é a carga de um lado só (halteres).",
+            "default": "total"
+          },
+          "superset_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superset Id"
+          },
+          "rest_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest Seconds"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetInput-Input"
+            },
+            "type": "array",
+            "title": "Sets",
+            "description": "Só as séries marcadas como feitas, na ordem."
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_id"
+        ],
+        "title": "WorkoutExerciseInput"
+      },
+      "WorkoutExerciseInput-Output": {
+        "properties": {
+          "exercise_id": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Exercise Id"
+          },
+          "load_mode": {
+            "type": "string",
+            "enum": [
+              "total",
+              "per_side"
+            ],
+            "title": "Load Mode",
+            "description": "`per_side`: o `weight_kg` das séries é a carga de um lado só (halteres).",
+            "default": "total"
+          },
+          "superset_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superset Id"
+          },
+          "rest_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest Seconds"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetInput-Output"
+            },
+            "type": "array",
+            "title": "Sets",
+            "description": "Só as séries marcadas como feitas, na ordem."
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "load_mode",
+          "superset_id",
+          "rest_seconds",
+          "sets"
+        ],
+        "title": "WorkoutExerciseInput"
+      },
+      "WorkoutInput": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Id",
+            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14)."
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routine Id",
+            "description": "Rotina de origem; nulo se vazio."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time",
+            "description": "Com fuso horário, ex.: 07:30:00-03:00."
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutExerciseInput-Input"
+            },
+            "type": "array",
+            "title": "Exercises"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "name",
+          "start_time",
+          "end_time"
+        ],
+        "title": "WorkoutInput"
+      },
+      "WorkoutOut": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Id",
+            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14)."
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routine Id",
+            "description": "Rotina de origem; nulo se vazio."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutExerciseInput-Output"
+            },
+            "type": "array",
+            "title": "Exercises"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordOut"
+            },
+            "type": "array",
+            "title": "Records",
+            "description": "Recordes batidos neste treino. Sempre vazio até a #14 entrar."
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "routine_id",
+          "name",
+          "start_time",
+          "end_time",
+          "exercises",
+          "id",
+          "records"
+        ],
+        "title": "WorkoutOut"
       }
     },
     "securitySchemes": {
