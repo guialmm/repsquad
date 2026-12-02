@@ -4,7 +4,7 @@ Backup que nunca foi restaurado não é backup. Esta página explica como os tre
 voltar se algo der errado com o banco de produção, e o roteiro já testado para fazer isso.
 
 A decisão (o que fazer, com que frequência e onde guardar) está no
-[ADR 0009](adr/0009-backup-semanal-criptografado.md).
+[ADR 0012](adr/0012-backup-semanal-criptografado.md).
 
 ## As duas redes de proteção
 
