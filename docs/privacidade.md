@@ -1,6 +1,6 @@
 # Política de privacidade do RepSquad
 
-**Última atualização:** 1º de dezembro de 2026
+**Última atualização:** 2 de dezembro de 2026
 
 O RepSquad é um app de registro de treinos de musculação feito por um grupo de amigos,
 sem fins lucrativos. Esta página explica, em linguagem simples, quais dados o app guarda,
@@ -67,6 +67,10 @@ resposta e o endereço IP de onde veio o pedido), para o time investigar erros. 
 tem senha nem treinos, só o time vê, e ele é guardado pelo prazo que o Render define para o
 plano usado; depois disso é apagado pelo próprio Render.
 
+**Cópias de segurança:** uma cópia **criptografada** do banco fica guardada no
+[GitHub](https://github.com) (onde fica o código do projeto), também nos Estados Unidos.
+Só o time tem a senha para abrir. Veja o prazo em [Por quanto tempo](#por-quanto-tempo).
+
 As imagens dos exercícios vêm da base aberta free-exercise-db, hospedada no GitHub. Ao
 carregá-las, o seu celular se conecta ao GitHub, que vê o seu endereço IP, como em
 qualquer site.
@@ -93,6 +97,11 @@ código embaralhado (hash) do e-mail e do IP, o número de erros e a data. O has
 o e-mail e o IP de quem olha o banco, mas não é impossível de reverter: alguém com acesso
 ao banco consegue descobrir um IP ou conferir um e-mail testando valores possíveis. Por
 isso o acesso ao banco é restrito ao time.
+
+**Cópias de segurança:** uma vez por semana, o banco inteiro é copiado para um arquivo
+criptografado, guardado por **90 dias** e depois apagado sozinho. Por isso, dados
+apagados continuam nessas cópias por até 90 dias. Elas só são usadas se for preciso
+recuperar o banco depois de um problema.
 
 ## Seus direitos e como exercer
 
