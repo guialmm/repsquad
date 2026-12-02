@@ -14,7 +14,9 @@ from sqlalchemy import create_engine, text
 
 from app.config import Settings
 from app.observability import (
+    DATABASE_ERROR_MESSAGE,
     REMOVED,
+    ROUTE_NOT_FOUND,
     JsonFormatter,
     configure_logging,
     init_sentry,
@@ -98,6 +100,8 @@ def test_scrub_event_drops_body_cookies_and_keeps_only_user_id():
 
 def test_scrub_event_removes_the_query_string_with_what_was_typed_in_search():
     event = {
+        "transaction": "/exercises",
+        "transaction_info": {"source": "route"},
         "request": {
             "url": "https://api/exercises?q=supino+da+ana#topo",
             "query_string": "q=supino+da+ana",
@@ -288,3 +292,119 @@ def test_configure_logging_turns_everything_into_json_and_drops_uvicorn_access_l
     finally:
         root.handlers, access.disabled = saved[0], saved[2]
         root.setLevel(saved[1])
+
+
+# --- Caminho da requisição: o padrão da rota, nunca o que foi enviado (review #133) ------
+
+# Texto que a pessoa poderia pôr no caminho (ex.: /exercises/<algo>).
+TYPED = "-".join(["treino", "da", "ana"])
+
+
+def _app_with_item_route() -> FastAPI:
+    app = FastAPI()
+    app.middleware("http")(log_requests)
+
+    @app.get("/items/{item_id}")
+    def item(item_id: str) -> dict:
+        if item_id.startswith("erro"):
+            raise RuntimeError("quebrou")
+        return {}
+
+    return app
+
+
+def _request_record(caplog) -> logging.LogRecord:
+    return next(r for r in caplog.records if r.name == "app.requests")
+
+
+def test_request_log_records_the_route_pattern_not_the_sent_path(caplog):
+    with caplog.at_level(logging.INFO, logger="app.requests"):
+        TestClient(_app_with_item_route()).get(f"/items/{TYPED}")
+
+    line = json.loads(JsonFormatter().format(_request_record(caplog)))
+    assert line["path"] == "/items/{item_id}"
+    assert TYPED not in json.dumps(line)
+
+
+def test_request_log_uses_a_fixed_marker_when_no_route_matches(caplog):
+    with caplog.at_level(logging.INFO, logger="app.requests"):
+        response = TestClient(_app_with_item_route()).get(f"/nada/{TYPED}")
+
+    assert response.status_code == 404
+    assert _request_record(caplog).path == ROUTE_NOT_FOUND
+
+
+def test_sentry_event_carries_the_route_pattern_not_the_sent_path(sentry_transport):
+    client = TestClient(_app_with_item_route(), raise_server_exceptions=False)
+
+    client.get(f"/items/erro-{TYPED}")
+    sentry_sdk.flush()
+
+    event = sentry_transport.events[0]
+    assert event["request"]["url"].endswith("/items/{item_id}")
+    assert TYPED not in json.dumps(event)
+
+
+def test_scrub_event_replaces_a_raw_path_that_did_not_come_from_a_route():
+    event = {
+        "transaction": f"/nada/{TYPED}",
+        "transaction_info": {"source": "url"},
+        "request": {"url": f"http://testserver/nada/{TYPED}"},
+    }
+
+    cleaned = scrub_event(event)
+
+    assert cleaned["transaction"] == ROUTE_NOT_FOUND
+    assert cleaned["request"]["url"] == f"http://testserver/{ROUTE_NOT_FOUND}"
+
+
+# --- Exceções do banco: só o tipo, sem a mensagem bruta (review #133) --------------------
+
+
+def _database_error() -> BaseException:
+    """Erro de verdade do SQLAlchemy, cuja mensagem traz os parâmetros (o nome)."""
+    engine = create_engine("sqlite://")
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT x FROM tabela_que_nao_existe WHERE n = :n"), {"n": NAME})
+    except Exception as error:
+        return error
+    raise AssertionError("a consulta deveria falhar")
+
+
+def test_database_error_in_the_log_keeps_type_and_frames_but_not_the_message():
+    error = _database_error()
+    assert NAME in str(error)  # o problema: a mensagem bruta tem o valor
+    record = logging.LogRecord("x", logging.ERROR, __file__, 1, "falhou", None, None)
+    record.exc_info = (type(error), error, error.__traceback__)
+
+    line = json.loads(JsonFormatter().format(record))
+
+    assert "OperationalError" in line["exception"]
+    assert "Traceback" in line["exception"]
+    assert NAME not in line["exception"]
+
+
+def test_database_error_reaches_sentry_with_type_only(sentry_transport):
+    app = FastAPI()
+    app.middleware("http")(log_requests)
+
+    @app.get("/db")
+    def db_route() -> None:
+        raise _database_error()
+
+    TestClient(app, raise_server_exceptions=False).get("/db")
+    sentry_sdk.flush()
+
+    event = sentry_transport.events[0]
+    types = [value["type"] for value in event["exception"]["values"]]
+    assert "OperationalError" in types
+    db_errors = [v for v in event["exception"]["values"] if v["type"] == "OperationalError"]
+    assert db_errors[0]["value"] == DATABASE_ERROR_MESSAGE
+    assert NAME not in json.dumps(event)
+
+
+def test_app_engine_hides_sql_parameters():
+    from app.db import engine
+
+    assert engine.hide_parameters is True

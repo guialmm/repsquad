@@ -13,10 +13,12 @@ import logging
 import re
 import sys
 import time
+import traceback
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import sentry_sdk
 from fastapi import Request, Response
@@ -54,6 +56,14 @@ BEARER_RE = re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]+")
 # ninguém injeta texto arbitrário nos logs.
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 REQUEST_ID_HEADER = "X-Request-ID"
+# No log e no Sentry vai o padrão da rota (/exercises/{exercise_id}), nunca o caminho
+# enviado, que pode ter texto digitado. Sem rota correspondente, vai este marcador.
+ROUTE_NOT_FOUND = "(rota não encontrada)"
+# Erros do banco (SQLAlchemy e o driver: psycopg; sqlite3 nos testes) podem trazer na
+# mensagem os parâmetros da consulta e valores de linhas. No log e no Sentry eles vão só
+# com o tipo e a pilha, com esta mensagem.
+DATABASE_ERROR_MESSAGE = "[mensagem do banco removida]"
+DATABASE_ERROR_MODULES = ("sqlalchemy", "psycopg", "psycopg2", "sqlite3")
 
 
 def _is_sensitive_key(key: object) -> bool:
@@ -93,14 +103,38 @@ def scrub(value: Any) -> Any:
     return value
 
 
+def _is_database_error_module(module: object) -> bool:
+    return str(module or "").split(".")[0] in DATABASE_ERROR_MODULES
+
+
+def _event_route(event: dict[str, Any]) -> str:
+    """Padrão da rota que o Sentry achou (ex.: /items/{item_id}), ou o marcador fixo."""
+    info = event.get("transaction_info")
+    from_route = isinstance(info, dict) and info.get("source") == "route"
+    transaction = event.get("transaction")
+    return transaction if from_route and isinstance(transaction, str) else ROUTE_NOT_FOUND
+
+
 def scrub_event(event: dict[str, Any], _hint: dict[str, Any] | None = None) -> dict[str, Any]:
     """Filtro `before_send` do Sentry: o último passo antes do erro sair da API."""
     event = scrub(event)
+    route = _event_route(event)
+    if "transaction" in event:
+        event["transaction"] = route
     request = event.get("request")
     if isinstance(request, dict):
         # Corpo e cookies nunca saem, nem os campos que não parecem sensíveis.
         for key in ("cookies", "data"):
             request.pop(key, None)
+        # O caminho enviado pode ter texto digitado: vai o padrão da rota no lugar.
+        if isinstance(request.get("url"), str):
+            parts = urlsplit(request["url"])
+            request["url"] = urlunsplit((parts.scheme, parts.netloc, route, "", ""))
+    exception = event.get("exception")
+    if isinstance(exception, dict):
+        for value in exception.get("values") or []:
+            if isinstance(value, dict) and _is_database_error_module(value.get("module")):
+                value["value"] = DATABASE_ERROR_MESSAGE
     user = event.get("user")
     if isinstance(user, dict):
         # Fica só o id interno (sem e-mail, nome nem IP), para saber se é o mesmo usuário.
@@ -142,6 +176,31 @@ def init_sentry(settings: Settings, transport: Transport | None = None) -> bool:
     return True
 
 
+def format_exception_safely(error: BaseException) -> str:
+    """Pilha da exceção (e das que a causaram), sem a mensagem bruta dos erros do banco.
+
+    As outras mensagens passam pelo `scrub`. As linhas de código da pilha são do nosso
+    próprio código, não dados de quem usa o app.
+    """
+    chain: list[BaseException] = []
+    current: BaseException | None = error
+    while current is not None and all(current is not seen for seen in chain):
+        chain.append(current)
+        current = current.__cause__ or (
+            None if current.__suppress_context__ else current.__context__
+        )
+    parts = []
+    for item in reversed(chain):
+        name = f"{type(item).__module__}.{type(item).__qualname__}"
+        if _is_database_error_module(type(item).__module__):
+            message = DATABASE_ERROR_MESSAGE
+        else:
+            message = scrub(str(item))
+        frames = "".join(traceback.format_tb(item.__traceback__))
+        parts.append(f"Traceback (most recent call last):\n{frames}{name}: {message}")
+    return "\n\nCausou a exceção abaixo:\n\n".join(parts)
+
+
 class JsonFormatter(logging.Formatter):
     """Uma linha JSON por log, fácil de filtrar no painel do Render."""
 
@@ -158,8 +217,8 @@ class JsonFormatter(logging.Formatter):
         for field in self.EXTRA_FIELDS:
             if hasattr(record, field):
                 data[field] = getattr(record, field)
-        if record.exc_info:
-            data["exception"] = scrub(self.formatException(record.exc_info))
+        if record.exc_info and record.exc_info[1] is not None:
+            data["exception"] = format_exception_safely(record.exc_info[1])
         return json.dumps(data, ensure_ascii=False)
 
 
@@ -196,6 +255,8 @@ async def log_requests(
     """
     request_id = request_id_from(request)
     sentry_sdk.set_tag("request_id", request_id)
+    # O roteador do Starlette grava a rota escolhida neste mesmo `scope` (é um dict).
+    scope = request.scope
     start = time.perf_counter()
     status = 500
     try:
@@ -210,8 +271,9 @@ async def log_requests(
             extra={
                 "request_id": request_id,
                 "method": request.method,
-                # Só o caminho: a query string pode ter o que a pessoa digitou na busca.
-                "path": request.url.path,
+                # O padrão da rota, não o caminho enviado: ele e a query string podem ter
+                # o que a pessoa digitou.
+                "path": getattr(scope.get("route"), "path", ROUTE_NOT_FOUND),
                 "status": status,
                 "duration_ms": round((time.perf_counter() - start) * 1000, 1),
             },
