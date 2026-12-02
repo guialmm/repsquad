@@ -87,7 +87,7 @@ O workflow `.github/workflows/deploy.yml`:
 
 **Migração precisa funcionar com a versão anterior.** A migração roda antes de a versão nova subir, então por alguns minutos a versão **antiga** roda com o banco **novo**. Apagar ou renomear uma coluna que o código ainda usa derruba a API nesse intervalo. Nesse caso, faça em dois PRs: primeiro o código para de usar a coluna (e sobe), depois a migração apaga.
 
-`/health` e `/ready`: o `/health` é leve e não toca no banco (o app chama ao abrir, para acordar a API). O `/ready` só responde "ok" se o banco também responde; é ele que o Render e o deploy conferem, para um `DATABASE_URL` errado não passar despercebido.
+`/health` e `/ready`: o `/health` é leve e não toca no banco (o app chama ao abrir, para acordar a API). O `/ready` só responde "ok" se o banco também responde; é ele que o Render e o deploy conferem, para um `DATABASE_URL` errado não passar despercebido. O monitor que avisa o time quando a produção cai também chama o `/ready`, a cada 60 minutos para não manter a API acordada: veja `docs/monitoramento.md`.
 
 Os serviços e as variáveis do Render estão no `render.yaml`. O deploy automático do Render fica desligado de propósito: quem decide é o workflow.
 
