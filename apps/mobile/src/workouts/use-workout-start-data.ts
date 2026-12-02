@@ -3,7 +3,12 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/auth-context";
 import type { Exercise } from "@/exercises/types";
 
-import { loadExerciseLibrary, loadRoutines, type Cached, type Routine } from "./offline-cache";
+import {
+  loadExerciseLibrary,
+  loadRoutines,
+  type Cached,
+  type RoutineLibrary,
+} from "./offline-cache";
 import type { KeyValueStorage } from "./storage";
 
 export type WorkoutStartData =
@@ -13,7 +18,7 @@ export type WorkoutStartData =
       status: "ready";
       /** `null`: a API falhou e não havia cópia no celular. */
       exercises: Cached<Exercise[]> | null;
-      routines: Cached<Routine[]> | null;
+      routines: Cached<RoutineLibrary> | null;
       /** Alguma parte veio do cache (sem internet ou com a API fora). */
       offline: boolean;
     };

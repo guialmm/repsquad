@@ -42,6 +42,12 @@ const routine = {
   id: 7, name: "Treino A", folder_id: null, position: 0,
   exercises: [{ exercise_id: 1, rest_seconds: 90, sets: [] }],
 };
+const folder = { id: 3, name: "Hipertrofia", position: 0 };
+const routineInFolder = {
+  id: 8, name: "Treino B", folder_id: 3, position: 0,
+  exercises: [{ exercise_id: 1, rest_seconds: 60, sets: [] }],
+};
+const library = { folders: [folder], routines: [routine, routineInFolder] };
 
 function fakeStorage(): KeyValueStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -59,8 +65,11 @@ function onlineApi(names: string[] = ["Supino reto"]) {
     "GET /exercises?page=1&limit=100": {
       body: { items: names.map((name, i) => exercise(i + 1, name)), page: 1, limit: 100, total: names.length },
     },
+    "GET /routine-folders": { body: [folder] },
     "GET /routines": { body: [{ id: 7, name: "Treino A", folder_id: null, position: 0 }] },
+    "GET /routines?folder_id=3": { body: [{ id: 8, name: "Treino B", folder_id: 3, position: 0 }] },
     "GET /routines/7": { body: routine },
+    "GET /routines/8": { body: routineInFolder },
   });
 }
 
@@ -77,7 +86,7 @@ describe("loadExerciseLibrary e loadRoutines", () => {
     expect(exercises.fromCache).toBe(false);
     expect(exercises.data.map((item) => item.name)).toEqual(["Supino reto"]);
     expect(exercises.data[0].primaryMuscles).toEqual(["Peitoral"]);
-    expect(routines).toEqual({ data: [routine], savedAt: MONDAY.toISOString(), fromCache: false });
+    expect(routines).toEqual({ data: library, savedAt: MONDAY.toISOString(), fromCache: false });
     expect(storage.data.has(cacheKey(GUI.id, "exercises"))).toBe(true);
     expect(storage.data.has(cacheKey(GUI.id, "routines"))).toBe(true);
   });
@@ -95,7 +104,7 @@ describe("loadExerciseLibrary e loadRoutines", () => {
 
     expect(exercises).toMatchObject({ fromCache: true, savedAt: MONDAY.toISOString() });
     expect(exercises.data.map((item) => item.name)).toEqual(["Supino reto"]);
-    expect(routines).toEqual({ data: [routine], savedAt: MONDAY.toISOString(), fromCache: true });
+    expect(routines).toEqual({ data: library, savedAt: MONDAY.toISOString(), fromCache: true });
   });
 
   test("com a internet de volta, troca o cache pela versão nova", async () => {
@@ -129,6 +138,32 @@ describe("loadExerciseLibrary e loadRoutines", () => {
 
     expect(result.data).toHaveLength(101);
     expect(result.data.at(-1)?.name).toBe("Crucifixo");
+  });
+
+  test("guarda também as rotinas que estão dentro de pastas", async () => {
+    const storage = fakeStorage();
+    onlineApi();
+    await loadRoutines(GUI.id, TOKEN, signal(), { storage });
+    jest.restoreAllMocks();
+
+    mockApiOffline();
+    const cached = await loadRoutines(GUI.id, TOKEN, signal(), { storage });
+
+    expect(cached.data.folders).toEqual([folder]);
+    expect(cached.data.routines.map((item) => item.name)).toEqual(["Treino A", "Treino B"]);
+  });
+
+  test("cache antigo, só com a lista de rotinas, conta como sem cache", async () => {
+    const storage = fakeStorage();
+    storage.data.set(
+      cacheKey(GUI.id, "routines"),
+      JSON.stringify({ version: 1, savedAt: MONDAY.toISOString(), data: [routine] }),
+    );
+    mockApiOffline();
+
+    await expect(loadRoutines(GUI.id, TOKEN, signal(), { storage })).rejects.toThrow(
+      "Network request failed",
+    );
   });
 
   test("o cache de uma conta não aparece para outra", async () => {
@@ -193,7 +228,7 @@ describe("useWorkoutStartData", () => {
     expect(result.current).toMatchObject({
       status: "ready",
       offline: true,
-      routines: { data: [routine], fromCache: true },
+      routines: { data: library, fromCache: true },
     });
   });
 
@@ -206,13 +241,17 @@ describe("useWorkoutStartData", () => {
       "GET /exercises?page=1&limit=100": {
         body: { items: [exercise(1, "Supino reto")], page: 1, limit: 100, total: 1 },
       },
+      "GET /routine-folders": { body: [] },
       "GET /routines": { body: [] },
     });
 
     const { result } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current).toMatchObject({ offline: false, routines: { data: [], fromCache: false } });
+    expect(result.current).toMatchObject({
+      offline: false,
+      routines: { data: { folders: [], routines: [] }, fromCache: false },
+    });
   });
 
   test("sem cache das rotinas, ainda entrega a biblioteca", async () => {

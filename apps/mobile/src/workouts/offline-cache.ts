@@ -16,6 +16,9 @@ import type { Exercise } from "@/exercises/types";
 import { getLocalStorage, type KeyValueStorage } from "./storage";
 
 export type Routine = components["schemas"]["RoutineOut"];
+export type RoutineFolder = components["schemas"]["FolderOut"];
+/** As pastas e todas as rotinas da conta (as soltas e as de dentro das pastas). */
+export type RoutineLibrary = { folders: RoutineFolder[]; routines: Routine[] };
 type RoutineSummary = components["schemas"]["RoutineSummary"];
 
 /** O que a tela recebe: os dados, de quando são e se vieram do cache. */
@@ -83,10 +86,14 @@ function isExerciseList(data: unknown): data is Exercise[] {
   );
 }
 
-function isRoutineList(data: unknown): data is Routine[] {
+function isRoutineLibrary(data: unknown): data is RoutineLibrary {
+  if (typeof data !== "object" || data === null) return false;
+  const { folders, routines } = data as Partial<Record<keyof RoutineLibrary, unknown>>;
   return (
-    Array.isArray(data) &&
-    data.every(
+    Array.isArray(folders) &&
+    folders.every((item) => typeof item?.id === "number" && typeof item?.name === "string") &&
+    Array.isArray(routines) &&
+    routines.every(
       (item) =>
         typeof item?.id === "number" &&
         typeof item?.name === "string" &&
@@ -107,12 +114,21 @@ export async function fetchExerciseLibrary(token: string | null, signal: AbortSi
   }
 }
 
-/** As rotinas da conta, cada uma com os exercícios e as séries, na ordem da lista. */
-export async function fetchRoutines(token: string, signal: AbortSignal): Promise<Routine[]> {
-  const summaries = await request<RoutineSummary[]>("/routines", token, signal);
-  return Promise.all(
-    summaries.map((routine) => request<Routine>(`/routines/${routine.id}`, token, signal)),
+/**
+ * As pastas e as rotinas da conta, cada rotina com os exercícios e as séries. O
+ * `GET /routines` sem `folder_id` só traz as rotinas soltas, então cada pasta é buscada
+ * também. A ordem é: as soltas primeiro, depois as de cada pasta, na ordem das pastas.
+ */
+export async function fetchRoutines(token: string, signal: AbortSignal): Promise<RoutineLibrary> {
+  const folders = await request<RoutineFolder[]>("/routine-folders", token, signal);
+  const paths = ["/routines", ...folders.map((folder) => `/routines?folder_id=${folder.id}`)];
+  const lists = await Promise.all(
+    paths.map((path) => request<RoutineSummary[]>(path, token, signal)),
   );
+  const routines = await Promise.all(
+    lists.flat().map((routine) => request<Routine>(`/routines/${routine.id}`, token, signal)),
+  );
+  return { folders, routines };
 }
 
 type LoadOptions = { storage?: KeyValueStorage; now?: () => Date };
@@ -142,7 +158,7 @@ export function loadRoutines(
     storage,
     cacheKey(ownerId, "routines"),
     () => fetchRoutines(token, signal),
-    isRoutineList,
+    isRoutineLibrary,
     now,
   );
 }
