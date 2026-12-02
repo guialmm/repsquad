@@ -13,7 +13,12 @@ from app.config import settings
 from app.errors import validation_error_without_input
 from app.exercises.router import router as exercises_router
 from app.groups.router import router as groups_router
-from app.observability import configure_logging, init_sentry, log_requests
+from app.observability import (
+    configure_logging,
+    init_sentry,
+    log_requests,
+    server_error_with_request_id,
+)
 from app.routines.folders import router as routine_folders_router
 from app.routines.router import router as routines_router
 from app.routines.templates_router import router as routine_templates_router
@@ -34,6 +39,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="RepSquad API", lifespan=lifespan)
 app.add_exception_handler(RequestValidationError, validation_error_without_input)
+# O 500 inesperado também devolve o X-Request-ID (app/observability.py).
+app.add_exception_handler(Exception, server_error_with_request_id)
 
 app.add_middleware(
     CORSMiddleware,

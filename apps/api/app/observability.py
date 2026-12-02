@@ -22,6 +22,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import sentry_sdk
 from fastapi import Request, Response
+from fastapi.responses import PlainTextResponse
 from sentry_sdk.transport import Transport
 
 from app.config import Settings
@@ -251,9 +252,11 @@ async def log_requests(
     """Middleware: dá um id à requisição, mede o tempo e grava uma linha de log.
 
     O id volta no header X-Request-ID e vai como tag para o Sentry: com ele, dá para achar
-    no log do Render a requisição que deu o erro.
+    no log do Render a requisição que deu o erro. No 500 inesperado, quem põe o id na
+    resposta é o `server_error_with_request_id`, porque ela é montada fora daqui.
     """
     request_id = request_id_from(request)
+    request.state.request_id = request_id
     sentry_sdk.set_tag("request_id", request_id)
     # O roteador do Starlette grava a rota escolhida neste mesmo `scope` (é um dict).
     scope = request.scope
@@ -265,6 +268,8 @@ async def log_requests(
         response.headers[REQUEST_ID_HEADER] = request_id
         return response
     finally:
+        # Num erro não tratado, a exceção segue para cima (o uvicorn registra a pilha e o
+        # Sentry a captura) e esta linha sai com status 500.
         logger.log(
             logging.ERROR if status >= 500 else logging.INFO,
             "requisição",
@@ -278,3 +283,17 @@ async def log_requests(
                 "duration_ms": round((time.perf_counter() - start) * 1000, 1),
             },
         )
+
+
+async def server_error_with_request_id(request: Request, _exc: Exception) -> Response:
+    """Resposta do 500 inesperado: a mesma do Starlette, mais o X-Request-ID.
+
+    Registrado como tratador de `Exception`, ele é chamado pelo ServerErrorMiddleware, a
+    camada de fora que monta o 500. Depois disso a exceção continua subindo, então o
+    uvicorn e o Sentry a recebem como antes.
+    """
+    response = PlainTextResponse("Internal Server Error", status_code=500)
+    request_id = getattr(request.state, "request_id", None)
+    if request_id:
+        response.headers[REQUEST_ID_HEADER] = request_id
+    return response

@@ -24,6 +24,7 @@ from app.observability import (
     scrub,
     scrub_event,
     sentry_environment,
+    server_error_with_request_id,
 )
 
 EMAIL = "ana@exemplo.com"
@@ -438,3 +439,57 @@ def test_scrub_event_drops_headers_and_the_whole_user_even_with_id():
 
     assert "headers" not in cleaned["request"]
     assert "user" not in cleaned
+
+
+# --- O 500 inesperado também devolve o X-Request-ID (review #133) -------------------------
+
+
+def _app_that_breaks() -> FastAPI:
+    app = FastAPI()
+    app.middleware("http")(log_requests)
+    app.add_exception_handler(Exception, server_error_with_request_id)
+
+    @app.get("/boom")
+    def boom() -> None:
+        raise RuntimeError("quebrou")
+
+    return app
+
+
+def test_unexpected_500_returns_the_request_id(caplog):
+    client = TestClient(_app_that_breaks(), raise_server_exceptions=False)
+
+    with caplog.at_level(logging.INFO, logger="app.requests"):
+        response = client.get("/boom", headers={"X-Request-ID": "abc-12345678"})
+
+    assert response.status_code == 500
+    assert response.headers["X-Request-ID"] == "abc-12345678"
+    record = _request_record(caplog)
+    assert record.request_id == "abc-12345678"
+    assert record.status == 500
+
+
+def test_unexpected_error_still_reaches_whoever_is_above():
+    """O tratador só monta a resposta: o erro continua subindo (uvicorn, Sentry, testes)."""
+    client = TestClient(_app_that_breaks())
+
+    with pytest.raises(RuntimeError):
+        client.get("/boom")
+
+
+def test_main_app_registers_the_500_handler():
+    from app.main import app
+
+    assert app.exception_handlers[Exception] is server_error_with_request_id
+
+
+def test_unexpected_500_with_request_id_is_still_sent_to_sentry_once(sentry_transport):
+    client = TestClient(_app_that_breaks(), raise_server_exceptions=False)
+
+    response = client.get("/boom")
+    sentry_sdk.flush()
+
+    assert len(sentry_transport.events) == 1
+    event = sentry_transport.events[0]
+    assert event["exception"]["values"][-1]["type"] == "RuntimeError"
+    assert event["tags"]["request_id"] == response.headers["X-Request-ID"]
