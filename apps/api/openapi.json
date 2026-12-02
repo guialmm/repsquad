@@ -1347,6 +1347,120 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "modo turma"
+        ],
+        "summary": "Update Group",
+        "description": "Muda o nome ou a meta semanal. A meta nova vale também para a sequência.",
+        "operationId": "update_group_groups__group_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Group Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Grupo não encontrado."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/groups/{group_id}/week": {
+      "get": {
+        "tags": [
+          "modo turma"
+        ],
+        "summary": "Group Week",
+        "description": "Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.\n\nContam os treinos de quem está no grupo agora, inclusive os de antes de entrar.",
+        "operationId": "group_week_groups__group_id__week_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Grupo não encontrado."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/groups/{group_id}/members/me": {
@@ -1867,6 +1981,40 @@
         ],
         "title": "GroupSummary"
       },
+      "GroupUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "weekly_goal": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "description": "Treinos que o grupo todo quer fazer por semana."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Goal"
+          }
+        },
+        "type": "object",
+        "title": "GroupUpdate",
+        "description": "Muda só o que vier. Qualquer membro pode mudar."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2086,6 +2234,29 @@
           "name"
         ],
         "title": "MemberOut"
+      },
+      "MemberWeek": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "workouts": {
+            "type": "integer",
+            "title": "Workouts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "workouts"
+        ],
+        "title": "MemberWeek"
       },
       "Muscle": {
         "type": "string",
@@ -2706,6 +2877,58 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeekOut": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start",
+            "description": "Segunda-feira da semana atual, em Brasília."
+          },
+          "week_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Week End",
+            "description": "Domingo da semana atual."
+          },
+          "weekly_goal": {
+            "type": "integer",
+            "title": "Weekly Goal"
+          },
+          "workouts": {
+            "type": "integer",
+            "title": "Workouts",
+            "description": "Treinos do grupo todo nesta semana."
+          },
+          "goal_reached": {
+            "type": "boolean",
+            "title": "Goal Reached"
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "title": "Streak Weeks",
+            "description": "Semanas seguidas batendo a meta. A semana atual só conta depois de batida."
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberWeek"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "week_end",
+          "weekly_goal",
+          "workouts",
+          "goal_reached",
+          "streak_weeks",
+          "members"
+        ],
+        "title": "WeekOut"
       },
       "WorkoutExerciseInput-Input": {
         "properties": {

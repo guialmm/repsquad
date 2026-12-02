@@ -9,7 +9,9 @@ no mesmo teste sem bater em restrição de unicidade. Novas tabelas ganham a sua
 fábrica aqui (ex.: make_routine na #8).
 """
 
+from datetime import datetime, timedelta
 from itertools import count
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -21,6 +23,7 @@ from app.models import (
     Group,
     GroupMember,
     User,
+    Workout,
 )
 from app.security import hash_password
 
@@ -84,3 +87,18 @@ def make_group(db: Session, creator: User, **overrides) -> Group:
     db.add(GroupMember(group_id=group.id, user_id=creator.id))
     db.flush()
     return group
+
+
+def make_workout(db: Session, owner: User, start_time: datetime, **overrides) -> Workout:
+    """Cria um treino vazio de 1 hora que começa em `start_time` (com fuso) e faz flush."""
+    data = {
+        "owner_id": owner.id,
+        "client_id": uuid4(),
+        "name": "Treino",
+        "start_time": start_time,
+        "end_time": start_time + timedelta(hours=1),
+    } | overrides
+    workout = Workout(**data)
+    db.add(workout)
+    db.flush()
+    return workout

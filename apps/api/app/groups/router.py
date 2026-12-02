@@ -4,7 +4,8 @@ Quem não está no grupo recebe 404, para não revelar que o grupo existe.
 """
 
 import secrets
-from datetime import UTC, datetime
+from collections import Counter
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
@@ -12,9 +13,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
-from app.groups.schemas import GroupInput, GroupOut, GroupSummary, JoinInput, MemberOut
-from app.models import Group, GroupMember, User
+from app.groups.schemas import (
+    GroupInput,
+    GroupOut,
+    GroupSummary,
+    GroupUpdate,
+    JoinInput,
+    MemberOut,
+    MemberWeek,
+    WeekOut,
+)
+from app.groups.week import streak, week_bounds, workouts_per_week
+from app.models import Group, GroupMember, User, Workout
 from app.routines.folders import Db, ResourceId
+from app.workouts.stats import week_start
 
 router = APIRouter(prefix="/groups", tags=["modo turma"])
 
@@ -24,6 +36,11 @@ CODE_NOT_FOUND = "Código de convite não encontrado."
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
 CODE_ATTEMPTS = 5
+
+
+def now() -> datetime:
+    """Agora, em UTC. Os testes trocam esta função para fixar a data."""
+    return datetime.now(UTC)
 
 
 def new_invite_code() -> str:
@@ -138,6 +155,61 @@ def get_group(group_id: ResourceId, db: Db, user: CurrentUser):
     return _details(db, find_group(db, group_id, user.id))
 
 
+@router.patch(
+    "/{group_id}", response_model=GroupOut, responses={404: {"description": GROUP_NOT_FOUND}}
+)
+def update_group(group_id: ResourceId, data: GroupUpdate, db: Db, user: CurrentUser):
+    """Muda o nome ou a meta semanal. A meta nova vale também para a sequência."""
+    group = find_group(db, group_id, user.id)
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(group, field, value)
+    db.flush()
+    result = _details(db, group)
+    db.commit()
+    return result
+
+
+@router.get(
+    "/{group_id}/week", response_model=WeekOut, responses={404: {"description": GROUP_NOT_FOUND}}
+)
+def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
+    """Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
+
+    Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar.
+    """
+    group = find_group(db, group_id, user.id)
+    members = db.execute(
+        select(User.id, User.name)
+        .join(GroupMember, GroupMember.user_id == User.id)
+        .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
+        .order_by(GroupMember.id)
+    ).all()
+    current = week_start(now())
+    _, week_end = week_bounds(current)
+    workouts = db.execute(
+        select(Workout.owner_id, Workout.start_time).where(
+            Workout.owner_id.in_([member_id for member_id, _ in members]),
+            Workout.deleted_at.is_(None),
+            Workout.start_time < week_end,
+        )
+    ).all()
+    per_week = workouts_per_week(start for _, start in workouts)
+    this_week = Counter(owner for owner, start in workouts if week_start(start) == current)
+    done = per_week.get(current, 0)
+    return WeekOut(
+        week_start=current,
+        week_end=current + timedelta(days=6),
+        weekly_goal=group.weekly_goal,
+        workouts=done,
+        goal_reached=done >= group.weekly_goal,
+        streak_weeks=streak(per_week, goal=group.weekly_goal, current_week=current),
+        members=[
+            MemberWeek(user_id=member_id, name=name, workouts=this_week[member_id])
+            for member_id, name in members
+        ],
+    )
+
+
 @router.delete(
     "/{group_id}/members/me",
     status_code=204,
@@ -147,11 +219,11 @@ def leave_group(group_id: ResourceId, db: Db, user: CurrentUser):
     """Sai do grupo. Se era a última pessoa, o grupo é fechado e o código para de valer."""
     group = find_group(db, group_id, user.id)
     db.scalar(select(Group.id).where(Group.id == group.id).with_for_update())
-    now = datetime.now(UTC)
+    left_at = now()
     membership = _membership(db, group.id, user.id)
     if membership is None:  # saiu por outro aparelho enquanto esperava a trava
         raise HTTPException(404, GROUP_NOT_FOUND)
-    membership.deleted_at = now
+    membership.deleted_at = left_at
     db.flush()
     remaining = db.scalar(
         select(func.count())
@@ -159,6 +231,6 @@ def leave_group(group_id: ResourceId, db: Db, user: CurrentUser):
         .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
     )
     if remaining == 0:
-        group.deleted_at = now
+        group.deleted_at = left_at
     db.commit()
     return Response(status_code=204)

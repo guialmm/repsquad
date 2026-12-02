@@ -389,6 +389,32 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Update Group
+         * @description Muda o nome ou a meta semanal. A meta nova vale também para a sequência.
+         */
+        patch: operations["update_group_groups__group_id__patch"];
+        trace?: never;
+    };
+    "/groups/{group_id}/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Group Week
+         * @description Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
+         *
+         *     Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar.
+         */
+        get: operations["group_week_groups__group_id__week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -596,6 +622,16 @@ export interface components {
             /** Weekly Goal */
             weekly_goal: number;
         };
+        /**
+         * GroupUpdate
+         * @description Muda só o que vier. Qualquer membro pode mudar.
+         */
+        GroupUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Weekly Goal */
+            weekly_goal?: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -677,6 +713,15 @@ export interface components {
             user_id: number;
             /** Name */
             name: string;
+        };
+        /** MemberWeek */
+        MemberWeek: {
+            /** User Id */
+            user_id: number;
+            /** Name */
+            name: string;
+            /** Workouts */
+            workouts: number;
         };
         /**
          * Muscle
@@ -880,6 +925,37 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WeekOut */
+        WeekOut: {
+            /**
+             * Week Start
+             * Format: date
+             * @description Segunda-feira da semana atual, em Brasília.
+             */
+            week_start: string;
+            /**
+             * Week End
+             * Format: date
+             * @description Domingo da semana atual.
+             */
+            week_end: string;
+            /** Weekly Goal */
+            weekly_goal: number;
+            /**
+             * Workouts
+             * @description Treinos do grupo todo nesta semana.
+             */
+            workouts: number;
+            /** Goal Reached */
+            goal_reached: boolean;
+            /**
+             * Streak Weeks
+             * @description Semanas seguidas batendo a meta. A semana atual só conta depois de batida.
+             */
+            streak_weeks: number;
+            /** Members */
+            members: components["schemas"]["MemberWeek"][];
         };
         /** WorkoutExerciseInput */
         "WorkoutExerciseInput-Input": {
@@ -1894,6 +1970,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description Grupo não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_group_groups__group_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description Grupo não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    group_week_groups__group_id__week_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekOut"];
                 };
             };
             /** @description Grupo não encontrado. */

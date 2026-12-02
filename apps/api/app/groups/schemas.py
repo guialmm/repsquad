@@ -1,6 +1,7 @@
 """Formato do JSON do modo turma (#19)."""
 
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Self
 
 from pydantic import (
     AfterValidator,
@@ -9,6 +10,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    model_validator,
 )
 
 
@@ -31,11 +33,30 @@ InviteCode = Annotated[
 ]
 
 
+WeeklyGoal = Annotated[
+    int, Field(ge=1, le=100, description="Treinos que o grupo todo quer fazer por semana.")
+]
+
+
 class GroupInput(BaseModel):
     name: GroupName
-    weekly_goal: int = Field(
-        6, ge=1, le=100, description="Treinos que o grupo todo quer fazer por semana."
-    )
+    weekly_goal: WeeklyGoal = 6
+
+
+class GroupUpdate(BaseModel):
+    """Muda só o que vier. Qualquer membro pode mudar."""
+
+    name: GroupName | None = None
+    weekly_goal: WeeklyGoal | None = None
+
+    @model_validator(mode="after")
+    def no_nulls(self) -> Self:
+        if any(
+            field in self.model_fields_set and getattr(self, field) is None
+            for field in ("name", "weekly_goal")
+        ):
+            raise ValueError("O nome e a meta não podem ser nulos.")
+        return self
 
 
 class JoinInput(BaseModel):
@@ -58,3 +79,19 @@ class GroupSummary(BaseModel):
 
 class GroupOut(GroupSummary):
     members: list[MemberOut] = Field(description="Quem está no grupo, na ordem de entrada.")
+
+
+class MemberWeek(MemberOut):
+    workouts: int
+
+
+class WeekOut(BaseModel):
+    week_start: date = Field(description="Segunda-feira da semana atual, em Brasília.")
+    week_end: date = Field(description="Domingo da semana atual.")
+    weekly_goal: int
+    workouts: int = Field(description="Treinos do grupo todo nesta semana.")
+    goal_reached: bool
+    streak_weeks: int = Field(
+        description="Semanas seguidas batendo a meta. A semana atual só conta depois de batida."
+    )
+    members: list[MemberWeek]
