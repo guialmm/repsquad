@@ -1,0 +1,120 @@
+/**
+ * A fila de envio pronta para o app usar (ADR 0008, issue #13).
+ *
+ * O provider cria uma única fila, gravada no SQLite do celular, que envia com o login de
+ * quem está no app. Ele tenta enviar a fila quando o app abre (ou alguém entra), quando o
+ * app volta para a tela e quando a internet volta. A tela do treino (#12) só precisa de
+ * `useOutbox().add(treino)` ao finalizar.
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { useAuth } from "@/auth/auth-context";
+
+import {
+  createOutbox,
+  type Outbox,
+  type OutboxItem,
+  type OutboxPayload,
+  type OutboxSession,
+  type OutboxStore,
+  type SendWorkout,
+} from "./outbox";
+import { deviceTriggers, startOutboxSync, type SyncTriggers } from "./outbox-sync";
+import { sendWorkout } from "./send-workout";
+import { createOutboxStore } from "./storage";
+
+type OutboxContextValue = {
+  /** Grava o treino finalizado na fila da conta logada e já tenta enviar. */
+  add(payload: OutboxPayload): Promise<void>;
+  /** Tenta enviar agora. Nunca dá erro: o que não foi fica na fila para a próxima vez. */
+  flush(): Promise<string[]>;
+  pending(): Promise<OutboxItem<OutboxPayload>[]>;
+};
+
+const OutboxContext = createContext<OutboxContextValue | null>(null);
+
+type OutboxProviderProps = {
+  children: ReactNode;
+  /** Só nos testes: onde a fila fica gravada, como ela é enviada e o que dispara o envio. */
+  store?: OutboxStore<OutboxPayload>;
+  send?: SendWorkout<OutboxPayload>;
+  triggers?: SyncTriggers;
+};
+
+/** A fila com o login "da vez", que o provider atualiza quando alguém entra ou sai. */
+function createSessionOutbox(
+  store: OutboxStore<OutboxPayload>,
+  send: SendWorkout<OutboxPayload>,
+) {
+  let current: OutboxSession | null = null;
+  const session = {
+    get: () => current,
+    set: (next: OutboxSession | null) => {
+      current = next;
+    },
+  };
+  const outbox: Outbox<OutboxPayload> = createOutbox(store, send, session.get);
+  return { outbox, session };
+}
+
+export function OutboxProvider({
+  children,
+  store,
+  send = sendWorkout,
+  triggers = deviceTriggers,
+}: OutboxProviderProps) {
+  const { user, token } = useAuth();
+  const userId = user?.id ?? null;
+  const [{ outbox, session }] = useState(() =>
+    createSessionOutbox(store ?? createOutboxStore(), send),
+  );
+
+  const flush = useCallback(
+    () =>
+      outbox.flush().catch((error: unknown) => {
+        // Ex.: a fila gravada está estragada. Ela fica como está (não é apagada).
+        console.warn("Não foi possível enviar a fila de treinos.", error);
+        return [];
+      }),
+    [outbox],
+  );
+
+  // Alguém entrou (ou o app abriu já com login): atualiza a sessão e envia o que ficou.
+  useEffect(() => {
+    session.set(userId !== null && token ? { userId, token } : null);
+    if (session.get()) void flush();
+  }, [userId, token, session, flush]);
+
+  useEffect(() => startOutboxSync(() => void flush(), triggers), [flush, triggers]);
+
+  const add = useCallback(
+    async (payload: OutboxPayload) => {
+      const current = session.get();
+      if (!current) throw new Error("Entre na sua conta para salvar o treino.");
+      await outbox.add(payload, current.userId);
+      void flush();
+    },
+    [outbox, session, flush],
+  );
+
+  const value = useMemo(
+    () => ({ add, flush, pending: () => outbox.pending() }),
+    [add, flush, outbox],
+  );
+
+  return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>;
+}
+
+export function useOutbox(): OutboxContextValue {
+  const value = useContext(OutboxContext);
+  if (!value) throw new Error("useOutbox precisa estar dentro do OutboxProvider.");
+  return value;
+}
