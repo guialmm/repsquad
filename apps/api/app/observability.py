@@ -5,7 +5,7 @@ Decisão: docs/adr/0012-sentry-e-logs-em-json.md (no PR de documentação da iss
 - Logs: uma linha JSON por requisição, com id da requisição, método, caminho, status e
   tempo. Sem IP, sem query string, sem corpo e sem headers.
 - Sentry: só liga quando existe SENTRY_DSN. Antes de cada envio, `scrub_event` apaga
-  senha, token, header Authorization, cookies, e-mail e a query string das URLs.
+  senha, token, cabeçalhos, cookies, e-mail, a query string das URLs e o usuário.
 """
 
 import json
@@ -123,8 +123,9 @@ def scrub_event(event: dict[str, Any], _hint: dict[str, Any] | None = None) -> d
         event["transaction"] = route
     request = event.get("request")
     if isinstance(request, dict):
-        # Corpo e cookies nunca saem, nem os campos que não parecem sensíveis.
-        for key in ("cookies", "data"):
+        # Corpo, cookies e cabeçalhos nunca saem, nem os campos que não parecem sensíveis:
+        # um cabeçalho com nome qualquer pode levar texto livre.
+        for key in ("cookies", "data", "headers"):
             request.pop(key, None)
         # O caminho enviado pode ter texto digitado: vai o padrão da rota no lugar.
         if isinstance(request.get("url"), str):
@@ -135,10 +136,8 @@ def scrub_event(event: dict[str, Any], _hint: dict[str, Any] | None = None) -> d
         for value in exception.get("values") or []:
             if isinstance(value, dict) and _is_database_error_module(value.get("module")):
                 value["value"] = DATABASE_ERROR_MESSAGE
-    user = event.get("user")
-    if isinstance(user, dict):
-        # Fica só o id interno (sem e-mail, nome nem IP), para saber se é o mesmo usuário.
-        event["user"] = {"id": user["id"]} if "id" in user else {}
+    # Nenhum dado da conta sai, nem o id interno (é o que a política de privacidade promete).
+    event.pop("user", None)
     return event
 
 
@@ -160,12 +159,13 @@ def init_sentry(settings: Settings, transport: Transport | None = None) -> bool:
         before_send=scrub_event,
         # Só erros: sem medição de desempenho, cabe folgado no plano grátis.
         traces_sample_rate=0,
-        # Primeira barreira; o scrub_event é a segunda. Sem usuário, cookies, corpo, query
-        # string, dados das consultas ao banco e variáveis locais (lá podem estar a senha
-        # ou o token).
+        # Primeira barreira; o scrub_event é a segunda. Sem usuário, cookies, cabeçalhos,
+        # corpo, query string, dados das consultas ao banco e variáveis locais (lá podem
+        # estar a senha ou o token).
         data_collection={
             "user_info": False,
             "cookies": {"mode": "off"},
+            "http_headers": {"request": {"mode": "off"}},
             "http_bodies": [],
             "stack_frame_variables": False,
             "url_query_params": {"mode": "off"},

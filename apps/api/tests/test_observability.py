@@ -76,7 +76,7 @@ def test_scrub_removes_sensitive_headers_given_as_pairs():
     assert scrub(headers) == [["Authorization", REMOVED], ["Cookie", REMOVED], ["Accept", "json"]]
 
 
-def test_scrub_event_drops_body_cookies_and_keeps_only_user_id():
+def test_scrub_event_drops_body_cookies_headers_and_user():
     event = {
         "request": {
             "url": "https://api/auth/login",
@@ -92,8 +92,8 @@ def test_scrub_event_drops_body_cookies_and_keeps_only_user_id():
 
     assert "data" not in cleaned["request"]
     assert "cookies" not in cleaned["request"]
-    assert cleaned["request"]["headers"] == {"Authorization": REMOVED, "User-Agent": "app"}
-    assert cleaned["user"] == {"id": "42"}
+    assert "headers" not in cleaned["request"]
+    assert "user" not in cleaned
     assert EMAIL not in json.dumps(cleaned)
     assert TOKEN not in json.dumps(cleaned)
 
@@ -115,10 +115,6 @@ def test_scrub_event_removes_the_query_string_with_what_was_typed_in_search():
     assert cleaned["request"]["query_string"] == REMOVED
     assert cleaned["breadcrumbs"]["values"][0]["data"]["url"] == "https://api/exercises"
     assert "supino" not in json.dumps(cleaned)
-
-
-def test_scrub_event_without_user_id_drops_the_whole_user():
-    assert scrub_event({"user": {"ip_address": "10.0.0.1"}})["user"] == {}
 
 
 # --- Liga e desliga ---------------------------------------------------------------------
@@ -408,3 +404,37 @@ def test_app_engine_hides_sql_parameters():
     from app.db import engine
 
     assert engine.hide_parameters is True
+
+
+# --- Cabeçalhos e usuário fora do evento (review #133) ----------------------------------
+
+
+def test_request_headers_never_reach_sentry(sentry_transport):
+    app = FastAPI()
+    app.middleware("http")(log_requests)
+
+    @app.get("/boom")
+    def boom() -> None:
+        raise RuntimeError("quebrou")
+
+    TestClient(app, raise_server_exceptions=False).get(
+        "/boom", headers={"X-Nota-Livre": NAME, "User-Agent": f"app {SEARCH}"}
+    )
+    sentry_sdk.flush()
+
+    event = sentry_transport.events[0]
+    assert "headers" not in event["request"]
+    assert NAME not in json.dumps(event)
+    assert SEARCH not in json.dumps(event)
+
+
+def test_scrub_event_drops_headers_and_the_whole_user_even_with_id():
+    event = {
+        "request": {"url": "http://x/", "headers": {"X-Nota-Livre": NAME}},
+        "user": {"id": "42", "email": EMAIL},
+    }
+
+    cleaned = scrub_event(event)
+
+    assert "headers" not in cleaned["request"]
+    assert "user" not in cleaned
