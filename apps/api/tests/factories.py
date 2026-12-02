@@ -13,7 +13,15 @@ from itertools import count
 
 from sqlalchemy.orm import Session
 
-from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation, User
+from app.models import (
+    Exercise,
+    ExerciseAlias,
+    ExerciseMuscle,
+    ExerciseTranslation,
+    Group,
+    GroupMember,
+    User,
+)
 from app.security import hash_password
 
 # Senha de todos os usuários de teste. O hash é calculado uma vez só: o Argon2 é lento
@@ -64,3 +72,15 @@ def make_user(db: Session, *, password: str | None = None, **overrides) -> User:
     db.add(user)
     db.flush()
     return user
+
+
+def make_group(db: Session, creator: User, **overrides) -> Group:
+    """Cria um grupo do modo turma, com quem criou já como membro, e faz flush."""
+    n = next(_sequence)
+    data = {"name": f"Grupo {n}", "invite_code": f"TEST{n:04d}", "weekly_goal": 6} | overrides
+    group = Group(**data, created_by_id=creator.id)
+    db.add(group)
+    db.flush()
+    db.add(GroupMember(group_id=group.id, user_id=creator.id))
+    db.flush()
+    return group
