@@ -88,7 +88,8 @@ class PersonalRecord(TimestampMixin, Base):
 
     A marca atual de cada (pessoa, exercício, tipo, reps) é a maior linha não apagada; as
     antigas ficam como histórico. `previous_kg` é a marca que foi superada (nula na 1ª vez).
-    Os valores usam 10 dígitos: o 1RM estimado passa da carga máxima de uma série.
+    Os valores usam 16 dígitos: o 1RM estimado com a maior carga (99.999,999 kg) e o maior
+    número de reps que a série aceita (2.147.483.647) dá ~7,2 trilhões de kg e ainda cabe.
     """
 
     __tablename__ = "personal_record"
@@ -122,6 +123,6 @@ class PersonalRecord(TimestampMixin, Base):
     exercise_id: Mapped[int] = mapped_column(ForeignKey("exercise.id"))
     kind: Mapped[str] = mapped_column(String(20))
     reps: Mapped[int | None]
-    value_kg: Mapped[Decimal] = mapped_column(Numeric(10, 3))
-    previous_kg: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    value_kg: Mapped[Decimal] = mapped_column(Numeric(16, 3))
+    previous_kg: Mapped[Decimal | None] = mapped_column(Numeric(16, 3))
     achieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

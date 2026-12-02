@@ -9,9 +9,11 @@ from psycopg.errors import CheckViolation, ForeignKeyViolation
 from sqlalchemy.exc import IntegrityError
 
 from app.models import PersonalRecord, Workout
+from app.workouts.records import estimated_1rm
 from tests.factories import make_exercise, make_user
 
 START = datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
+MAX_INT = 2**31 - 1  # maior valor da coluna integer do Postgres (reps)
 
 
 def _workout(db, user) -> Workout:
@@ -64,6 +66,17 @@ def test_estimated_1rm_fits_values_bigger_than_a_set(db, user):
     record = _record(db, user, kind="estimated_1rm", value_kg=Decimal("199999.998"))
     db.refresh(record)
     assert record.value_kg == Decimal("199999.998")
+
+
+def test_estimated_1rm_fits_the_largest_set_the_workout_accepts(db, user):
+    # A série aceita até 99999,999 kg (Numeric(8, 3)) e reps até o maior integer do Postgres.
+    largest = estimated_1rm(Decimal("99999.999"), MAX_INT)
+    record = _record(
+        db, user, kind="estimated_1rm", value_kg=largest, previous_kg=largest - Decimal("0.001")
+    )
+    db.refresh(record)
+    assert record.value_kg == largest == Decimal("7158278851750.544")
+    assert record.previous_kg == Decimal("7158278851750.543")
 
 
 @pytest.mark.parametrize(

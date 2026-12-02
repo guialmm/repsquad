@@ -31,8 +31,8 @@ def upgrade() -> None:
         sa.Column("exercise_id", sa.Integer(), nullable=False),
         sa.Column("kind", sa.String(length=20), nullable=False),
         sa.Column("reps", sa.Integer(), nullable=True),
-        sa.Column("value_kg", sa.Numeric(precision=10, scale=3), nullable=False),
-        sa.Column("previous_kg", sa.Numeric(precision=10, scale=3), nullable=True),
+        sa.Column("value_kg", sa.Numeric(precision=16, scale=3), nullable=False),
+        sa.Column("previous_kg", sa.Numeric(precision=16, scale=3), nullable=True),
         sa.Column("achieved_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column(
             "created_at",
