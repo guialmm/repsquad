@@ -407,7 +407,8 @@ export interface paths {
          * Group Week
          * @description Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
          *
-         *     Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar. A
+         *     Contam os treinos já terminados de quem está no grupo agora, inclusive os de antes de
+         *     entrar. Treino que ainda não terminou (ou com data no futuro) não conta. A
          *     sequência olha no máximo as últimas 52 semanas (contando a atual).
          */
         get: operations["group_week_groups__group_id__week_get"];

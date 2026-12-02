@@ -1419,7 +1419,7 @@
           "modo turma"
         ],
         "summary": "Group Week",
-        "description": "Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.\n\nContam os treinos de quem está no grupo agora, inclusive os de antes de entrar. A\nsequência olha no máximo as últimas 52 semanas (contando a atual).",
+        "description": "Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.\n\nContam os treinos já terminados de quem está no grupo agora, inclusive os de antes de\nentrar. Treino que ainda não terminou (ou com data no futuro) não conta. A\nsequência olha no máximo as últimas 52 semanas (contando a atual).",
         "operationId": "group_week_groups__group_id__week_get",
         "security": [
           {
