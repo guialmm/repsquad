@@ -24,7 +24,12 @@ gpg_temporario
 
 url="$(url_libpq "$DESTINO_DATABASE_URL")"
 log_erros="$(mktemp)"
-trap 'rm -rf "$GNUPGHOME" "$log_erros"' EXIT
+# Pasta só de quem roda (700): o SQL temporário tem os dados abertos e é apagado no fim,
+# mesmo se der erro.
+pasta_temp="$(mktemp -d)"
+chmod 700 "$pasta_temp"
+sql="$pasta_temp/restauracao.sql"
+trap 'rm -rf "$GNUPGHOME" "$log_erros" "$pasta_temp"' EXIT
 
 echo "1/3 Conferindo se o banco de destino está vazio..."
 if ! tabelas=$(pg_ferramenta psql "$url" --no-psqlrc --quiet --tuples-only --no-align \
@@ -36,18 +41,35 @@ fi
 [[ "$tabelas" == "0" ]] ||
   erro "o banco de destino já tem $tabelas tabela(s). Use um banco novo e vazio (veja docs/operacao.md)."
 
-echo "2/3 Descriptografando e restaurando..."
+echo "2/3 Descriptografando e conferindo o backup inteiro..."
 inicio=$(date +%s)
-# O pg_restore transforma o backup em SQL e o psql executa. Assim, um backup feito com
-# um pg_dump mais novo restaura num Postgres mais antigo: só tiramos o
-# "SET transaction_timeout", que o Postgres 16 ou anterior não conhece.
-# ON_ERROR_STOP + --single-transaction: qualquer erro desfaz tudo.
+# Primeiro o backup INTEIRO vira um arquivo SQL temporário, e só depois o banco é tocado.
+# Num pipe direto para o psql, um gpg ou pg_restore que falhasse no meio (arquivo
+# truncado, senha errada) deixaria o psql receber um SQL pela metade e confirmar uma
+# restauração parcial. Assim, se algo falhar aqui, o banco de destino nem é aberto.
+# O pg_restore transforma o backup em SQL, e isso permite restaurar num Postgres mais
+# antigo que o pg_dump: só tiramos o "SET transaction_timeout", que o Postgres 16 ou
+# anterior não conhece.
 if ! gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-fd 3 "$arquivo" \
   3< <(printf '%s' "$BACKUP_PASSPHRASE") 2>"$log_erros" |
   pg_ferramenta pg_restore "" --no-owner --no-privileges --file=- 2>>"$log_erros" |
-  sed '/^SET transaction_timeout = 0;$/d' |
-  pg_ferramenta psql "$url" --no-psqlrc --quiet --single-transaction --set=ON_ERROR_STOP=1 \
-    >/dev/null 2>>"$log_erros"; then
+  sed '/^SET transaction_timeout = 0;$/d' >"$sql"; then
+  echo "O backup está estragado ou a senha está errada. O banco de destino não foi tocado." >&2
+  echo "Mensagens (endereços escondidos):" >&2
+  esconder <"$log_erros" >&2
+  exit 1
+fi
+# Defesa extra: o pg_restore sempre termina o SQL com esta linha. Se ela não está lá,
+# o SQL está incompleto.
+if ! tail -n 5 "$sql" | grep -q '^-- PostgreSQL database dump complete$'; then
+  erro "o backup está incompleto (falta o fim do dump). O banco de destino não foi tocado."
+fi
+
+echo "   Restaurando..."
+# ON_ERROR_STOP + --single-transaction: qualquer erro no SQL desfaz tudo. O --file=- é
+# necessário: o psql só abre a transação única para comandos vindos de -c ou -f.
+if ! pg_ferramenta psql "$url" --no-psqlrc --quiet --single-transaction --set=ON_ERROR_STOP=1 --file=- \
+  <"$sql" >/dev/null 2>>"$log_erros"; then
   echo "A restauração falhou e nada foi gravado. Mensagens (endereços escondidos):" >&2
   esconder <"$log_erros" >&2
   exit 1

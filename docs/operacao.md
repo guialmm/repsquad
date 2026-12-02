@@ -54,7 +54,8 @@ Se os secrets não estiverem configurados, o workflow **termina verde com um avi
 
 O CI de todo PR (job `backup`) faz a ida e volta num Postgres de teste: backup, conferência
 de que o arquivo não tem dados legíveis, restauração num banco vazio e comparação das
-contagens de todas as tabelas.
+contagens de todas as tabelas. Ele também prova o "tudo ou nada": um backup truncado e um
+erro no meio da restauração deixam o banco de destino vazio.
 
 ### Configuração (uma vez, feita pelo guialmm)
 
@@ -141,8 +142,11 @@ DESTINO_DATABASE_URL="postgresql://treinos:treinos@localhost:5432/restauracao" s
 O script pede a senha dos backups (ou lê da variável `BACKUP_PASSPHRASE`). Ele:
 
 1. confere que o banco de destino está vazio;
-2. descriptografa e restaura numa transação só: se der qualquer erro, nada fica gravado;
-3. mostra quantas linhas tem cada tabela, a versão das migrações (`alembic_version`) e o
+2. descriptografa o backup **inteiro** para um arquivo temporário (apagado no fim) e confere
+   que ele está completo. Se o arquivo estiver truncado ou a senha estiver errada, para
+   aqui, sem tocar no banco;
+3. restaura numa transação só: se der qualquer erro, nada fica gravado;
+4. mostra quantas linhas tem cada tabela, a versão das migrações (`alembic_version`) e o
    tempo que levou.
 
 ### 4. Confira
@@ -173,4 +177,5 @@ Apague também o `.dump.gpg` e o `.zip` baixados.
 | Data | Backup usado | Destino | Tempo | Resultado |
 |---|---|---|---|---|
 | 2026-12-02 | backup do banco local de desenvolvimento (14 tabelas, ~4 mil linhas, 185 KB) | Postgres 16 local, banco vazio | backup 9 s, restauração 1 s (com Docker no lugar do `libpq`) | contagens iguais nas 14 tabelas; senha errada e banco não vazio recusados sem gravar nada |
+| 2026-12-02 | o mesmo, cortado pela metade; e o inteiro num banco com uma sequência em conflito | Postgres 16 local | 1 s | truncado recusado antes de tocar no banco; erro na linha 500 do SQL desfez tudo (0 tabelas) |
 | _a fazer_ | primeiro backup da produção | Postgres local, banco vazio | | |

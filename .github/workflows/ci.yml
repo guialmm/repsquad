@@ -186,3 +186,26 @@ jobs:
           if DESTINO_DATABASE_URL="$RESTAURADO_URL" scripts/db/restaurar-backup.sh "$RUNNER_TEMP/teste.dump.gpg"; then
             echo "::error::O script aceitou restaurar num banco que não está vazio" && exit 1
           fi
+      # Tudo ou nada: um backup truncado (download pela metade, disco cheio) não pode
+      # deixar uma restauração parcial no banco de destino.
+      - name: Backup truncado é recusado e o banco continua vazio
+        run: |
+          tamanho=$(wc -c < "$RUNNER_TEMP/teste.dump.gpg")
+          head -c $((tamanho / 2)) "$RUNNER_TEMP/teste.dump.gpg" > "$RUNNER_TEMP/truncado.dump.gpg"
+          psql "postgresql://treinos:treinos@localhost:5432/treinos" -q -c "create database truncado"
+          if DESTINO_DATABASE_URL="postgresql://treinos:treinos@localhost:5432/truncado" scripts/db/restaurar-backup.sh "$RUNNER_TEMP/truncado.dump.gpg"; then
+            echo "::error::O script aceitou um backup truncado" && exit 1
+          fi
+          tabelas=$(psql "postgresql://treinos:treinos@localhost:5432/truncado" -tA -c "select count(*) from pg_class where relnamespace = 'public'::regnamespace")
+          [[ "$tabelas" == "0" ]] || (echo "::error::Sobraram $tabelas objetos de uma restauração parcial" && exit 1)
+      - name: Erro no meio do SQL desfaz tudo
+        run: |
+          # Uma sequência com o nome de uma do backup: a verificação de "banco vazio" (que
+          # olha tabelas) deixa passar, e o SQL falha no meio, depois de criar várias tabelas.
+          psql "postgresql://treinos:treinos@localhost:5432/treinos" -q -c "create database meio"
+          psql "postgresql://treinos:treinos@localhost:5432/meio" -q -c "create sequence public.workout_set_id_seq"
+          if DESTINO_DATABASE_URL="postgresql://treinos:treinos@localhost:5432/meio" scripts/db/restaurar-backup.sh "$RUNNER_TEMP/teste.dump.gpg"; then
+            echo "::error::A restauração deveria ter falhado" && exit 1
+          fi
+          tabelas=$(psql "postgresql://treinos:treinos@localhost:5432/meio" -tA -c "select count(*) from pg_tables where schemaname = 'public'")
+          [[ "$tabelas" == "0" ]] || (echo "::error::Sobraram $tabelas tabelas de uma restauração parcial" && exit 1)
