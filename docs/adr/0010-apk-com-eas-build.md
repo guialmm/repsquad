@@ -30,11 +30,15 @@ Usar o **EAS Build**, com três perfis no `apps/mobile/eas.json`:
   **API de produção**. É o APK que os amigos instalam e usam na academia, então os
   treinos precisam ficar no banco de produção.
 - `development`: APK igual, mas apontando para a **API de dev**, para testar um build
-  antes de soltar para todo mundo. Não usa `expo-dev-client`: no dia a dia, o Expo Go
-  cumpre esse papel, e o app só usa bibliotecas que rodam nele.
+  antes de soltar para todo mundo. Ele tem `APP_VARIANT=development`, e o `app.config.ts`
+  troca o pacote para `com.guialmm.repsquad.dev` e o nome para "RepSquad (dev)". Assim os
+  dois APKs ficam instalados lado a lado, e um nunca substitui o outro levando junto o
+  login, o rascunho e a fila de treinos da outra API. Não usa `expo-dev-client`: no dia a
+  dia, o Expo Go cumpre esse papel, e o app só usa bibliotecas que rodam nele.
 - `production`: AAB (o padrão), apontando para a produção, guardado para uma loja no futuro.
 
-A URL vai no campo `env` de cada perfil, como `EXPO_PUBLIC_API_URL`. Ela não é segredo
+A URL vai no campo `env` de cada perfil, como `EXPO_PUBLIC_API_URL`. Toda variável
+`EXPO_PUBLIC_*` nova que o app ler (como o DSN do Sentry) também precisa entrar ali. Ela não é segredo
 (qualquer um vê dentro do APK), então pode ficar no repositório, e quem revisa vê no PR
 para onde cada build aponta. O `.env` local não vai para o build, porque está no
 `.gitignore`.
@@ -49,6 +53,8 @@ O pacote do Android é `com.guialmm.repsquad`.
 
 - Gerar um APK é um comando só, sem Android Studio. Só quem tem a conta na Expo (o
   guialmm) gera, até a #77 automatizar isso com um `EXPO_TOKEN` no CI.
+- O `app.json` continua sendo a configuração principal; o `app.config.ts` só aplica a
+  variante de dev em cima dele. O Release Please segue atualizando a versão no `app.json`.
 - O `android.package` **não pode mudar** depois que alguém instalou: com outro pacote, o
   Android trata como outro app e os dados do antigo não passam para o novo.
 - A chave de assinatura fica na conta da Expo. Perder a conta significa que os APKs novos

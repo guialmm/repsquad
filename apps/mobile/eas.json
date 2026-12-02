@@ -10,6 +10,7 @@
         "buildType": "apk"
       },
       "env": {
+        "APP_VARIANT": "development",
         "EXPO_PUBLIC_API_URL": "https://repsquad-api-dev.onrender.com"
       }
     },

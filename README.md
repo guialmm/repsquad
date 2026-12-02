@@ -123,7 +123,7 @@ Quem usa iPhone continua no **Expo Go**. Quem usa Android pode instalar o app de
 | Perfil | O que gera | Fala com |
 |---|---|---|
 | `preview` | APK para instalar no celular (**é este que os amigos usam**) | API de produção |
-| `development` | APK para testar um build contra a dev antes de soltar para todo mundo | API de dev |
+| `development` | APK **RepSquad (dev)**, para testar um build contra a dev antes de soltar para todo mundo. Tem outro pacote (`com.guialmm.repsquad.dev`): instala ao lado do app normal, sem misturar login nem treinos | API de dev |
 | `production` | AAB, para uma loja no futuro (ainda não usamos) | API de produção |
 
 ### Gerar o APK (feito pelo guialmm)
@@ -139,6 +139,7 @@ npx eas-cli@latest build -p android --profile preview
 - O `init` só é preciso na primeira vez: ele cria o projeto na Expo e grava o `extra.eas.projectId` no `app.json`. Commite essa mudança num PR.
 - Na primeira build, o EAS pergunta se pode **gerar a chave de assinatura do Android**: responda que sim. Ela fica guardada na Expo; não perca a conta, porque um APK assinado com outra chave não instala por cima do antigo.
 - O build roda nos servidores da Expo (no plano grátis pode ficar alguns minutos na fila). No fim aparece um **link** e um QR code da build. O mesmo link fica em expo.dev, na página do projeto, em **Builds**.
+- **Antes de cada build**, confira se toda variável `EXPO_PUBLIC_*` que o app lê (por exemplo, o DSN do Sentry, quando ele entrar) está no `env` do perfil, no `apps/mobile/eas.json`. O `.env` do seu computador **não** vai para o APK: o que faltar no `eas.json` fica vazio no app, sem nenhum aviso.
 - O número da versão que aparece para a pessoa (`1.2.0`) vem do `app.json` e é atualizado pelo Release Please. O número interno do Android (`versionCode`) fica guardado na Expo e sobe sozinho a cada build.
 
 ### Instalar no Android
