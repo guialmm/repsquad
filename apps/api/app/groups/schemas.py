@@ -1,6 +1,7 @@
 """Formato do JSON do modo turma (#19)."""
 
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Self
 
 from pydantic import (
@@ -95,3 +96,15 @@ class WeekOut(BaseModel):
         description="Semanas seguidas batendo a meta. A semana atual só conta depois de batida."
     )
     members: list[MemberWeek]
+
+
+class RankingEntryOut(MemberOut):
+    position: int = Field(description="Quem empata divide a posição, e a seguinte pula (1, 1, 3).")
+    estimated_1rm_kg: Decimal = Field(description="Melhor 1RM estimado (Epley), em kg.")
+
+
+class RankingOut(BaseModel):
+    exercise_id: int
+    entries: list[RankingEntryOut] = Field(
+        description="Do maior 1RM para o menor. Quem nunca fez o exercício não aparece."
+    )

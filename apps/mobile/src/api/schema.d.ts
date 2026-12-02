@@ -418,6 +418,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/groups/{group_id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Group Ranking
+         * @description Ranking do grupo num exercício, pelo melhor 1RM estimado de cada membro.
+         *
+         *     Calculado na hora a partir de todas as séries gravadas, com as mesmas regras dos
+         *     recordes (`app/workouts/records.py`): aquecimento e séries sem carga ou reps não contam.
+         *     A carga é a digitada; em halteres por lado, é a de um lado só.
+         */
+        get: operations["group_ranking_groups__group_id__ranking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups/{group_id}/members/me": {
         parameters: {
             query?: never;
@@ -732,6 +756,33 @@ export interface components {
         OrderInput: {
             /** Ids */
             ids: number[];
+        };
+        /** RankingEntryOut */
+        RankingEntryOut: {
+            /** User Id */
+            user_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Position
+             * @description Quem empata divide a posição, e a seguinte pula (1, 1, 3).
+             */
+            position: number;
+            /**
+             * Estimated 1Rm Kg
+             * @description Melhor 1RM estimado (Epley), em kg.
+             */
+            estimated_1rm_kg: string;
+        };
+        /** RankingOut */
+        RankingOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            /**
+             * Entries
+             * @description Do maior 1RM para o menor. Quem nunca fez o exercício não aparece.
+             */
+            entries: components["schemas"]["RankingEntryOut"][];
         };
         /**
          * RecordKind
@@ -2053,6 +2104,46 @@ export interface operations {
                 };
             };
             /** @description Grupo não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    group_ranking_groups__group_id__ranking_get: {
+        parameters: {
+            query: {
+                exercise_id: number;
+            };
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingOut"];
+                };
+            };
+            /** @description Grupo não encontrado. Ou: Exercício não encontrado. */
             404: {
                 headers: {
                     [name: string]: unknown;

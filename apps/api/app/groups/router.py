@@ -6,13 +6,15 @@ Quem não está no grupo recebe 404, para não revelar que o grupo existe.
 import secrets
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Response
-from sqlalchemy import func, select
+from fastapi import APIRouter, HTTPException, Query, Response
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
+from app.groups.ranking import Contender, rank
 from app.groups.schemas import (
     GroupInput,
     GroupOut,
@@ -21,16 +23,20 @@ from app.groups.schemas import (
     JoinInput,
     MemberOut,
     MemberWeek,
+    RankingEntryOut,
+    RankingOut,
     WeekOut,
 )
 from app.groups.week import streak, week_bounds, workouts_per_week
-from app.models import Group, GroupMember, User, Workout
+from app.models import Exercise, Group, GroupMember, User, Workout, WorkoutExercise, WorkoutSet
 from app.routines.folders import Db, ResourceId
+from app.workouts.records import SetLog, best_by_exercise
 from app.workouts.stats import week_start
 
 router = APIRouter(prefix="/groups", tags=["modo turma"])
 
 GROUP_NOT_FOUND = "Grupo não encontrado."
+EXERCISE_NOT_FOUND = "Exercício não encontrado."
 CODE_NOT_FOUND = "Código de convite não encontrado."
 # Sem 0/O e 1/I/L, que confundem quando alguém dita o código.
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -65,13 +71,19 @@ def find_group(db: Session, group_id: int, user_id: int) -> Group:
     return group
 
 
-def _details(db: Session, group: Group) -> GroupOut:
-    members = db.execute(
+def _members(db: Session, group: Group) -> list[tuple[int, str]]:
+    """(id, nome) de quem está no grupo agora, na ordem de entrada."""
+    rows = db.execute(
         select(User.id, User.name)
         .join(GroupMember, GroupMember.user_id == User.id)
         .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
         .order_by(GroupMember.id)
     ).all()
+    return [(user_id, name) for user_id, name in rows]
+
+
+def _details(db: Session, group: Group) -> GroupOut:
+    members = _members(db, group)
     return GroupOut(
         id=group.id,
         name=group.name,
@@ -178,12 +190,7 @@ def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
     Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar.
     """
     group = find_group(db, group_id, user.id)
-    members = db.execute(
-        select(User.id, User.name)
-        .join(GroupMember, GroupMember.user_id == User.id)
-        .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
-        .order_by(GroupMember.id)
-    ).all()
+    members = _members(db, group)
     current = week_start(now())
     _, week_end = week_bounds(current)
     workouts = db.execute(
@@ -206,6 +213,67 @@ def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
         members=[
             MemberWeek(user_id=member_id, name=name, workouts=this_week[member_id])
             for member_id, name in members
+        ],
+    )
+
+
+@router.get(
+    "/{group_id}/ranking",
+    response_model=RankingOut,
+    responses={404: {"description": f"{GROUP_NOT_FOUND} Ou: {EXERCISE_NOT_FOUND}"}},
+)
+def group_ranking(
+    group_id: ResourceId,
+    db: Db,
+    user: CurrentUser,
+    exercise_id: Annotated[int, Query(gt=0, le=2147483647)],
+):
+    """Ranking do grupo num exercício, pelo melhor 1RM estimado de cada membro.
+
+    Calculado na hora a partir de todas as séries gravadas, com as mesmas regras dos
+    recordes (`app/workouts/records.py`): aquecimento e séries sem carga ou reps não contam.
+    A carga é a digitada; em halteres por lado, é a de um lado só.
+    """
+    group = find_group(db, group_id, user.id)
+    exercise = db.scalar(
+        select(Exercise.id).where(
+            Exercise.id == exercise_id,
+            Exercise.deleted_at.is_(None),
+            or_(Exercise.source_id.is_not(None), Exercise.owner_id == user.id),
+        )
+    )
+    if exercise is None:
+        raise HTTPException(404, EXERCISE_NOT_FOUND)
+    members = _members(db, group)
+    rows = db.execute(
+        select(Workout.owner_id, WorkoutSet.weight_kg, WorkoutSet.reps, WorkoutSet.set_type)
+        .join(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
+        .join(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .where(
+            Workout.owner_id.in_([member_id for member_id, _ in members]),
+            WorkoutExercise.exercise_id == exercise_id,
+            Workout.deleted_at.is_(None),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutSet.deleted_at.is_(None),
+        )
+    ).all()
+    sets_by_member: dict[int, list[SetLog]] = {}
+    for owner_id, weight, reps, set_type in rows:
+        sets_by_member.setdefault(owner_id, []).append(SetLog(exercise_id, weight, reps, set_type))
+    contenders = []
+    for member_id, name in members:
+        bests = best_by_exercise(sets_by_member.get(member_id, [])).get(exercise_id)
+        contenders.append(Contender(member_id, name, bests.estimated_1rm_kg if bests else None))
+    return RankingOut(
+        exercise_id=exercise_id,
+        entries=[
+            RankingEntryOut(
+                position=entry.position,
+                user_id=entry.user_id,
+                name=entry.name,
+                estimated_1rm_kg=entry.estimated_1rm_kg,
+            )
+            for entry in rank(contenders)
         ],
     )
 
