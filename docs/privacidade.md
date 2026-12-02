@@ -19,7 +19,7 @@ GitHub). Contato para qualquer assunto de privacidade: **deivertc2014@gmail.com*
 | Dado | Para quê |
 |---|---|
 | **E-mail** | Entrar na sua conta. Não mandamos propaganda. |
-| **Nome** | Mostrar no app e, no modo turma, para o seu grupo. |
+| **Nome** | Mostrar no app e, quando o modo turma chegar (issue #19), para o seu grupo. |
 | **Senha** | Entrar na sua conta. Guardamos só um código embaralhado (hash Argon2), nunca a senha em si: nem o time consegue ler. |
 | **Treinos** | Rotinas, pastas, exercícios que você criou, treinos feitos (cargas, repetições, datas) e recordes. É o motivo de o app existir: montar seu histórico, seus gráficos e seus recordes. |
 | **Tentativas de login erradas** | Proteger sua conta contra quem tenta adivinhar a senha. Guardamos um código embaralhado (hash) do e-mail e do endereço IP, com o número de erros. O contador deixa de contar depois de 15 minutos, mas o registro fica no banco (ver "Por quanto tempo"). |
@@ -27,6 +27,10 @@ GitHub). Contato para qualquer assunto de privacidade: **deivertc2014@gmail.com*
 **Não** guardamos localização, contatos, fotos nem dados de saúde além dos treinos que
 você mesmo registra. O app **não** tem anúncios, **não** usa ferramentas de análise ou
 rastreamento e **não** vende nem repassa seus dados a ninguém.
+
+Está planejado um serviço de relatório de erros (Sentry, issue #56), para o time saber
+quando o app ou a API quebram. Esses relatórios **não** vão levar senha, token nem e-mail.
+Quando ele entrar, esta política será atualizada antes.
 
 ## O que fica no seu celular
 
@@ -52,6 +56,15 @@ se o app for instalado de novo.
 Os dois servidores ficam nos **Estados Unidos**. Usamos os planos gratuitos desses
 serviços, e a conexão entre o app e a API é criptografada (HTTPS).
 
+Como os servidores ficam fora do Brasil, usar o app envolve **transferência internacional**
+dos seus dados (art. 33 da LGPD). Lá, os dados ficam só nas contas do time no Render e no
+Neon, com acesso restrito ao time, e são usados só para fazer o app funcionar.
+
+**Log técnico:** a API registra cada acesso no log do Render (horário, endereço chamado,
+resposta e o endereço IP de onde veio o pedido), para o time investigar erros. Esse log não
+tem senha nem treinos, só o time vê, e ele é guardado pelo prazo que o Render define para o
+plano usado; depois disso é apagado pelo próprio Render.
+
 As imagens dos exercícios vêm da base aberta free-exercise-db, hospedada no GitHub. Ao
 carregá-las, o seu celular se conecta ao GitHub, que vê o seu endereço IP, como em
 qualquer site.
@@ -59,9 +72,9 @@ qualquer site.
 ## Quem vê os seus dados
 
 - **Você:** tudo o que é seu.
-- **O seu grupo, no modo turma:** só o que o ranking e as metas mostram (nome, treinos
-  da semana e o melhor 1RM estimado por exercício), e só depois que você entra no grupo.
-  Sair do grupo para de mostrar.
+- **O seu grupo, quando o modo turma chegar (issue #19):** o seu grupo vai ver só o que
+  o ranking e as metas mostram (nome, treinos da semana e o melhor 1RM estimado por
+  exercício), e só depois que você entrar no grupo. Sair do grupo para de mostrar.
 - **O time do RepSquad:** tem acesso técnico ao banco para manter o app no ar e só olha
   os dados quando precisa resolver um problema.
 
