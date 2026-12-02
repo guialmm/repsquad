@@ -30,3 +30,4 @@ como é, sem precisar perguntar.
 | [0012](0012-sentry-e-logs-em-json.md) | Erros no Sentry e logs da API em JSON, sem dados pessoais | aceito |
 | [0013](0013-backup-semanal-criptografado.md) | Backup semanal criptografado no GitHub Actions | aceito |
 | [0014](0014-ranking-do-modo-turma.md) | Ranking do modo turma calculado a partir das séries | aceito |
+| [0015](0015-recuperacao-de-senha.md) | Recuperação de senha por código enviado por e-mail | aceito |

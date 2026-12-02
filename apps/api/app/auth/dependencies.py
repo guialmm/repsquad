@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.models import User
-from app.security import InvalidTokenError, decode_access_token
+from app.security import InvalidTokenError, decode_access_session
 
 NOT_AUTHENTICATED = "Faça login para continuar."
 
@@ -32,12 +32,12 @@ def get_current_user(
     if credentials is None:
         raise unauthorized
     try:
-        user_id = decode_access_token(credentials.credentials)
+        user_id, session_version = decode_access_session(credentials.credentials)
     except InvalidTokenError:
         raise unauthorized from None
 
     user = session.scalar(select(User).where(User.id == user_id, User.deleted_at.is_(None)))
-    if user is None:
+    if user is None or user.session_version != session_version:
         raise unauthorized
     return user
 

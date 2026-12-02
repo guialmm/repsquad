@@ -52,12 +52,13 @@ def test_any_password_verifies_against_its_own_hash(password):
 # --- Token ---------------------------------------------------------------
 
 
-def test_token_carries_only_the_user_id():
-    token = create_access_token(42)
+def test_token_carries_only_user_id_session_version_and_timestamps():
+    token = create_access_token(42, session_version=2)
 
     assert decode_access_token(token) == 42
     payload = jwt.decode(token, options={"verify_signature": False})
-    assert set(payload) == {"sub", "iat", "exp"}
+    assert set(payload) == {"sub", "iat", "exp", "sv"}
+    assert payload["sv"] == 2
 
 
 def test_token_expires_after_the_configured_days():

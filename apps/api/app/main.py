@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import readiness
+from app.auth.password_reset import router as password_reset_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
 from app.config import settings
@@ -54,6 +55,7 @@ app.add_middleware(
 app.middleware("http")(log_requests)
 
 app.include_router(auth_router)
+app.include_router(password_reset_router)
 app.include_router(me_router)
 app.include_router(exercises_router)
 app.include_router(routine_folders_router)

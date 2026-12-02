@@ -33,7 +33,7 @@ _DUMMY_HASH = hash_password("senha-que-ninguem-usa")
 
 def _token_response(user: User) -> TokenResponse:
     return TokenResponse(
-        access_token=create_access_token(user.id),
+        access_token=create_access_token(user.id, session_version=user.session_version),
         user=UserOut(id=user.id, name=user.name, email=user.email),
     )
 

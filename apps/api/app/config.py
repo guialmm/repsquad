@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     sentry_dsn: str | None = None
     # Nome do ambiente no Sentry ("dev" ou "production"). Vazio: vem do ENVIRONMENT.
     sentry_environment: str | None = None
+    resend_api_key: str | None = None
+    password_reset_from_email: str | None = None
 
     @model_validator(mode="after")
     def refuse_unsafe_defaults_when_hosted(self) -> Self:
