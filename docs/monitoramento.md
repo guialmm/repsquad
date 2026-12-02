@@ -69,3 +69,108 @@ Criar conta e cadastrar e-mails é sempre feito pela própria pessoa, nunca por 
 
 - [ ] Monitor criado, chamando o `/ready` de produção a cada 60 minutos
 - [ ] E-mails do time cadastrados e aviso testado
+
+# Erros da API e do app (Sentry)
+
+O monitor acima só diz se a API está no ar. Para saber **qual erro** aconteceu (um 500 na
+API ou um erro no app), a API e o app mandam os erros para o [Sentry](https://sentry.io),
+no plano grátis. Por que o Sentry e o que é filtrado antes do envio:
+[ADR 0012](adr/0012-sentry-e-logs-em-json.md).
+
+Sem a chave do Sentry (o **DSN**), nada é enviado: a API e o app funcionam normalmente.
+
+## Como configurar (uma vez, feito pelo Gui)
+
+Criar conta, convidar pessoas e mexer nos painéis do Render e do GitHub é sempre feito pela
+própria pessoa, nunca por uma IA.
+
+1. **Conta:** crie uma conta grátis em [sentry.io](https://sentry.io) (plano Developer)
+   e uma organização, por exemplo `repsquad`. O plano grátis tem **um usuário só**: a
+   conta é do Gui, **com o e-mail pessoal dele**, e o resto do time recebe os alertas por
+   um grupo de e-mail (passo 8), sem precisar de vaga. Na hora de escolher onde os dados ficam,
+   escolha **Estados Unidos** (é o que a política de privacidade diz).
+2. **Dois projetos**, um para cada lado:
+   - **`repsquad-api`**, plataforma **FastAPI**;
+   - **`repsquad-app`**, plataforma **React Native**.
+   Pule as telas de "instalar o SDK": o código já está pronto.
+3. **Pegue os DSNs:** em cada projeto, **Settings → Client Keys (DSN)**. Copie o DSN, que
+   tem a cara de `https://abc123@o123.ingest.us.sentry.io/456`. O DSN não é senha (o do
+   app vai dentro do APK), mas não precisa ficar no GitHub.
+4. **Render (API):** no painel do Render, em cada serviço, **Environment**:
+   - `repsquad-api-dev`: `SENTRY_DSN` = DSN do projeto `repsquad-api`;
+   - `repsquad-api`: `SENTRY_DSN` = o mesmo DSN.
+   O `SENTRY_ENVIRONMENT` (`dev` e `production`) já vem do `render.yaml`; se o Blueprint
+   não o criou, acrescente à mão. Salve: o Render reinicia a API. O mesmo projeto recebe
+   os dois ambientes, e o painel do Sentry separa por **Environment**.
+5. **App (`.env` de quem quiser ver os erros do Expo Go):** em `apps/mobile/.env`,
+   `EXPO_PUBLIC_SENTRY_DSN` = DSN do projeto `repsquad-app`. Reinicie o `npx expo start`.
+   Sem essa linha, os erros do seu celular não vão para o Sentry (o normal para testar).
+6. **API na sua máquina:** deixe `SENTRY_DSN` vazio no `apps/api/.env`. Só preencha para
+   testar o envio, e com `SENTRY_ENVIRONMENT=local`, para não misturar com o `dev`.
+7. **GitHub:** hoje não precisa de nada: o CI roda sem DSN e não envia nada. Quando o APK
+   (#20) for ligado ao Sentry, o `EXPO_PUBLIC_SENTRY_DSN` entra no `env` de cada perfil
+   do `apps/mobile/eas.json`, como a URL da API (o `.env` não vai para o APK; ver o
+   [ADR 0010](adr/0010-apk-com-eas-build.md)). A integração do GitHub no Sentry (ligar
+   cada erro a um commit) não entra no plano grátis.
+8. **Alertas por e-mail para o time (sem vaga a mais):** o plano grátis não deixa
+   convidar ninguém nem mandar alerta para Discord ou Slack (as integrações são de plano
+   pago). O jeito grátis é **encaminhar só os e-mails de alerta** do Gui para um grupo
+   de e-mail do time.
+
+   **O grupo nunca entra na conta do Sentry**, nem como e-mail principal nem como
+   secundário: o e-mail da conta recebe a recuperação de senha, e ela não pode chegar
+   ao time inteiro. A conta fica só com o e-mail pessoal do Gui. O Sentry tem uma opção
+   "Email Routing" nas notificações, mas a documentação não diz se ela manda os avisos de
+   um projeto para outro endereço, e ela exigiria confirmar o grupo na conta. Por isso
+   o guia não usa essa opção.
+   1. crie um grupo, por exemplo no [Google Groups](https://groups.google.com)
+      (`repsquad-alertas@googlegroups.com`), e adicione os e-mails dos quatro;
+   2. em cada projeto do Sentry, **Alerts**: confira que existe uma regra para "**A new issue is
+      created**" que avisa por e-mail (se não existir, crie uma com essa condição e a
+      ação de notificar por e-mail). O aviso chega no e-mail pessoal do Gui;
+   3. force um erro (passo 9) e abra o e-mail de alerta que chegou. Anote o **remetente**
+      e confira que o **assunto** traz o nome do projeto (`repsquad-api` ou
+      `repsquad-app`);
+   4. no Gmail do Gui, **Configurações → Encaminhamento e POP/IMAP → Adicionar um
+      endereço de encaminhamento**, com o e-mail do grupo. O código de confirmação chega
+      no grupo; quem receber passa o código para o Gui;
+   5. crie um filtro (**Pesquisar e-mails → Mostrar opções de pesquisa**) com
+      **De:** o remetente anotado e **Assunto:** `repsquad-api OR repsquad-app`, e escolha
+      **Encaminhar para** o e-mail do grupo. Só os alertas dos dois projetos são
+      encaminhados; e-mails da conta (recuperação de senha, confirmação de e-mail,
+      cobrança) não têm o nome dos projetos no assunto e ficam só com o Gui. Se algum
+      e-mail da conta tiver esse nome no assunto, acrescente ao filtro, em **Não contém**,
+      as palavras dele (por exemplo, `senha password recovery`).
+   Se o time quiser contas separadas (cada um com o seu login e a sua configuração de
+   avisos), o mais barato é o plano **Team** (US$ 29 por mês em dez/2026, usuários
+   ilimitados). Aí sim: **Settings → Members** e convide LGvinagre, MarcosBertamini e
+   PedroSouza347.
+9. **Teste:** com o DSN no `apps/mobile/.env`, faça o app dar um erro de JavaScript e
+   confira que ele aparece no projeto `repsquad-app`, com ambiente `dev`, **sem** e-mail,
+   senha ou token, e que o e-mail de alerta chegou para **as quatro pessoas** pelo grupo
+   (cada uma confirma). Peça também uma recuperação de senha de teste no Sentry e
+   confira que ela chegou **só** ao Gui, não ao grupo. Para a API, espere o primeiro 500 de
+   verdade ou rode o teste `uv run pytest tests/test_observability.py` (ele usa um envio
+   de mentira, não manda nada).
+10. Marque em "Situação do Sentry" abaixo.
+
+## Logs da API
+
+Cada requisição vira uma linha JSON no log do Render (**Logs** no painel do serviço):
+
+```json
+{"time": "2026-12-02T04:16:24+00:00", "level": "info", "logger": "app.requests", "message": "requisição", "request_id": "f43b294f...", "method": "GET", "path": "/health", "status": 200, "duration_ms": 6.9}
+```
+
+O `path` é o padrão da rota (`/exercises/{exercise_id}`, não `/exercises/42`), ou
+`(rota não encontrada)` num 404 de endereço que não existe. Sem IP, sem query string, sem
+headers e sem corpo. Erros do banco aparecem só com o tipo e a pilha. Para achar a
+requisição de um erro do Sentry, copie a tag `request_id` do erro e busque no log do
+Render. O app também recebe o id no header `X-Request-ID` de toda resposta, inclusive no
+erro 500 inesperado.
+
+## Situação do Sentry
+
+- [ ] Conta e os dois projetos criados
+- [ ] `SENTRY_DSN` configurado nos dois serviços do Render
+- [ ] Grupo de e-mail do time recebendo os alertas e alerta de erro novo testado

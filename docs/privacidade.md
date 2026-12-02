@@ -28,9 +28,22 @@ GitHub). Contato para qualquer assunto de privacidade: **deivertc2014@gmail.com*
 você mesmo registra. O app **não** tem anúncios, **não** usa ferramentas de análise ou
 rastreamento e **não** vende nem repassa seus dados a ninguém.
 
-Está planejado um serviço de relatório de erros (Sentry, issue #56), para o time saber
-quando o app ou a API quebram. Esses relatórios **não** vão levar senha, token nem e-mail.
-Quando ele entrar, esta política será atualizada antes.
+**Relatório de erros:** quando o app ou a API dão erro, um relatório vai para o
+[Sentry](https://sentry.io), um serviço que avisa o time do problema. O relatório tem a
+mensagem e o ponto do código onde o erro aconteceu, o modelo e o sistema do celular, a
+versão do app e quais endereços da API foram chamados, sempre sem a parte depois do `?`
+(onde vai, por exemplo, o que você digitou na busca). Do lado da API, vai só o modelo do
+endereço (por exemplo, `/exercises/{exercise_id}`); do lado do app, o endereço pode ter o
+número interno de um registro (por exemplo, `/exercises/42`). Quando o erro vem do banco
+de dados, vai só o tipo do erro, sem a mensagem do banco (ela pode ter os valores
+gravados). Antes de sair, ele passa por um filtro que tira
+**senha, token, e-mail, cookies, cabeçalhos e esses termos de busca**, e ele **não** leva
+o seu IP, o seu nome, o que você digitou, as mensagens internas que o app escreve
+enquanto roda (onde poderia aparecer, por exemplo, o nome de um treino) nem prints da
+tela. Também não leva nenhum dado da sua conta (nem o número interno dela) nem os
+valores que a API grava ou lê no banco. O aviso de que apareceu um erro novo chega ao time
+por e-mail (o dono da conta do Sentry encaminha os avisos a um grupo de e-mail só do
+time), com o resumo do erro já filtrado.
 
 ## O que fica no seu celular
 
@@ -54,18 +67,22 @@ se o app for instalado de novo.
 
 - **API:** no [Render](https://render.com), um serviço de hospedagem.
 - **Banco de dados:** no [Neon](https://neon.tech), um serviço de banco PostgreSQL.
+- **Relatórios de erro:** no [Sentry](https://sentry.io) (ver "Quais dados guardamos").
 
-Os dois servidores ficam nos **Estados Unidos**. Usamos os planos gratuitos desses
+Os três ficam nos **Estados Unidos**. Usamos os planos gratuitos desses
 serviços, e a conexão entre o app e a API é criptografada (HTTPS).
 
 Como os servidores ficam fora do Brasil, usar o app envolve **transferência internacional**
-dos seus dados (art. 33 da LGPD). Lá, os dados ficam só nas contas do time no Render e no
-Neon, com acesso restrito ao time, e são usados só para fazer o app funcionar.
+dos seus dados (art. 33 da LGPD). Lá, os dados ficam só nas contas do time no Render, no
+Neon e no Sentry, com acesso restrito ao time, e são usados só para fazer o app funcionar.
 
-**Log técnico:** a API registra cada acesso no log do Render (horário, endereço chamado,
-resposta e o endereço IP de onde veio o pedido), para o time investigar erros. Esse log não
-tem senha nem treinos, só o time vê, e ele é guardado pelo prazo que o Render define para o
-plano usado; depois disso é apagado pelo próprio Render.
+**Log técnico:** a API registra cada acesso no log do Render (horário, modelo do endereço
+chamado, como `/exercises/{exercise_id}`,
+resposta, tempo de resposta e um número de identificação do pedido), para o time investigar
+erros. A API não grava nesse log o seu endereço IP, senha, e-mail nem treinos. Só o time
+vê, e ele é guardado pelo prazo que o Render define para o plano usado; depois disso é
+apagado pelo próprio Render. O próprio Render pode guardar registros de acesso da
+estrutura dele (que incluem o IP), fora do controle do time.
 
 **Cópias de segurança:** uma cópia **criptografada** do banco fica guardada no
 [GitHub](https://github.com) (onde fica o código do projeto), também nos Estados Unidos.
@@ -90,6 +107,9 @@ Ninguém mais. Os seus treinos não são públicos.
 
 Enquanto a sua conta existir. Quando você apaga a conta, os seus dados pessoais e os seus
 treinos são apagados de verdade, e não só escondidos.
+
+Os relatórios de erro ficam no Sentry pelo prazo que ele define para o plano gratuito e
+depois são apagados pelo próprio Sentry.
 
 Os contadores de tentativas de login erradas **deixam de contar** depois de 15 minutos, mas
 **continuam guardados** no banco: hoje não há limpeza automática deles. Eles têm só um
