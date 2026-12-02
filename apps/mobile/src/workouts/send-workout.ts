@@ -2,7 +2,12 @@ import { apiFetch } from "@/api/client";
 
 import type { OutboxPayload, SendResult } from "./outbox";
 
-const SEND_TIMEOUT_MS = 30_000;
+/**
+ * O Render grátis dorme sem uso e leva cerca de 1 minuto para acordar (ADR 0008). O envio
+ * espera esse tempo com folga, senão um treino finalizado com a API dormindo voltaria
+ * para a fila mesmo com internet.
+ */
+const SEND_TIMEOUT_MS = 90_000;
 
 /**
  * Respostas que podem dar certo numa próxima tentativa: login vencido (401, depois de
