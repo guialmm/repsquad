@@ -1395,6 +1395,37 @@
         }
       }
     },
+    "/stats/weekly-sets": {
+      "get": {
+        "tags": [
+          "estatísticas"
+        ],
+        "summary": "Weekly Sets By Group",
+        "description": "Séries por grupo muscular em cada semana, de todo o histórico da pessoa.",
+        "operationId": "weekly_sets_by_group_stats_weekly_sets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WeekSets"
+                  },
+                  "type": "array",
+                  "title": "Response Weekly Sets By Group Stats Weekly Sets Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1838,6 +1869,24 @@
           "members"
         ],
         "title": "GroupOut"
+      },
+      "GroupSets": {
+        "properties": {
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "sets": {
+            "type": "number",
+            "title": "Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group",
+          "sets"
+        ],
+        "title": "GroupSets"
       },
       "GroupSummary": {
         "properties": {
@@ -2706,6 +2755,28 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeekSets": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupSets"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "groups"
+        ],
+        "title": "WeekSets"
       },
       "WorkoutExerciseInput-Input": {
         "properties": {
