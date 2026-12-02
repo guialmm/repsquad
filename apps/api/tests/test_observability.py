@@ -8,6 +8,7 @@ import pytest
 import sentry_sdk
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
@@ -30,6 +31,8 @@ FAKE_DSN = "https://chave@o0.ingest.sentry.io/0"
 # Montado aos pedaços: o Sentry manda as linhas de código em volta do erro, e o termo não
 # pode estar escrito por inteiro no código do teste.
 SEARCH = "-".join(["supino", "da", "ana"])
+# Mesmo cuidado: um nome que só aparece nos parâmetros de uma consulta SQL.
+NAME = "".join(["Ana", "Beatriz", "Silva"])
 
 
 # --- Filtro de dados pessoais -----------------------------------------------------------
@@ -171,12 +174,17 @@ def test_forced_error_reaches_sentry_without_personal_data(sentry_transport):
 
     @app.post("/boom")
     async def boom(body: dict, q: str = "") -> None:
+        # Como no cadastro: uma consulta com o nome antes do erro. O Sentry grava as
+        # consultas como breadcrumbs; os valores (o nome) não podem ir junto.
+        engine = create_engine("sqlite://")
+        with engine.connect() as conn:
+            conn.execute(text("SELECT :name AS name"), {"name": body["name"]})
         raise RuntimeError(f"falhou para {body['email']}")
 
     client = TestClient(app, raise_server_exceptions=False)
     response = client.post(
         f"/boom?q={SEARCH}&email={EMAIL}",
-        json={"email": EMAIL, "password": PASSWORD},
+        json={"email": EMAIL, "password": PASSWORD, "name": NAME},
         headers={"Authorization": f"Bearer {TOKEN}", "Cookie": f"session={TOKEN}"},
     )
     sentry_sdk.flush()
@@ -188,7 +196,10 @@ def test_forced_error_reaches_sentry_without_personal_data(sentry_transport):
     assert event["exception"]["values"][-1]["type"] == "RuntimeError"
     assert event["tags"]["request_id"]
     sent = json.dumps(event)
-    for secret in (EMAIL, PASSWORD, TOKEN, SEARCH):
+    assert any(
+        "SELECT" in (crumb.get("message") or "") for crumb in event["breadcrumbs"]["values"]
+    ), "a consulta deveria aparecer, só que sem os valores"
+    for secret in (EMAIL, PASSWORD, TOKEN, SEARCH, NAME):
         assert secret not in sent
 
 

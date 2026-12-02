@@ -2,7 +2,6 @@
 
 Decisão: docs/adr/0012-sentry-e-logs-em-json.md (no PR de documentação da issue #56).
 
-
 - Logs: uma linha JSON por requisição, com id da requisição, método, caminho, status e
   tempo. Sem IP, sem query string, sem corpo e sem headers.
 - Sentry: só liga quando existe SENTRY_DSN. Antes de cada envio, `scrub_event` apaga
