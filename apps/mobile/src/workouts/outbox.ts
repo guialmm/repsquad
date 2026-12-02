@@ -14,6 +14,8 @@ export type OutboxPayload = { client_id: string };
 
 export type OutboxItem<T extends OutboxPayload> = {
   clientId: string;
+  /** Conta que fez o treino: ele só é enviado com o login dela. */
+  ownerId: number;
   payload: T;
   queuedAt: string;
   attempts: number;
@@ -21,6 +23,9 @@ export type OutboxItem<T extends OutboxPayload> = {
   status: "pending" | "rejected";
   lastError: string | null;
 };
+
+/** Quem está logado no celular agora. */
+export type OutboxSession = { userId: number; token: string };
 
 /** Resposta do envio de um treino. */
 export type SendResult =
@@ -30,7 +35,8 @@ export type SendResult =
   /** A API disse que o treino tem problema: tentar de novo daria o mesmo erro. */
   | { kind: "rejected"; status: number };
 
-export type SendWorkout<T> = (payload: T) => Promise<SendResult>;
+/** Envia um treino com o token recebido (nunca com o login "da vez" do app). */
+export type SendWorkout<T> = (payload: T, token: string) => Promise<SendResult>;
 
 export type OutboxStore<T extends OutboxPayload> = {
   load(): Promise<OutboxItem<T>[]>;
@@ -41,6 +47,7 @@ export type OutboxStore<T extends OutboxPayload> = {
 export function enqueue<T extends OutboxPayload>(
   items: OutboxItem<T>[],
   payload: T,
+  ownerId: number,
   now: Date,
 ): OutboxItem<T>[] {
   if (items.some((item) => item.clientId === payload.client_id)) {
@@ -50,6 +57,7 @@ export function enqueue<T extends OutboxPayload>(
     ...items,
     {
       clientId: payload.client_id,
+      ownerId,
       payload,
       queuedAt: now.toISOString(),
       attempts: 0,
@@ -59,49 +67,55 @@ export function enqueue<T extends OutboxPayload>(
   ];
 }
 
-async function trySend<T>(send: SendWorkout<T>, payload: T): Promise<SendResult> {
+/** O próximo treino da conta que pode ser enviado, na ordem em que entrou na fila. */
+function nextToSend<T extends OutboxPayload>(items: OutboxItem<T>[], ownerId: number) {
+  return items.find((item) => item.status === "pending" && item.ownerId === ownerId);
+}
+
+/** Aplica a resposta da API na fila atual, que pode ter ganhado treinos durante o envio. */
+function applyResult<T extends OutboxPayload>(
+  items: OutboxItem<T>[],
+  clientId: string,
+  result: SendResult,
+): OutboxItem<T>[] {
+  if (result.kind === "sent") {
+    return items.filter((item) => item.clientId !== clientId);
+  }
+  return items.map((item) => {
+    if (item.clientId !== clientId) return item;
+    const attempts = item.attempts + 1;
+    return result.kind === "rejected"
+      ? { ...item, attempts, status: "rejected", lastError: `API respondeu ${result.status}` }
+      : { ...item, attempts, lastError: result.reason };
+  });
+}
+
+async function trySend<T>(send: SendWorkout<T>, payload: T, token: string): Promise<SendResult> {
   try {
-    return await send(payload);
+    return await send(payload, token);
   } catch (error) {
     return { kind: "retry", reason: error instanceof Error ? error.message : String(error) };
   }
 }
 
 /**
- * Envia a fila em ordem. Para no primeiro "tenta de novo" para não passar um treino
- * na frente do outro. Devolve a fila que sobrou e os `client_id` enviados.
+ * Envia, em ordem, os treinos da conta logada. Para no primeiro "tenta de novo" para não
+ * passar um treino na frente do outro. Devolve a fila que sobrou e os `client_id` enviados.
  */
 export async function flush<T extends OutboxPayload>(
   items: OutboxItem<T>[],
   send: SendWorkout<T>,
+  session: OutboxSession,
 ): Promise<{ items: OutboxItem<T>[]; sent: string[] }> {
-  const remaining: OutboxItem<T>[] = [];
+  let remaining = items;
   const sent: string[] = [];
 
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index];
-    if (item.status === "rejected") {
-      remaining.push(item);
-      continue;
-    }
-
-    const result = await trySend(send, item.payload);
-    if (result.kind === "sent") {
-      sent.push(item.clientId);
-    } else if (result.kind === "rejected") {
-      remaining.push({
-        ...item,
-        attempts: item.attempts + 1,
-        status: "rejected",
-        lastError: `API respondeu ${result.status}`,
-      });
-    } else {
-      remaining.push(
-        { ...item, attempts: item.attempts + 1, lastError: result.reason },
-        ...items.slice(index + 1),
-      );
-      break;
-    }
+  for (let item = nextToSend(remaining, session.userId); item; ) {
+    const result = await trySend(send, item.payload, session.token);
+    remaining = applyResult(remaining, item.clientId, result);
+    if (result.kind === "sent") sent.push(item.clientId);
+    if (result.kind === "retry") break;
+    item = nextToSend(remaining, session.userId);
   }
 
   return { items: remaining, sent };
@@ -109,20 +123,29 @@ export async function flush<T extends OutboxPayload>(
 
 export type Outbox<T extends OutboxPayload> = {
   /** Grava o treino na fila do celular (não envia: chame `flush` depois). */
-  add(payload: T): Promise<void>;
-  /** Tenta enviar a fila. Devolve os `client_id` que a API confirmou. */
+  add(payload: T, ownerId: number): Promise<void>;
+  /** Tenta enviar a fila da conta logada. Devolve os `client_id` que a API confirmou. */
   flush(): Promise<string[]>;
   pending(): Promise<OutboxItem<T>[]>;
 };
 
+function sameSession(a: OutboxSession | null, b: OutboxSession) {
+  return a !== null && a.userId === b.userId && a.token === b.token;
+}
+
 /**
- * Junta a fila com onde ela fica gravada. As operações rodam uma de cada vez, então um
- * treino que entra durante um envio não se perde, e dois `flush` ao mesmo tempo (ex.: a
- * conexão volta duas vezes seguidas) viram um envio só.
+ * Junta a fila com onde ela fica gravada.
+ *
+ * - Ler e gravar a fila acontece um de cada vez, mas a trava é solta enquanto a rede
+ *   responde: um treino finalizado durante um envio é gravado na hora.
+ * - Dois `flush` ao mesmo tempo (ex.: a conexão volta duas vezes seguidas) viram um só.
+ * - O envio usa o login de quando ele começou. Se a conta mudar no meio, ele para, e os
+ *   treinos que faltam esperam a dona deles entrar de novo.
  */
 export function createOutbox<T extends OutboxPayload>(
   store: OutboxStore<T>,
   send: SendWorkout<T>,
+  getSession: () => OutboxSession | null,
   now: () => Date = () => new Date(),
 ): Outbox<T> {
   let last: Promise<unknown> = Promise.resolve();
@@ -134,18 +157,33 @@ export function createOutbox<T extends OutboxPayload>(
     return run;
   }
 
+  async function sendAll(session: OutboxSession): Promise<string[]> {
+    const sent: string[] = [];
+    while (sameSession(getSession(), session)) {
+      const item = await exclusive(async () => nextToSend(await store.load(), session.userId));
+      if (!item) break;
+
+      const result = await trySend(send, item.payload, session.token);
+      await exclusive(async () => {
+        await store.save(applyResult(await store.load(), item.clientId, result));
+      });
+
+      if (result.kind === "sent") sent.push(item.clientId);
+      if (result.kind === "retry") break;
+    }
+    return sent;
+  }
+
   return {
-    add(payload) {
+    add(payload, ownerId) {
       return exclusive(async () => {
-        await store.save(enqueue(await store.load(), payload, now()));
+        await store.save(enqueue(await store.load(), payload, ownerId, now()));
       });
     },
     flush() {
-      flushing ??= exclusive(async () => {
-        const result = await flush(await store.load(), send);
-        await store.save(result.items);
-        return result.sent;
-      }).finally(() => {
+      const session = getSession();
+      if (!session) return Promise.resolve([]);
+      flushing ??= sendAll(session).finally(() => {
         flushing = null;
       });
       return flushing;
