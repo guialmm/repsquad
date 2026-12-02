@@ -1,0 +1,148 @@
+/**
+ * Cache offline do que é preciso para começar um treino (ADR 0008, issue #13): a
+ * biblioteca de exercícios e as rotinas, gravadas no SQLite do celular por conta.
+ *
+ * Com internet, busca na API e atualiza o cache. Sem internet (ou com a API fora), usa
+ * a última cópia gravada. Se não houver cópia, o erro da API segue para a tela.
+ *
+ * Os valores "anterior" de cada série ainda não estão aqui: eles dependem da tela do
+ * treino ao vivo (#12) e do histórico por exercício na API.
+ */
+import type { components } from "@/api/schema";
+import { getExerciseCatalog, getExercisePage, request } from "@/exercises/api";
+import { hasMoreExercises } from "@/exercises/filters";
+import type { Exercise } from "@/exercises/types";
+
+import { getLocalStorage, type KeyValueStorage } from "./storage";
+
+export type Routine = components["schemas"]["RoutineOut"];
+type RoutineSummary = components["schemas"]["RoutineSummary"];
+
+/** O que a tela recebe: os dados, de quando são e se vieram do cache. */
+export type Cached<T> = { data: T; savedAt: string; fromCache: boolean };
+
+type CacheEntry<T> = { version: 1; savedAt: string; data: T };
+
+const CACHE_VERSION = 1;
+/** O máximo que a API aceita por página em GET /exercises. */
+const LIBRARY_PAGE_SIZE = 100;
+
+export function cacheKey(ownerId: number, name: "exercises" | "routines") {
+  return `offline-cache:${ownerId}:${name}`;
+}
+
+async function readCache<T>(
+  storage: KeyValueStorage,
+  key: string,
+  isValid: (data: unknown) => data is T,
+): Promise<CacheEntry<T> | null> {
+  try {
+    const raw = await storage.getItemAsync(key);
+    if (raw === null) return null;
+    const entry = JSON.parse(raw) as Partial<CacheEntry<unknown>> | null;
+    if (entry?.version !== CACHE_VERSION || typeof entry.savedAt !== "string") return null;
+    if (!isValid(entry.data)) return null;
+    return { version: CACHE_VERSION, savedAt: entry.savedAt, data: entry.data };
+  } catch {
+    // Cache ilegível é o mesmo que não ter cache: a próxima busca com internet grava outro.
+    return null;
+  }
+}
+
+/** Busca na API e grava no cache; se a busca falhar, devolve o que estava gravado. */
+export async function withOfflineCache<T>(
+  storage: KeyValueStorage,
+  key: string,
+  fetcher: () => Promise<T>,
+  isValid: (data: unknown) => data is T,
+  now: () => Date = () => new Date(),
+): Promise<Cached<T>> {
+  let data: T;
+  try {
+    data = await fetcher();
+  } catch (error) {
+    const cached = await readCache(storage, key, isValid);
+    if (!cached) throw error;
+    return { data: cached.data, savedAt: cached.savedAt, fromCache: true };
+  }
+
+  const savedAt = now().toISOString();
+  const entry: CacheEntry<T> = { version: CACHE_VERSION, savedAt, data };
+  try {
+    await storage.setItemAsync(key, JSON.stringify(entry));
+  } catch {
+    // Não conseguir gravar o cache não estraga os dados que acabaram de chegar.
+  }
+  return { data, savedAt, fromCache: false };
+}
+
+function isExerciseList(data: unknown): data is Exercise[] {
+  return (
+    Array.isArray(data) &&
+    data.every((item) => typeof item?.id === "string" && typeof item?.name === "string")
+  );
+}
+
+function isRoutineList(data: unknown): data is Routine[] {
+  return (
+    Array.isArray(data) &&
+    data.every(
+      (item) =>
+        typeof item?.id === "number" &&
+        typeof item?.name === "string" &&
+        Array.isArray(item?.exercises),
+    )
+  );
+}
+
+/** A biblioteca inteira (todas as páginas), com os nomes de músculo e equipamento já prontos. */
+export async function fetchExerciseLibrary(token: string | null, signal: AbortSignal) {
+  const catalog = await getExerciseCatalog(signal);
+  const exercises: Exercise[] = [];
+  for (let page = 1; ; page += 1) {
+    const query = `page=${page}&limit=${LIBRARY_PAGE_SIZE}`;
+    const result = await getExercisePage(query, catalog, token, signal);
+    exercises.push(...result.items);
+    if (!hasMoreExercises(result) || result.items.length === 0) return exercises;
+  }
+}
+
+/** As rotinas da conta, cada uma com os exercícios e as séries, na ordem da lista. */
+export async function fetchRoutines(token: string, signal: AbortSignal): Promise<Routine[]> {
+  const summaries = await request<RoutineSummary[]>("/routines", token, signal);
+  return Promise.all(
+    summaries.map((routine) => request<Routine>(`/routines/${routine.id}`, token, signal)),
+  );
+}
+
+type LoadOptions = { storage?: KeyValueStorage; now?: () => Date };
+
+export function loadExerciseLibrary(
+  ownerId: number,
+  token: string,
+  signal: AbortSignal,
+  { storage = getLocalStorage(), now }: LoadOptions = {},
+) {
+  return withOfflineCache(
+    storage,
+    cacheKey(ownerId, "exercises"),
+    () => fetchExerciseLibrary(token, signal),
+    isExerciseList,
+    now,
+  );
+}
+
+export function loadRoutines(
+  ownerId: number,
+  token: string,
+  signal: AbortSignal,
+  { storage = getLocalStorage(), now }: LoadOptions = {},
+) {
+  return withOfflineCache(
+    storage,
+    cacheKey(ownerId, "routines"),
+    () => fetchRoutines(token, signal),
+    isRoutineList,
+    now,
+  );
+}
