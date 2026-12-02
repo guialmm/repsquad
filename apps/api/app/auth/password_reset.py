@@ -38,9 +38,9 @@ def code_digest(user_id: int, code: str) -> str:
     return hmac.digest(settings.jwt_secret.encode(), message, "sha256").hex()
 
 
-def send_code(email: str, code: str) -> None:
+def send_code(email: str, code: str) -> bool:
     if not settings.resend_api_key or not settings.password_reset_from_email:
-        return
+        return False
     request = OutboundRequest(
         "https://api.resend.com/emails",
         data=json.dumps(
@@ -59,9 +59,10 @@ def send_code(email: str, code: str) -> None:
     )
     try:
         with urlopen(request, timeout=5):  # noqa: S310  # URL HTTPS fixa do Resend.
-            pass
+            return True
     except OSError:
         logger.warning("Falha no envio do e-mail de recuperação.")
+        return False
 
 
 def _limited(session: Session, request: Request, email: str, scope: str) -> int:
@@ -83,26 +84,36 @@ def _lock_user(session: Session, email: str | None) -> User | None:
     )
 
 
+def _issue_code(session: Session, email: str | None) -> None:
+    # A sessão de escopo request permanece aberta até a tarefa de background terminar.
+    # O bloqueio serializa o envio e a troca com outros pedidos e com o consumo do código.
+    with session.begin():
+        user = _lock_user(session, email)
+        if user is None:
+            return
+        code = generate_code()
+        if not send_code(user.email, code):
+            return
+        reset = session.get(PasswordReset, user.id)
+        if reset is None:
+            reset = PasswordReset(user_id=user.id)
+            session.add(reset)
+        reset.code_hash = code_digest(user.id, code)
+        reset.expires_at = expires_at(rate_limit.login_now())
+        reset.attempts = 0
+        reset.deleted_at = None
+
+
 @router.post("/forgot-password", status_code=202)
 def forgot_password(
     data: ForgotPasswordRequest, request: Request, background: BackgroundTasks, session: Db
 ) -> dict[str, str]:
     """Solicita um código sem revelar se o endereço tem conta."""
     email = canonical_email(data.email)
-    if not _limited(session, request, email or data.email.casefold(), "forgot:"):
-        user = _lock_user(session, email)
-        if user is not None:
-            code = generate_code()
-            reset = session.get(PasswordReset, user.id)
-            if reset is None:
-                reset = PasswordReset(user_id=user.id)
-                session.add(reset)
-            reset.code_hash = code_digest(user.id, code)
-            reset.expires_at = expires_at(rate_limit.login_now())
-            reset.attempts = 0
-            reset.deleted_at = None
-            background.add_task(send_code, user.email, code)
+    wait = _limited(session, request, email or data.email.casefold(), "forgot:")
     session.commit()
+    if not wait:
+        background.add_task(_issue_code, session, email)
     return {"message": "Se o e-mail estiver cadastrado, enviaremos um código."}
 
 

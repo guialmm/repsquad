@@ -17,7 +17,8 @@ as sessões anteriores quando uma senha é trocada.
   Sem as duas variáveis, a API roda normalmente e o envio fica desativado.
 - Gerar seis dígitos aleatórios e guardar só o HMAC-SHA256 do código, vinculado à conta
   e assinado com o segredo do servidor. O código vence em 15 minutos. Um novo pedido
-  substitui o código anterior. Os limites por IP e e-mail são separados dos de login.
+  substitui o código anterior depois que o Resend aceita o envio. Os limites por IP e
+  e-mail são separados dos de login.
 - Serializar emissão e consumo com um bloqueio na linha do usuário. Ao consumir o
   código, marcar a linha como excluída e aumentar a versão de sessão na mesma transação
   que troca a senha.
@@ -28,6 +29,7 @@ as sessões anteriores quando uma senha é trocada.
 
 O Resend recebe o e-mail e o código para entregar a mensagem. A resposta de
 solicitação é genérica, e a chamada ao provedor roda depois que a resposta sai.
-Se o envio falhar, a API registra uma mensagem genérica e a pessoa pode solicitar
-outro código dentro dos limites. O provedor precisa ser configurado e validado antes
+Se o envio falhar, a API registra uma mensagem genérica e preserva o código anterior
+e seu prazo. A pessoa pode solicitar outro código dentro dos limites.
+O provedor precisa ser configurado e validado antes
 da ativação das telas.

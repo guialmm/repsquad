@@ -1,6 +1,7 @@
 import json
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
+from urllib.error import HTTPError
 
 import pytest
 
@@ -44,7 +45,12 @@ def test_resend_request_contains_the_code_and_recipient(monkeypatch):
 @pytest.fixture
 def delivery(monkeypatch):
     sent = []
-    monkeypatch.setattr(password_reset, "send_code", lambda email, code: sent.append((email, code)))
+
+    def accept(email, code):
+        sent.append((email, code))
+        return True
+
+    monkeypatch.setattr(password_reset, "send_code", accept)
     return sent
 
 
@@ -88,6 +94,34 @@ def test_forgot_response_is_same_for_unknown_email(client, user, delivery):
     assert unknown.status_code == known.status_code == 202
     assert unknown.content == known.content
     assert len(delivery) == 1
+
+
+def test_rejected_resend_keeps_the_previous_code(client, db, user, monkeypatch):
+    monkeypatch.setattr(password_reset.settings, "resend_api_key", "test-key")
+    monkeypatch.setattr(password_reset.settings, "password_reset_from_email", "from@example.com")
+    codes = iter(("012345", "654321"))
+    monkeypatch.setattr(password_reset, "generate_code", lambda: next(codes))
+    replies = iter((nullcontext(), HTTPError("https://api.resend.com/emails", 429, "", {}, None)))
+
+    def deliver(request, timeout):
+        reply = next(replies)
+        if isinstance(reply, HTTPError):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(password_reset, "urlopen", deliver)
+    first = request_code(client, user)
+    previous = db.get(PasswordReset, user.id)
+    previous_digest, previous_expiry = previous.code_hash, previous.expires_at
+
+    second = request_code(client, user)
+
+    assert second.status_code == first.status_code == 202
+    assert second.content == first.content
+    db.refresh(previous)
+    assert (previous.code_hash, previous.expires_at) == (previous_digest, previous_expiry)
+    assert reset(client, user, "654321").status_code == 400
+    assert reset(client, user, "012345").status_code == 204
 
 
 def test_expired_code_is_rejected(client, db, user, delivery):
