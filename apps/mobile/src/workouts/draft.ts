@@ -20,10 +20,22 @@ export type DraftStore<T> = {
   clear(): Promise<void>;
 };
 
+/** Confere o envelope gravado: o `JSON.parse` aceita qualquer coisa, inclusive `{"version":1}`. */
+function isSavedDraft(value: unknown): value is SavedDraft<unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const saved = value as Record<string, unknown>;
+  return (
+    saved.version === DRAFT_VERSION &&
+    typeof saved.savedAt === "string" &&
+    saved.draft !== undefined &&
+    saved.draft !== null
+  );
+}
+
 function parse<T>(raw: string): T | null {
   try {
-    const saved = JSON.parse(raw) as SavedDraft<T> | null;
-    return saved?.version === DRAFT_VERSION ? saved.draft : null;
+    const saved: unknown = JSON.parse(raw);
+    return isSavedDraft(saved) ? (saved.draft as T) : null;
   } catch {
     return null;
   }
@@ -55,7 +67,9 @@ export function createDraftStore<T>(
       return draft;
     },
     async clear() {
+      // A cópia de um rascunho estragado também tem dados do treino: sai junto.
       await storage.removeItemAsync(key);
+      await storage.removeItemAsync(corruptedKey);
     },
   };
 }

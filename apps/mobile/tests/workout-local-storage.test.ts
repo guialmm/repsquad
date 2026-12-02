@@ -72,6 +72,19 @@ describe("rascunho do treino", () => {
     await expect(drafts.load()).resolves.toBeNull();
   });
 
+  test("apagar o rascunho apaga também a cópia de um rascunho estragado", async () => {
+    const storage = fakeStorage();
+    storage.data.set("workout-draft:1", "{isso não é json");
+    const drafts = createDraftStore<Draft>(GUI, storage);
+    await drafts.load();
+    expect(storage.data.has("workout-draft:1:corrupted")).toBe(true);
+
+    await drafts.clear();
+
+    expect(storage.data.has("workout-draft:1")).toBe(false);
+    expect(storage.data.has("workout-draft:1:corrupted")).toBe(false);
+  });
+
   test("rascunho estragado não trava o app e fica guardado à parte", async () => {
     const storage = fakeStorage();
     storage.data.set("workout-draft:1", "{isso não é json");
@@ -123,6 +136,20 @@ describe("rascunho do treino", () => {
 
     await expect(createDraftStore<Draft>(GUI, storage).load()).resolves.toBeNull();
     expect(storage.data.get("workout-draft:1:corrupted")).toBe(old);
+  });
+
+  test.each([
+    ["sem o campo draft", JSON.stringify({ version: 1, savedAt: NOW.toISOString() })],
+    ["com draft null", JSON.stringify({ version: 1, savedAt: NOW.toISOString(), draft: null })],
+    ["sem a data", JSON.stringify({ version: 1, draft })],
+    ["que não é um objeto", JSON.stringify([1, 2, 3])],
+    ["null", "null"],
+  ])("rascunho na versão atual mas incompleto (%s) também fica guardado à parte", async (_caso, raw) => {
+    const storage = fakeStorage();
+    storage.data.set("workout-draft:1", raw);
+
+    await expect(createDraftStore<Draft>(GUI, storage).load()).resolves.toBeNull();
+    expect(storage.data.get("workout-draft:1:corrupted")).toBe(raw);
   });
 });
 
