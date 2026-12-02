@@ -13,6 +13,7 @@ from pydantic import (
     StringConstraints,
     model_validator,
 )
+from pydantic.json_schema import JsonDict, SkipJsonSchema
 
 
 def _reject_nul(name: str) -> str:
@@ -26,10 +27,15 @@ GroupName = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
     AfterValidator(_reject_nul),
 ]
+# Todo código sorteado tem exatamente este tamanho. Outro tamanho é código mal formado (422),
+# e não um código que não existe (404).
+INVITE_CODE_LENGTH = 8
 # O app pode mandar com espaços e em minúsculas: a API limpa e põe em maiúsculas.
 InviteCode = Annotated[
     str,
-    StringConstraints(min_length=4, max_length=12, pattern="^[A-Z0-9]+$"),
+    StringConstraints(
+        min_length=INVITE_CODE_LENGTH, max_length=INVITE_CODE_LENGTH, pattern="^[A-Z0-9]+$"
+    ),
     BeforeValidator(lambda code: code.strip().upper() if isinstance(code, str) else code),
 ]
 
@@ -44,11 +50,20 @@ class GroupInput(BaseModel):
     weekly_goal: WeeklyGoal = 6
 
 
-class GroupUpdate(BaseModel):
-    """Muda só o que vier. Qualquer membro pode mudar."""
+def _no_default(schema: JsonDict) -> None:
+    """Tira o `"default": null` do schema: o campo é opcional, mas nunca nulo."""
+    schema.pop("default", None)
 
-    name: GroupName | None = None
-    weekly_goal: WeeklyGoal | None = None
+
+class GroupUpdate(BaseModel):
+    """Muda só o que vier. Qualquer membro pode mudar.
+
+    O `None` é só o "não veio": ele fica fora do schema publicado (`SkipJsonSchema`), e um
+    `null` enviado de propósito dá 422 (`no_nulls`).
+    """
+
+    name: GroupName | SkipJsonSchema[None] = Field(None, json_schema_extra=_no_default)
+    weekly_goal: WeeklyGoal | SkipJsonSchema[None] = Field(None, json_schema_extra=_no_default)
 
     @model_validator(mode="after")
     def no_nulls(self) -> Self:

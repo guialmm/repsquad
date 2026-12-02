@@ -462,6 +462,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/weekly-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly Sets By Group
+         * @description Séries por grupo muscular em cada semana, de todo o histórico da pessoa.
+         */
+        get: operations["weekly_sets_by_group_stats_weekly_sets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -635,6 +655,13 @@ export interface components {
              */
             members: components["schemas"]["MemberOut"][];
         };
+        /** GroupSets */
+        GroupSets: {
+            /** Group */
+            group: string;
+            /** Sets */
+            sets: number;
+        };
         /** GroupSummary */
         GroupSummary: {
             /** Id */
@@ -649,12 +676,18 @@ export interface components {
         /**
          * GroupUpdate
          * @description Muda só o que vier. Qualquer membro pode mudar.
+         *
+         *     O `None` é só o "não veio": ele fica fora do schema publicado (`SkipJsonSchema`), e um
+         *     `null` enviado de propósito dá 422 (`no_nulls`).
          */
         GroupUpdate: {
             /** Name */
-            name?: string | null;
-            /** Weekly Goal */
-            weekly_goal?: number | null;
+            name?: string;
+            /**
+             * Weekly Goal
+             * @description Treinos que o grupo todo quer fazer por semana.
+             */
+            weekly_goal?: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1007,6 +1040,16 @@ export interface components {
             streak_weeks: number;
             /** Members */
             members: components["schemas"]["MemberWeek"][];
+        };
+        /** WeekSets */
+        WeekSets: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Groups */
+            groups: components["schemas"]["GroupSets"][];
         };
         /** WorkoutExerciseInput */
         "WorkoutExerciseInput-Input": {
@@ -2193,6 +2236,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    weekly_sets_by_group_stats_weekly_sets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekSets"][];
                 };
             };
         };

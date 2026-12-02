@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import CurrentUser
 from app.groups.ranking import Contender, rank
 from app.groups.schemas import (
+    INVITE_CODE_LENGTH,
     GroupInput,
     GroupOut,
     GroupSummary,
@@ -40,7 +41,6 @@ EXERCISE_NOT_FOUND = "Exercício não encontrado."
 CODE_NOT_FOUND = "Código de convite não encontrado."
 # Sem 0/O e 1/I/L, que confundem quando alguém dita o código.
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-CODE_LENGTH = 8
 CODE_ATTEMPTS = 5
 
 
@@ -50,7 +50,7 @@ def now() -> datetime:
 
 
 def new_invite_code() -> str:
-    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(INVITE_CODE_LENGTH))
 
 
 def _membership(db: Session, group_id: int, user_id: int) -> GroupMember | None:
