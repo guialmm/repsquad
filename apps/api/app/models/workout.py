@@ -13,6 +13,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Numeric,
     String,
     UniqueConstraint,
@@ -78,3 +79,41 @@ class WorkoutSet(TimestampMixin, Base):
     weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
     reps: Mapped[int | None]
     rpe: Mapped[Decimal | None] = mapped_column(Numeric(3, 1))
+
+
+class PersonalRecord(TimestampMixin, Base):
+    """Recorde pessoal batido num treino (#14). Uma linha por recorde batido.
+
+    A marca atual de cada (pessoa, exercício, tipo, reps) é a maior linha não apagada; as
+    antigas ficam como histórico. `previous_kg` é a marca que foi superada (nula na 1ª vez).
+    Os valores usam 10 dígitos: o 1RM estimado passa da carga máxima de uma série.
+    """
+
+    __tablename__ = "personal_record"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('max_weight', 'estimated_1rm', 'weight_for_reps')",
+            name="ck_personal_record_kind",
+        ),
+        # Só o recorde de carga por número de repetições tem reps.
+        CheckConstraint(
+            "(kind = 'weight_for_reps') = (reps IS NOT NULL)", name="ck_personal_record_reps"
+        ),
+        CheckConstraint("reps > 0", name="ck_personal_record_reps_positive"),
+        CheckConstraint("value_kg > 0", name="ck_personal_record_value_kg"),
+        # Só é recorde o que supera a marca anterior (empatar não conta).
+        CheckConstraint(
+            "previous_kg IS NULL OR value_kg > previous_kg", name="ck_personal_record_beats"
+        ),
+        Index("ix_personal_record_lookup", "owner_id", "exercise_id", "kind", "reps"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"))
+    workout_id: Mapped[int] = mapped_column(ForeignKey("workout.id"), index=True)
+    exercise_id: Mapped[int] = mapped_column(ForeignKey("exercise.id"))
+    kind: Mapped[str] = mapped_column(String(20))
+    reps: Mapped[int | None]
+    value_kg: Mapped[Decimal] = mapped_column(Numeric(10, 3))
+    previous_kg: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    achieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

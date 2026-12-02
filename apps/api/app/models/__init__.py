@@ -4,7 +4,7 @@ from app.models.exercise import Exercise, ExerciseAlias, ExerciseMuscle, Exercis
 from app.models.login_attempt import LoginAttempt
 from app.models.routine import Routine, RoutineExercise, RoutineFolder, RoutineSet
 from app.models.user import User
-from app.models.workout import Workout, WorkoutExercise, WorkoutSet
+from app.models.workout import PersonalRecord, Workout, WorkoutExercise, WorkoutSet
 
 __all__ = [
     "Exercise",
@@ -12,6 +12,7 @@ __all__ = [
     "ExerciseMuscle",
     "ExerciseTranslation",
     "LoginAttempt",
+    "PersonalRecord",
     "Routine",
     "RoutineExercise",
     "RoutineFolder",
