@@ -17,6 +17,7 @@ from app.routines.folders import router as routine_folders_router
 from app.routines.router import router as routines_router
 from app.routines.templates_router import router as routine_templates_router
 from app.workouts.router import router as workouts_router
+from app.workouts.stats_router import router as stats_router
 
 # Antes de criar o app: o Sentry precisa estar ligado para acompanhar o FastAPI.
 init_sentry(settings)
@@ -51,6 +52,7 @@ app.include_router(routine_folders_router)
 app.include_router(routines_router)
 app.include_router(routine_templates_router)
 app.include_router(workouts_router)
+app.include_router(stats_router)
 
 
 class Health(BaseModel):
