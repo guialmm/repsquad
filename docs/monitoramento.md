@@ -106,8 +106,9 @@ própria pessoa, nunca por uma IA.
 6. **API na sua máquina:** deixe `SENTRY_DSN` vazio no `apps/api/.env`. Só preencha para
    testar o envio, e com `SENTRY_ENVIRONMENT=local`, para não misturar com o `dev`.
 7. **GitHub:** hoje não precisa de nada: o CI roda sem DSN e não envia nada. Quando o APK
-   (#20) for feito, o `EXPO_PUBLIC_SENTRY_DSN` de produção entra nas variáveis do build
-   (no EAS ou, se o build for pelo GitHub Actions, como *variable* do repositório). Se
+   (#20) for ligado ao Sentry, o `EXPO_PUBLIC_SENTRY_DSN` entra no `env` de cada perfil
+   do `apps/mobile/eas.json`, como a URL da API (o `.env` não vai para o APK; ver o
+   [ADR 0010](adr/0010-apk-com-eas-build.md)). Se
    quiser, ligue também a integração do GitHub no Sentry (**Settings → Integrations →
    GitHub**), que liga cada erro ao commit que estava no ar.
 8. **Alertas por e-mail para o time:** em **Settings → Members**, convide LGvinagre,

@@ -34,8 +34,8 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
 - **Ambiente separado:** `SENTRY_ENVIRONMENT` / `EXPO_PUBLIC_SENTRY_ENVIRONMENT`
   (`dev` ou `production`). Vazio, vem do `ENVIRONMENT` da API ou de o app ser Expo Go ou APK.
 - **Filtro de dados pessoais em duas barreiras:**
-  1. o SDK é configurado para não coletar: usuário, IP, cookies, corpo das requisições,
-     query string, os valores das consultas ao banco (o `sentry-sdk` 3 grava as consultas
+  1. o SDK é configurado para não coletar: usuário, IP, cookies, cabeçalhos e corpo das
+     requisições, query string, os valores das consultas ao banco (o `sentry-sdk` 3 grava as consultas
      SQL como rastros, e no cadastro o `name` iria junto) e variáveis locais (na API), e
      print e árvore de telas (no app);
   2. o `before_send` (`scrub_event` na API, `scrubEvent` no app, com as mesmas regras)
@@ -43,11 +43,15 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
      `secret`, `authorization`, `cookie`, `email`, `api_key` ou `query` (a query string);
      tira a query string de todo campo terminado em `url` (inclusive das chamadas à API
      que o app registra antes do erro); apaga e-mails e `Bearer <token>` no meio de textos;
-     apaga o corpo e os cookies da requisição; e, se um dia o código mandar o usuário,
-     deixa só o id interno. Hoje nenhum dos dois lados manda usuário: a API desliga a
-     coleta (`user_info: False`) e o app não chama `Sentry.setUser`.
-     No app, o mesmo filtro roda também no `beforeBreadcrumb`, para limpar cada rastro
-     (chamadas à API, mensagens do console) assim que ele é gravado.
+     apaga o corpo, os cookies e os cabeçalhos da requisição (um cabeçalho de nome
+     qualquer pode levar texto livre); e apaga o usuário inteiro, inclusive o id interno.
+     Nenhum dos dois lados manda usuário de propósito (a API desliga a coleta com
+     `user_info: False` e o app não chama `Sentry.setUser`); o filtro garante isso mesmo
+     se alguém mudar o código.
+     No app, o filtro também descarta os **rastros do console**: `console.log("treino
+     da", nome)` leva texto livre, sem rótulo que o filtro reconheça. Isso é feito no
+     `beforeBreadcrumb` (o rastro nem é gravado) e de novo no envio. Os outros rastros
+     (chamadas à API) são limpos assim que são gravados.
      A query string sai porque, na busca de exercícios, ela leva o texto digitado (`q`).
      Na API, o filtro também troca o caminho da URL pelo **padrão da rota** que o Sentry
      reconheceu (`/exercises/{exercise_id}`), ou por `(rota não encontrada)`, porque o

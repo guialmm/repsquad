@@ -37,9 +37,11 @@ endereço (por exemplo, `/exercises/{exercise_id}`); do lado do app, o endereço
 número interno de um registro (por exemplo, `/exercises/42`). Quando o erro vem do banco
 de dados, vai só o tipo do erro, sem a mensagem do banco (ela pode ter os valores
 gravados). Antes de sair, ele passa por um filtro que tira
-**senha, token, e-mail, cookies e esses termos de busca**, e ele **não** leva o seu IP, o
-seu nome, o que você digitou nem prints da tela. Também não leva nenhum dado da sua
-conta (nem o número interno dela) nem os valores que a API grava ou lê no banco.
+**senha, token, e-mail, cookies, cabeçalhos e esses termos de busca**, e ele **não** leva
+o seu IP, o seu nome, o que você digitou, as mensagens internas que o app escreve
+enquanto roda (onde poderia aparecer, por exemplo, o nome de um treino) nem prints da
+tela. Também não leva nenhum dado da sua conta (nem o número interno dela) nem os
+valores que a API grava ou lê no banco.
 
 ## O que fica no seu celular
 
