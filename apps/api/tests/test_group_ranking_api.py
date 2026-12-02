@@ -125,3 +125,17 @@ def test_ranking_needs_an_exercise_and_login(client, auth_client, db, user):
     assert auth_client.get(f"/groups/{group.id}/ranking").status_code == 422
     assert auth_client.get(f"/groups/{group.id}/ranking?exercise_id=0").status_code == 422
     assert client.get(url(group, squat)).status_code == 401
+
+
+def test_deleted_accounts_leave_the_ranking(auth_client, db, user):
+    group = make_group(db, user)
+    gone = add_member(db, group, make_user(db, name="Apagou a conta"))
+    squat = make_exercise(db)
+    log_sets(db, user, squat, [("100", 1, "normal")])
+    log_sets(db, gone, squat, [("200", 1, "normal")])
+    gone.deleted_at = WHEN
+    db.flush()
+
+    entries = auth_client.get(url(group, squat)).json()["entries"]
+
+    assert [e["user_id"] for e in entries] == [user.id]
