@@ -321,7 +321,8 @@ export interface paths {
          * Finish Workout
          * @description Salva o treino terminado, com os exercícios e as séries feitas.
          *
-         *     Recordes e reenvio sem duplicar (mesmo `client_id`) entram na #14.
+         *     Reenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.
+         *     Recordes e devolver o treino já salvo no reenvio entram na #14.
          */
         post: operations["finish_workout_workouts_post"];
         delete?: never;
@@ -1628,6 +1629,13 @@ export interface operations {
             };
             /** @description Rotina ou exercício não encontrado. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Este treino já foi salvo. Mesmo `client_id` de um treino já enviado. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

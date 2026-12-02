@@ -1,5 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 
 from app.auth.dependencies import CurrentUser
 from app.models import Exercise, Routine, Workout, WorkoutExercise, WorkoutSet
@@ -8,6 +11,22 @@ from app.routines.schemas import SetInput
 from app.workouts.schemas import WorkoutExerciseInput, WorkoutInput, WorkoutOut
 
 router = APIRouter(prefix="/workouts", tags=["treinos"])
+
+ALREADY_SAVED = "Este treino já foi salvo."
+# Nome que o Postgres deu ao UniqueConstraint("owner_id", "client_id") da migração.
+CLIENT_ID_CONSTRAINT = "workout_owner_id_client_id_key"
+
+
+def _already_saved(db: Db, owner_id: int, client_id: UUID) -> bool:
+    found = db.scalar(
+        select(Workout.id).where(Workout.owner_id == owner_id, Workout.client_id == client_id)
+    )
+    return found is not None
+
+
+def _is_client_id_conflict(error: IntegrityError) -> bool:
+    diag = getattr(error.orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == CLIENT_ID_CONSTRAINT
 
 
 def _validate_references(db: Db, owner_id: int, data: WorkoutInput) -> None:
@@ -65,17 +84,29 @@ def _details(db: Db, workout: Workout) -> WorkoutOut:
     "",
     status_code=201,
     response_model=WorkoutOut,
-    responses={404: {"description": "Rotina ou exercício não encontrado."}},
+    responses={
+        404: {"description": "Rotina ou exercício não encontrado."},
+        409: {"description": f"{ALREADY_SAVED} Mesmo `client_id` de um treino já enviado."},
+    },
 )
 def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser):
     """Salva o treino terminado, com os exercícios e as séries feitas.
 
-    Recordes e reenvio sem duplicar (mesmo `client_id`) entram na #14.
+    Reenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.
+    Recordes e devolver o treino já salvo no reenvio entram na #14.
     """
+    if _already_saved(db, user.id, data.client_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_SAVED)
     _validate_references(db, user.id, data)
     workout = Workout(owner_id=user.id, **data.model_dump(exclude={"exercises"}))
     db.add(workout)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as error:  # dois envios do mesmo treino ao mesmo tempo
+        db.rollback()
+        if _is_client_id_conflict(error):
+            raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_SAVED) from None
+        raise
     entries = [
         WorkoutExercise(
             workout_id=workout.id, position=position, **entry.model_dump(exclude={"sets"})

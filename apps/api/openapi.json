@@ -1124,7 +1124,7 @@
           "treinos"
         ],
         "summary": "Finish Workout",
-        "description": "Salva o treino terminado, com os exercícios e as séries feitas.\n\nRecordes e reenvio sem duplicar (mesmo `client_id`) entram na #14.",
+        "description": "Salva o treino terminado, com os exercícios e as séries feitas.\n\nReenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.\nRecordes e devolver o treino já salvo no reenvio entram na #14.",
         "operationId": "finish_workout_workouts_post",
         "requestBody": {
           "content": {
@@ -1149,6 +1149,9 @@
           },
           "404": {
             "description": "Rotina ou exercício não encontrado."
+          },
+          "409": {
+            "description": "Este treino já foi salvo. Mesmo `client_id` de um treino já enviado."
           },
           "422": {
             "description": "Validation Error",
