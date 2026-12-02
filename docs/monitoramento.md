@@ -12,7 +12,7 @@ A API tem dois endpoints de saúde (ver a seção "Deploy" do `README.md`):
 | `/health` | não (é leve) | o app, ao abrir, para acordar a API |
 | `/ready` | **sim**: responde 503 se o banco não responde em 3 s | o Render, o deploy e **o monitor** |
 
-O monitor chama o **`/ready` de produção** (`https://<api de produção>/ready`). Assim ele
+O monitor chama o **`/ready` de produção** (`https://repsquad-api.onrender.com/ready`). Assim ele
 avisa tanto se a API cair quanto se ela perder o banco (por exemplo, um `DATABASE_URL`
 errado). O `/health` responderia "ok" nesse segundo caso.
 
@@ -53,16 +53,15 @@ cerca de 1 minuto. Para não receber alarme falso:
 ## Como configurar (uma vez, feito por uma pessoa do time)
 
 Criar conta e cadastrar e-mails é sempre feito pela própria pessoa, nunca por uma IA.
-Isso depende da URL de produção, que sai da issue #10.
 
 1. Crie uma conta num monitor grátis (por exemplo, o UptimeRobot).
 2. Crie um monitor do tipo **HTTP(s)** com:
-   - URL: `https://<api de produção>/ready`;
+   - URL: `https://repsquad-api.onrender.com/ready`;
    - intervalo: **60 minutos**;
    - tempo limite e alertas como na seção acima.
 3. Em **contatos de alerta**, cadastre o e-mail de cada pessoa do time que quer receber o
    aviso (cada um confirma o próprio e-mail).
-4. Para testar o aviso: no painel do monitor, mude a URL para `https://<api de produção>/nao-existe`
+4. Para testar o aviso: no painel do monitor, mude a URL para `https://repsquad-api.onrender.com/nao-existe`
    (dá 404) e espere o e-mail chegar. Depois volte para o `/ready`.
 5. Anote aqui embaixo, em "Situação atual", que o monitor está ligado e quem recebe os avisos.
 
