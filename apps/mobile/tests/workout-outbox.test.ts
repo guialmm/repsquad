@@ -53,6 +53,14 @@ function pendingSend() {
   return { promise, finish: (result: SendResult) => finish(result) };
 }
 
+/** Espera (sem relógio) até a condição valer: deixa as promessas pendentes andarem. */
+async function waitFor(condition: () => boolean) {
+  for (let tries = 0; tries < 50 && !condition(); tries++) {
+    await Promise.resolve();
+  }
+  expect(condition()).toBe(true);
+}
+
 describe("enqueue", () => {
   test("coloca o treino no fim da fila, esperando envio, com a conta dona dele", () => {
     const items = queueOf(["a", "b"]);
@@ -241,6 +249,53 @@ describe("createOutbox", () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(workout("a"), GUI.token);
     expect(current().map((item) => item.clientId)).toEqual(["b"]);
+  });
+
+  test("se a conta mudar enquanto a fila é lida, nada sai com o token antigo", async () => {
+    const items = queueOf(["a"]);
+    let finishLoading: () => void = () => {};
+    const store: OutboxStore<Payload> = {
+      load: jest.fn(
+        () =>
+          new Promise<OutboxItem<Payload>[]>((resolve) => {
+            finishLoading = () => resolve(items);
+          }),
+      ),
+      save: jest.fn(async () => {}),
+    };
+    let session: OutboxSession | null = GUI;
+    const send = jest.fn(async (): Promise<SendResult> => ({ kind: "sent" }));
+    const outbox = createOutbox(store, send, () => session, () => NOW);
+
+    const flushing = outbox.flush();
+    await waitFor(() => (store.load as jest.Mock).mock.calls.length > 0);
+    session = LUIZ;
+    finishLoading();
+
+    expect(await flushing).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+    expect(store.save).not.toHaveBeenCalled();
+  });
+
+  test("a conta nova que pede envio durante o envio da anterior tem a fila dela enviada", async () => {
+    const { store, current } = memoryStore([...queueOf(["do-gui"]), ...queueOf(["do-luiz"], LUIZ.userId)]);
+    let session: OutboxSession | null = GUI;
+    const sendingGui = pendingSend();
+    const send = jest.fn((payload: Payload) =>
+      payload.client_id === "do-gui" ? sendingGui.promise : Promise.resolve<SendResult>({ kind: "sent" }),
+    );
+    const outbox = createOutbox(store, send, () => session, () => NOW);
+
+    const guiFlush = outbox.flush();
+    await waitFor(() => send.mock.calls.length > 0);
+    session = LUIZ;
+    const luizFlush = outbox.flush();
+    sendingGui.finish({ kind: "sent" });
+
+    expect(await guiFlush).toEqual(["do-gui"]);
+    expect(await luizFlush).toEqual(["do-luiz"]);
+    expect(send).toHaveBeenLastCalledWith(workout("do-luiz"), LUIZ.token);
+    expect(current()).toEqual([]);
   });
 
   test("lista o que ainda está na fila", async () => {
