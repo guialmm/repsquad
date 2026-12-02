@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { AuthField } from "@/components/auth-field";
 import { FlyerHeading } from "@/components/flyer-heading";
@@ -56,7 +57,10 @@ function AccountLibrary({ token }: { token: string }) {
     setDialog(next);
   }
 
-  async function mutate(work: (signal: AbortSignal) => Promise<unknown>, message: string) {
+  async function mutate(
+    work: (signal: AbortSignal) => Promise<unknown>,
+    failureMessage: string | ((error: unknown) => string),
+  ) {
     if (currentMutation.current) return;
     const controller = new AbortController();
     currentMutation.current = controller;
@@ -69,8 +73,10 @@ function AccountLibrary({ token }: { token: string }) {
         setDialog(null);
         setRevision((value) => value + 1);
       }
-    } catch {
-      if (!controller.signal.aborted) setError(message);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setError(typeof failureMessage === "function" ? failureMessage(error) : failureMessage);
+      }
     } finally {
       currentMutation.current = null;
       if (!controller.signal.aborted) setSaving(false);
@@ -81,7 +87,13 @@ function AccountLibrary({ token }: { token: string }) {
     const ids = moveItem(list.routines, index, direction).map(({ id }) => id);
     void mutate(
       (signal) => reorderRoutines(list.folder?.id ?? null, ids, token, signal),
-      "Não foi possível reordenar as rotinas.",
+      (error) => {
+        if (error instanceof ApiRequestError && (error.status === 404 || error.status === 422)) {
+          setRevision((value) => value + 1);
+          return "A lista de rotinas mudou. Confira a ordem atualizada.";
+        }
+        return "Não foi possível reordenar as rotinas.";
+      },
     );
   }
 

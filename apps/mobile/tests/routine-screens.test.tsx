@@ -122,3 +122,36 @@ test("permite tentar novamente se a lista falhar", async () => {
   await fireEvent.press(button("Tentar novamente"));
   expect(await screen.findByText("Você ainda não tem fichas nem rotinas.")).toBeOnTheScreen();
 });
+
+test.each([404, 422])("recarrega as fichas quando a ordem antiga é rejeitada (%i)", async (status) => {
+  const other = { ...routine, id: 5, name: "Treino B", position: 1 };
+  const added = { ...routine, id: 6, name: "Treino C", position: 2 };
+  const refreshed = status === 404 ? [added, routine] : [routine, other, added];
+  let orderRequests = 0;
+  const fetch = mockApi({
+    [folders]: { body: [folder] },
+    [unfiled]: { body: [] },
+    [filed]: async () => Response.json(orderRequests === 0 ? [routine, other] : refreshed),
+    "PUT /routines/order": async () => (
+      orderRequests++ === 0 ? Response.json({}, { status }) : Response.json(refreshed)
+    ),
+  });
+
+  await render(<RoutinesScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Subir rotina Treino B" }));
+  expect(await screen.findByText("A lista de rotinas mudou. Confira a ordem atualizada.")).toBeOnTheScreen();
+  await screen.findByRole("button", { name: "Editar rotina Treino C" });
+  expect(orderRequests).toBe(1);
+
+  const move = status === 404 ? "Subir rotina Treino A" : "Subir rotina Treino C";
+  await fireEvent.press(button(move));
+  await waitFor(() => expect(orderRequests).toBe(2));
+
+  const orders = fetch.mock.calls
+    .filter(([url, init]) => url === `${API_URL}/routines/order` && init?.method === "PUT")
+    .map(([, init]) => JSON.parse(String(init?.body)));
+  expect(orders).toEqual([
+    { folder_id: 3, ids: [5, 4] },
+    { folder_id: 3, ids: status === 404 ? [4, 6] : [4, 6, 5] },
+  ]);
+});
