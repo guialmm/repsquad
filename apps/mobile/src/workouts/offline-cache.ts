@@ -8,6 +8,7 @@
  * Os valores "anterior" de cada série ainda não estão aqui: eles dependem da tela do
  * treino ao vivo (#12) e do histórico por exercício na API.
  */
+import { ApiRequestError } from "@/api/client";
 import type { components } from "@/api/schema";
 import { getExerciseCatalog, getExercisePage, request } from "@/exercises/api";
 import { hasMoreExercises } from "@/exercises/filters";
@@ -52,7 +53,23 @@ async function readCache<T>(
   }
 }
 
-/** Busca na API e grava no cache; se a busca falhar, devolve o que estava gravado. */
+/**
+ * Falhas que passam sozinhas: sem internet, tempo esgotado e servidor fora do ar ou
+ * ocupado. Uma recusa de login (401, 403) ou outro 4xx NÃO usa o cache, para uma sessão
+ * vencida ou revogada não continuar vendo as rotinas guardadas da conta.
+ */
+export function isTemporaryFailure(error: unknown): boolean {
+  if (error instanceof ApiRequestError) {
+    return error.status === 408 || error.status === 429 || error.status >= 500;
+  }
+  // O fetch dá TypeError sem rede; o tempo limite da busca cancela com AbortError.
+  return error instanceof TypeError || (error instanceof Error && error.name === "AbortError");
+}
+
+/**
+ * Busca na API e grava no cache. Se a busca falhar por um motivo passageiro (sem internet,
+ * API fora), devolve o que estava gravado.
+ */
 export async function withOfflineCache<T>(
   storage: KeyValueStorage,
   key: string,
@@ -66,7 +83,7 @@ export async function withOfflineCache<T>(
     data = await fetcher();
   } catch (error) {
     // A tela saiu e cancelou a busca: ninguém vai usar o resultado, então nem lê o cache.
-    if (signal?.aborted) throw error;
+    if (signal?.aborted || !isTemporaryFailure(error)) throw error;
     const cached = await readCache(storage, key, isValid);
     if (!cached) throw error;
     return { data: cached.data, savedAt: cached.savedAt, fromCache: true };

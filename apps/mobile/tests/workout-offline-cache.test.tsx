@@ -5,6 +5,8 @@
  * O SQLite vira um mapa em memória (ele não existe no Jest).
  */
 import { renderHook, waitFor } from "@testing-library/react-native";
+
+import { ApiRequestError } from "@/api/client";
 import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/auth/auth-context";
@@ -13,6 +15,7 @@ import {
   cacheKey,
   loadExerciseLibrary,
   loadRoutines,
+  isTemporaryFailure,
   withOfflineCache,
 } from "@/workouts/offline-cache";
 import type { KeyValueStorage } from "@/workouts/storage";
@@ -187,13 +190,48 @@ describe("loadExerciseLibrary e loadRoutines", () => {
 
   test("cache estragado ou de outro formato conta como sem cache", async () => {
     const storage = fakeStorage();
-    const failing = () => Promise.reject(new Error("sem internet"));
+    const failing = () => Promise.reject(new TypeError("sem internet"));
     const isList = (data: unknown): data is string[] => Array.isArray(data);
 
     for (const raw of ["{nada", "null", '{"version":2,"savedAt":"x","data":[]}', '{"version":1,"savedAt":"x","data":{}}']) {
       storage.data.set("chave", raw);
       await expect(withOfflineCache(storage, "chave", failing, isList)).rejects.toThrow("sem internet");
     }
+  });
+
+  test.each([401, 403])("a API recusando o login (%i) não entrega a cópia gravada", async (status) => {
+    const storage = fakeStorage();
+    onlineApi();
+    await loadRoutines(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    jest.restoreAllMocks();
+
+    mockApi({ "GET /routine-folders": { status, body: { detail: "Não autenticado" } } });
+
+    await expect(loadRoutines(GUI.id, TOKEN, signal(), { storage })).rejects.toMatchObject({ status });
+  });
+
+  test("com a API fora do ar (503), usa a cópia gravada", async () => {
+    const storage = fakeStorage();
+    onlineApi();
+    await loadRoutines(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    jest.restoreAllMocks();
+
+    mockApi({ "GET /routine-folders": { status: 503, body: {} } });
+
+    expect(await loadRoutines(GUI.id, TOKEN, signal(), { storage })).toMatchObject({ fromCache: true });
+  });
+
+  test("isTemporaryFailure: só rede, tempo esgotado, 408, 429 e 5xx", () => {
+    expect(isTemporaryFailure(new TypeError("Network request failed"))).toBe(true);
+    expect(isTemporaryFailure(new DOMException("tempo esgotado", "AbortError"))).toBe(true);
+    for (const status of [408, 429, 500, 503]) {
+      expect(isTemporaryFailure(new ApiRequestError(status))).toBe(true);
+    }
+    for (const status of [400, 401, 403, 404, 422]) {
+      expect(isTemporaryFailure(new ApiRequestError(status))).toBe(false);
+    }
+    expect(isTemporaryFailure(new Error("outro erro"))).toBe(false);
+    expect(isTemporaryFailure("texto")).toBe(false);
   });
 
   test("busca cancelada (a tela saiu) não lê o cache", async () => {
