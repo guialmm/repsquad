@@ -13,6 +13,7 @@ from itertools import count
 
 from sqlalchemy.orm import Session
 
+from app.groups.schemas import CODE_ALPHABET
 from app.models import (
     Exercise,
     ExerciseAlias,
@@ -74,10 +75,19 @@ def make_user(db: Session, *, password: str | None = None, **overrides) -> User:
     return user
 
 
+def _invite_code(n: int) -> str:
+    """Código válido e único: "TEST" + `n` escrito com as letras e números do sorteio."""
+    digits = ""
+    for _ in range(4):
+        n, rest = divmod(n, len(CODE_ALPHABET))
+        digits = CODE_ALPHABET[rest] + digits
+    return f"TEST{digits}"
+
+
 def make_group(db: Session, creator: User, **overrides) -> Group:
     """Cria um grupo do modo turma, com quem criou já como membro, e faz flush."""
     n = next(_sequence)
-    data = {"name": f"Grupo {n}", "invite_code": f"TEST{n:04d}", "weekly_goal": 6} | overrides
+    data = {"name": f"Grupo {n}", "invite_code": _invite_code(n), "weekly_goal": 6} | overrides
     group = Group(**data, created_by_id=creator.id)
     db.add(group)
     db.flush()
