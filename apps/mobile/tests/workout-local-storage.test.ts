@@ -96,7 +96,7 @@ describe("fila de envio no celular", () => {
 
   test("sobrevive ao app ser fechado, na mesma ordem", async () => {
     const storage = fakeStorage();
-    const items = enqueue(enqueue([], { client_id: "a" }, NOW), { client_id: "b" }, NOW);
+    const items = enqueue(enqueue([], { client_id: "a" }, 1, NOW), { client_id: "b" }, 2, NOW);
     await createOutboxStore(storage).save(items);
 
     const restored = await createOutboxStore(storage).load();
