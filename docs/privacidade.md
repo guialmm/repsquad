@@ -34,8 +34,8 @@ mensagem e o ponto do código onde o erro aconteceu, o modelo e o sistema do cel
 versão do app e o endereço da API que foi chamado, sem a parte depois do `?` (onde vai,
 por exemplo, o que você digitou na busca). Antes de sair, ele passa por um filtro que tira
 **senha, token, e-mail, cookies e esses termos de busca**, e ele **não** leva o seu IP, o
-seu nome, o que você digitou nem prints da tela. Fica só o número interno da sua conta, para o time
-saber se o erro se repete com a mesma pessoa.
+seu nome, o que você digitou nem prints da tela. Também não leva nenhum dado da sua
+conta (nem o número interno dela) nem os valores que a API grava ou lê no banco.
 
 ## O que fica no seu celular
 
@@ -68,8 +68,10 @@ Neon e no Sentry, com acesso restrito ao time, e são usados só para fazer o ap
 
 **Log técnico:** a API registra cada acesso no log do Render (horário, endereço chamado,
 resposta, tempo de resposta e um número de identificação do pedido), para o time investigar
-erros. Esse log não tem o seu endereço IP, senha, e-mail nem treinos, só o time vê, e ele é guardado pelo prazo que o Render define para o
-plano usado; depois disso é apagado pelo próprio Render.
+erros. A API não grava nesse log o seu endereço IP, senha, e-mail nem treinos. Só o time
+vê, e ele é guardado pelo prazo que o Render define para o plano usado; depois disso é
+apagado pelo próprio Render. O próprio Render pode guardar registros de acesso da
+estrutura dele (que incluem o IP), fora do controle do time.
 
 As imagens dos exercícios vêm da base aberta free-exercise-db, hospedada no GitHub. Ao
 carregá-las, o seu celular se conecta ao GitHub, que vê o seu endereço IP, como em

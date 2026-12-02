@@ -35,18 +35,24 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
   (`dev` ou `production`). Vazio, vem do `ENVIRONMENT` da API ou de o app ser Expo Go ou APK.
 - **Filtro de dados pessoais em duas barreiras:**
   1. o SDK é configurado para não coletar: usuário, IP, cookies, corpo das requisições,
-     query string, dados das consultas ao banco e variáveis locais (na API), e print e
-     árvore de telas (no app);
+     query string, os valores das consultas ao banco (o `sentry-sdk` 3 grava as consultas
+     SQL como rastros, e no cadastro o `name` iria junto) e variáveis locais (na API), e
+     print e árvore de telas (no app);
   2. o `before_send` (`scrub_event` na API, `scrubEvent` no app, com as mesmas regras)
      troca por `[removido]` todo campo cujo nome tem `password`, `senha`, `token`, `jwt`,
      `secret`, `authorization`, `cookie`, `email`, `api_key` ou `query` (a query string);
      tira a query string de todo campo terminado em `url` (inclusive das chamadas à API
      que o app registra antes do erro); apaga e-mails e `Bearer <token>` no meio de textos;
-     apaga o corpo e os cookies da requisição; e deixa só o id interno do usuário.
+     apaga o corpo e os cookies da requisição; e, se um dia o código mandar o usuário,
+     deixa só o id interno. Hoje nenhum dos dois lados manda usuário: a API desliga a
+     coleta (`user_info: False`) e o app não chama `Sentry.setUser`.
+     No app, o mesmo filtro roda também no `beforeBreadcrumb`, para limpar cada rastro
+     (chamadas à API, mensagens do console) assim que ele é gravado.
      A query string sai porque, na busca de exercícios, ela leva o texto digitado (`q`).
   A segunda barreira existe porque a primeira depende das opções do SDK, que mudam entre
   versões. Um teste da API força um erro e confere que o evento "enviado" (para um
-  transporte de mentira) não tem e-mail, senha, token nem o termo da busca.
+  transporte de mentira) não tem e-mail, senha, token, o termo da busca nem o nome
+  usado numa consulta SQL feita antes do erro.
 - **Só erros:** sem medição de desempenho (`traces_sample_rate = 0`), para caber folgado
   no plano grátis.
 - **Logs da API em JSON:** uma linha por requisição com `time`, `level`, `request_id`,
