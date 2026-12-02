@@ -173,3 +173,36 @@ def test_update_schema_does_not_advertise_null():
     for field in ("name", "weekly_goal"):
         assert "null" not in str(schema["properties"][field])
     assert schema.get("required", []) == []
+
+
+def test_streak_looks_back_at_most_52_weeks(auth_client, db, user):
+    group = make_group(db, user, weekly_goal=1)
+    for weeks_ago in range(60):
+        make_workout(db, user, NOW - timedelta(weeks=weeks_ago))
+
+    body = auth_client.get(f"/groups/{group.id}/week").json()
+
+    assert (body["workouts"], body["streak_weeks"]) == (1, 52)
+
+
+def test_week_ignores_deleted_accounts(auth_client, db, user):
+    gone = make_user(db, name="Apagou a conta")
+    group = make_group(db, user, weekly_goal=1)
+    add_member(db, group, gone)
+    make_workout(db, gone, datetime(2026, 12, 1, 7, tzinfo=SP))
+    gone.deleted_at = NOW
+    db.flush()
+
+    body = auth_client.get(f"/groups/{group.id}/week").json()
+
+    assert body["workouts"] == 0
+    assert [m["user_id"] for m in body["members"]] == [user.id]
+
+
+def test_empty_update_changes_nothing(auth_client, db, user):
+    group = make_group(db, user, name="Os três", weekly_goal=6)
+
+    response = auth_client.patch(f"/groups/{group.id}", json={})
+
+    assert response.status_code == 200
+    assert (response.json()["name"], response.json()["weekly_goal"]) == ("Os três", 6)

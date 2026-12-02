@@ -1,7 +1,7 @@
 """Semana do modo turma: de segunda 00:00 a domingo 23:59 em Brasília (America/Sao_Paulo).
 
 Funções puras, sem banco. A segunda-feira de cada semana vem de `week_start`, a mesma
-regra das estatísticas. Decisões: ADR 0010.
+regra das estatísticas. Decisões: ADR 0011.
 """
 
 from collections import Counter

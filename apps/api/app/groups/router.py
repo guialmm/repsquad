@@ -38,6 +38,8 @@ GROUP_FULL = "O grupo está cheio."
 CODE_ATTEMPTS = 5
 # A semana e o ranking leem os treinos de todos os membros: um teto evita surpresa.
 MAX_MEMBERS = 50
+# A sequência olha até 1 ano para trás: a consulta não cresce com o histórico.
+STREAK_MAX_WEEKS = 52
 
 
 def now() -> datetime:
@@ -67,8 +69,9 @@ def find_group(db: Session, group_id: int, user_id: int) -> Group:
     return group
 
 
-def _details(db: Session, group: Group) -> GroupOut:
-    members = db.execute(
+def _members(db: Session, group: Group) -> list[tuple[int, str]]:
+    """(id, nome) de quem está no grupo agora, na ordem de entrada."""
+    rows = db.execute(
         select(User.id, User.name)
         .join(GroupMember, GroupMember.user_id == User.id)
         .where(
@@ -79,6 +82,11 @@ def _details(db: Session, group: Group) -> GroupOut:
         )
         .order_by(GroupMember.id)
     ).all()
+    return [(user_id, name) for user_id, name in rows]
+
+
+def _details(db: Session, group: Group) -> GroupOut:
+    members = _members(db, group)
     return GroupOut(
         id=group.id,
         name=group.name,
@@ -193,21 +201,19 @@ def update_group(group_id: ResourceId, data: GroupUpdate, db: Db, user: CurrentU
 def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
     """Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
 
-    Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar.
+    Contam os treinos de quem está no grupo agora, inclusive os de antes de entrar. A
+    sequência olha no máximo as últimas 52 semanas (contando a atual).
     """
     group = find_group(db, group_id, user.id)
-    members = db.execute(
-        select(User.id, User.name)
-        .join(GroupMember, GroupMember.user_id == User.id)
-        .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
-        .order_by(GroupMember.id)
-    ).all()
+    members = _members(db, group)
     current = week_start(now())
     _, week_end = week_bounds(current)
+    first_start, _ = week_bounds(current - timedelta(weeks=STREAK_MAX_WEEKS - 1))
     workouts = db.execute(
         select(Workout.owner_id, Workout.start_time).where(
             Workout.owner_id.in_([member_id for member_id, _ in members]),
             Workout.deleted_at.is_(None),
+            Workout.start_time >= first_start,
             Workout.start_time < week_end,
         )
     ).all()

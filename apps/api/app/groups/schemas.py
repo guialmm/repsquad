@@ -113,6 +113,8 @@ class WeekOut(BaseModel):
     workouts: int = Field(description="Treinos do grupo todo nesta semana.")
     goal_reached: bool
     streak_weeks: int = Field(
-        description="Semanas seguidas batendo a meta. A semana atual só conta depois de batida."
+        description=(
+            "Semanas seguidas batendo a meta, até 52. A semana atual só conta depois de batida."
+        )
     )
     members: list[MemberWeek]

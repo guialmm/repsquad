@@ -1,4 +1,4 @@
-# 0010. Semana, meta coletiva e sequência do modo turma
+# 0011. Semana, meta coletiva e sequência do modo turma
 
 - **Data:** 2026-12-02
 - **Status:** aceito
@@ -24,6 +24,9 @@ funcionar em semanas de 167 e de 169 horas.
   semana atual só entra depois de bater a meta. Enquanto não bate, ela está "em andamento"
   e não zera a sequência; a contagem começa na semana passada.
 - A sequência é calculada na hora, a partir dos treinos. Nada fica guardado.
+- **Teto de 52 semanas:** a consulta lê só as últimas 52 semanas (contando a atual), então
+  a sequência vai no máximo até 52.
+- Quem apagou a conta sai da lista e deixa de contar, como diz a política de privacidade.
 
 ## Consequências
 
@@ -33,5 +36,6 @@ funcionar em semanas de 167 e de 169 horas.
   uma tabela a mais.
 - Quem entra num grupo leva junto os treinos antigos, o que pode "criar" uma sequência
   na hora. Também é aceitável para um grupo pequeno.
-- A consulta lê todos os treinos dos membros. Com muitos anos de treino, dá para limitar
-  às últimas N semanas.
+- A consulta não cresce com o histórico: no máximo 52 semanas de treinos dos membros
+  (até 50 pessoas por grupo). O lado ruim é que um grupo com mais de um ano de sequência
+  vê "52", e não o número real.
