@@ -31,9 +31,10 @@ rastreamento e **não** vende nem repassa seus dados a ninguém.
 **Relatório de erros:** quando o app ou a API dão erro, um relatório vai para o
 [Sentry](https://sentry.io), um serviço que avisa o time do problema. O relatório tem a
 mensagem e o ponto do código onde o erro aconteceu, o modelo e o sistema do celular, a
-versão do app e qual endereço da API foi chamado. Vai só o modelo do endereço (por
-exemplo, `/exercises/{exercise_id}`), sem os valores que estavam nele nem a parte depois
-do `?` (onde vai, por exemplo, o que você digitou na busca). Quando o erro vem do banco
+versão do app e quais endereços da API foram chamados, sempre sem a parte depois do `?`
+(onde vai, por exemplo, o que você digitou na busca). Do lado da API, vai só o modelo do
+endereço (por exemplo, `/exercises/{exercise_id}`); do lado do app, o endereço pode ter o
+número interno de um registro (por exemplo, `/exercises/42`). Quando o erro vem do banco
 de dados, vai só o tipo do erro, sem a mensagem do banco (ela pode ter os valores
 gravados). Antes de sair, ele passa por um filtro que tira
 **senha, token, e-mail, cookies e esses termos de busca**, e ele **não** leva o seu IP, o
