@@ -1,0 +1,116 @@
+import * as Sentry from "@sentry/react-native";
+
+import { REMOVED, initSentry, scrub, scrubEvent, sentryEnvironment } from "@/monitoring/sentry";
+
+jest.mock("@sentry/react-native", () => ({ init: jest.fn() }));
+
+const EMAIL = "ana@exemplo.com";
+const PASSWORD = "senha-super-secreta";
+const TOKEN = "eyJhbGciOiJIUzI1NiJ9.abc.def";
+const DSN = "https://chave@o0.ingest.sentry.io/0";
+
+describe("filtro de dados pessoais", () => {
+  it("tira senha, token e e-mail em qualquer profundidade", () => {
+    const data = {
+      password: PASSWORD,
+      senha: PASSWORD,
+      access_token: TOKEN,
+      email: EMAIL,
+      nested: [{ new_password: PASSWORD, reps: 8 }],
+      weight_kg: 100,
+    };
+
+    expect(scrub(data)).toEqual({
+      password: REMOVED,
+      senha: REMOVED,
+      access_token: REMOVED,
+      email: REMOVED,
+      nested: [{ new_password: REMOVED, reps: 8 }],
+      weight_kg: 100,
+    });
+  });
+
+  it("tira e-mail e Bearer token do meio de um texto", () => {
+    const cleaned = scrub(`falhou para ${EMAIL} com Authorization: Bearer ${TOKEN}`);
+
+    expect(cleaned).not.toContain(EMAIL);
+    expect(cleaned).not.toContain(TOKEN);
+    expect(cleaned).toContain("falhou para");
+  });
+
+  it("tira headers sensíveis que vêm como pares", () => {
+    const headers = [
+      ["Authorization", `Bearer ${TOKEN}`],
+      ["Cookie", "s=1"],
+      ["Accept", "json"],
+    ];
+
+    expect(scrub(headers)).toEqual([
+      ["Authorization", REMOVED],
+      ["Cookie", REMOVED],
+      ["Accept", "json"],
+    ]);
+  });
+
+  it("no evento, apaga corpo, cookies e deixa só o id do usuário", () => {
+    const event: Sentry.Event = {
+      request: {
+        url: "https://api/auth/login",
+        headers: { Authorization: `Bearer ${TOKEN}`, "User-Agent": "app" },
+        cookies: { session: "abc" },
+        data: { email: EMAIL, password: PASSWORD, name: "Ana" },
+      },
+      user: { id: "42", email: EMAIL, ip_address: "10.0.0.1", username: "ana" },
+      exception: { values: [{ type: "Error", value: `e-mail ${EMAIL} inválido` }] },
+      breadcrumbs: [{ category: "console", message: `login de ${EMAIL}` }],
+    };
+
+    const cleaned = scrubEvent(event);
+
+    expect(cleaned.request?.data).toBeUndefined();
+    expect(cleaned.request?.cookies).toBeUndefined();
+    expect(cleaned.request?.headers).toEqual({ Authorization: REMOVED, "User-Agent": "app" });
+    expect(cleaned.user).toEqual({ id: "42" });
+    const sent = JSON.stringify(cleaned);
+    for (const secret of [EMAIL, PASSWORD, TOKEN]) expect(sent).not.toContain(secret);
+  });
+
+  it("sem id, o usuário sai vazio", () => {
+    expect(scrubEvent({ user: { ip_address: "10.0.0.1" } }).user).toEqual({});
+  });
+
+  it("não mexe em números, nulos e booleanos", () => {
+    expect(scrub({ a: 1, b: null, c: true })).toEqual({ a: 1, b: null, c: true });
+  });
+});
+
+describe("liga e desliga", () => {
+  it("sem DSN, o Sentry não é inicializado", () => {
+    expect(initSentry(undefined)).toBe(false);
+    expect(initSentry("")).toBe(false);
+    expect(Sentry.init).not.toHaveBeenCalled();
+  });
+
+  it("com DSN, liga com o filtro e sem dados pessoais", () => {
+    expect(initSentry(DSN, "dev")).toBe(true);
+
+    expect(Sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dsn: DSN,
+        environment: "dev",
+        beforeSend: scrubEvent,
+        sendDefaultPii: false,
+        attachScreenshot: false,
+        attachViewHierarchy: false,
+      }),
+    );
+  });
+
+  it.each([
+    [undefined, true, "dev"],
+    [undefined, false, "production"],
+    ["staging", false, "staging"],
+  ])("ambiente %s (dev=%s) vira %s", (configured, isDev, expected) => {
+    expect(sentryEnvironment(configured, isDev)).toBe(expected);
+  });
+});

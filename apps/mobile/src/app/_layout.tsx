@@ -6,7 +6,11 @@ import { ApiHealthProvider } from "@/api/health-context";
 import { AuthProvider } from "@/auth/auth-context";
 import { BrandLoading } from "@/components/brand-loading";
 import { ExercisesProvider } from "@/exercises/exercises-context";
+import { initSentry } from "@/monitoring/sentry";
 import { BrandFontContext, headingFontFamily, useTheme } from "@/theme";
+
+// Antes de tudo, para pegar também os erros da abertura. Sem EXPO_PUBLIC_SENTRY_DSN, não faz nada.
+initSentry();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
