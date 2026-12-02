@@ -160,9 +160,10 @@ O script pede a senha dos backups (ou lê da variável `BACKUP_PASSPHRASE`). Ele
 3. restaura numa transação só: se der qualquer erro, nada fica gravado;
    - se algo falhar, o script mostra só a **causa provável** e o código do erro do Postgres
      (SQLSTATE), nunca as mensagens completas, porque elas podem ter dados dos usuários. Para
-     investigar **na sua máquina**, rode de novo com `ERROS_COMPLETOS_EM=/tmp/erros.txt` na
-     frente do comando: as mensagens completas vão para esse arquivo. Apague-o depois e
-     **nunca** use essa variável no GitHub Actions;
+     investigar **na sua máquina**, rode de novo com `ERROS_COMPLETOS_EM=~/repsquad-erros.txt`
+     na frente do comando: as mensagens completas vão para esse arquivo, criado só para
+     você ler (modo 600). Ele precisa ser **novo**: se já existir, o script não grava. Apague-o
+     depois e **nunca** use essa variável no GitHub Actions;
 4. mostra quantas linhas tem cada tabela, a versão das migrações (`alembic_version`) e o
    tempo que levou.
 

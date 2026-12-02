@@ -62,9 +62,17 @@ diagnosticar() {
   [[ $achou == 1 ]] || echo "Causa desconhecida." >&2
   # Na sua máquina, dá para guardar as mensagens completas num arquivo para investigar.
   # Elas podem ter dados pessoais: nunca use isto no GitHub Actions e apague o arquivo depois.
+  # O arquivo precisa ser NOVO: um que já existe mantém as permissões dele (por exemplo
+  # 644, legível por outros usuários da máquina), e um link simbólico grava em outro lugar.
+  # O noclobber (set -C) garante isso também na hora de gravar, e o umask 077 cria com 600.
   if [[ -n "${ERROS_COMPLETOS_EM:-}" ]]; then
-    (umask 077 && cp "$log" "$ERROS_COMPLETOS_EM")
-    echo "Mensagens completas salvas em $ERROS_COMPLETOS_EM (podem ter dados pessoais: apague depois)." >&2
+    if [[ -e "$ERROS_COMPLETOS_EM" || -L "$ERROS_COMPLETOS_EM" ]]; then
+      echo "Não gravei as mensagens completas: $ERROS_COMPLETOS_EM já existe. Use um arquivo novo." >&2
+    elif (umask 077 && set -C && cat "$log" >"$ERROS_COMPLETOS_EM") 2>/dev/null; then
+      echo "Mensagens completas salvas em $ERROS_COMPLETOS_EM (podem ter dados pessoais: apague depois)." >&2
+    else
+      echo "Não deu para gravar as mensagens completas em $ERROS_COMPLETOS_EM." >&2
+    fi
   else
     echo "Para ver as mensagens completas na sua máquina, rode de novo com ERROS_COMPLETOS_EM=<arquivo>." >&2
   fi
