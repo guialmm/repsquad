@@ -1,15 +1,17 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { API_URL } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import ExerciseLibraryScreen from "@/app/(tabs)/exercises";
 import ExerciseDetailScreen from "@/app/exercises/[id]";
+import NewExerciseScreen from "@/app/exercises/new";
+import { ExercisesProvider } from "@/exercises/exercises-context";
 
 import { mockApi } from "./helpers/mock-api";
 
 jest.mock("expo-router", () => ({
-  router: { push: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   Stack: { Screen: () => null },
   useLocalSearchParams: jest.fn(),
 }));
@@ -115,4 +117,73 @@ test("mostra quando a API não encontra o exercício", async () => {
   mockApi({ [filters]: { body: catalog }, "GET /exercises/1": { status: 404 } });
   await render(<ExerciseDetailScreen />);
   expect(await screen.findByText("Exercício não encontrado.")).toBeOnTheScreen();
+});
+
+async function editForm() {
+  await render(<NewExerciseScreen />, { wrapper: ExercisesProvider });
+  await fillForm();
+}
+
+async function fillForm() {
+  await fireEvent.changeText(screen.getByPlaceholderText("Ex.: Supino inclinado no Smith"), "  Meu supino  ");
+  await fireEvent.press(await screen.findByText("Peitoral"));
+  await fireEvent.press(screen.getByText("Barra reta"));
+}
+
+test("salva um exercício com a sessão real e os códigos do catálogo", async () => {
+  jest.mocked(useAuth).mockReturnValue({ ...useAuth(), token: "token-real" });
+  const saved = { ...exercise, id: 2, name: "Meu supino", is_custom: true };
+  let items = [exercise];
+  const fetch = mockApi({
+    [filters]: { body: catalog },
+    [firstPage]: async () => Response.json(exercisePage(items).body),
+    "POST /exercises": async () => {
+      items = [exercise, saved];
+      return Response.json(saved, { status: 201 });
+    },
+  });
+  await render(
+    <>
+      <ExerciseLibraryScreen />
+      <NewExerciseScreen />
+    </>,
+    { wrapper: ExercisesProvider },
+  );
+  await fillForm();
+  await fireEvent.press(screen.getByRole("button", { name: "Salvar exercício" }));
+
+  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  expect(await screen.findByText("Meu supino")).toBeOnTheScreen();
+  const post = fetch.mock.calls.find(([, options]) => options?.method === "POST");
+  expect(post?.[0]).toBe(`${API_URL}/exercises`);
+  expect(new Headers(post?.[1]?.headers).get("Authorization")).toBe("Bearer token-real");
+  expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+    name: "Meu supino", equipment: "barbell", primary_muscles: ["chest"],
+  });
+});
+
+test("preserva o formulário e deixa entrar novamente quando a API recusa a sessão", async () => {
+  const signOut = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
+  jest.mocked(useAuth).mockReturnValue({ ...useAuth(), token: "token-expirado", signOut });
+  mockApi({ [filters]: { body: catalog }, "POST /exercises": { status: 401 } });
+  await editForm();
+  await fireEvent.press(screen.getByRole("button", { name: "Salvar exercício" }));
+  expect(await screen.findByText("Sua sessão expirou. Entre novamente para salvar o exercício.")).toBeOnTheScreen();
+  expect(screen.getByDisplayValue("  Meu supino  ")).toBeOnTheScreen();
+  expect(router.back).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Salvar exercício" })).toBeDisabled();
+  expect(signOut).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Entrar novamente" }));
+
+  await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  expect(router.replace).toHaveBeenCalledWith("/login");
+});
+
+test("pede uma conta conectada ao tentar salvar sem sessão", async () => {
+  const fetch = mockApi({ [filters]: { body: catalog } });
+  await editForm();
+  await fireEvent.press(screen.getByRole("button", { name: "Salvar exercício" }));
+  expect(await screen.findByText("Entre com uma conta conectada à API para salvar o exercício.")).toBeOnTheScreen();
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

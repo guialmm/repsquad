@@ -22,9 +22,6 @@ export const EQUIPMENT_LIST = [
   "Peso corporal",
 ] as const;
 
-export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
-export type Equipment = (typeof EQUIPMENT_LIST)[number];
-
 export type Exercise = {
   id: string;
   name: string;

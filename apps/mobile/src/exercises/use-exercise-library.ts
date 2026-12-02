@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/auth/auth-context";
 
 import { getExercisePage } from "./api";
+import { useExercises } from "./exercises-context";
 import { buildExerciseQueryParams, hasMoreExercises } from "./filters";
 import type { ExerciseFilters } from "./types";
 import { useExerciseCatalog } from "./use-exercise-catalog";
@@ -10,6 +11,7 @@ import { useExerciseCatalog } from "./use-exercise-catalog";
 type Page = Awaited<ReturnType<typeof getExercisePage>>;
 
 export function useExerciseLibrary(filters: ExerciseFilters) {
+  const { revision } = useExercises();
   const { token } = useAuth();
   const [attempt, setAttempt] = useState(0);
   const [pageResult, setPageResult] = useState<{ key: string; data: Page | null }>();
@@ -18,7 +20,7 @@ export function useExerciseLibrary(filters: ExerciseFilters) {
 
   const catalog = useExerciseCatalog(attempt);
   const query = catalog ? buildExerciseQueryParams(filters, catalog).toString() : null;
-  const key = query === null ? null : JSON.stringify([token, attempt, query]);
+  const key = query === null ? null : JSON.stringify([token, revision, attempt, query]);
   const currentPage = pageResult?.key === key ? pageResult : undefined;
   const page = currentPage?.data;
   const status = nextStatus?.key === key ? nextStatus?.state : undefined;
