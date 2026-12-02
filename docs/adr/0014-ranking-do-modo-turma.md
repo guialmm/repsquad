@@ -19,6 +19,8 @@ mesmas funções dos recordes: `best_by_exercise` e `estimated_1rm` (Epley) de
 menor, empate divide a posição (1, 1, 3) e o desempate de exibição é pelo nome.
 
 - Valem as regras dos recordes: aquecimento, carga zero e série sem reps não contam.
+- Só contam treinos já terminados (`end_time` até agora), como na meta semanal (ADR 0011):
+  uma data no futuro não vale marca.
 - A carga é a digitada. Em halteres por lado (`per_side`), é a de um lado só, igual aos
   recordes.
 - Contam os membros atuais, e só exercícios que a pessoa enxerga (da biblioteca ou dela).

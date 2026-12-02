@@ -1,15 +1,25 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+import pytest
+
+from app.groups import router as groups_router
 from app.models import GroupMember, WorkoutExercise, WorkoutSet
 from tests.factories import make_exercise, make_group, make_user, make_workout
 
 WHEN = datetime(2026, 12, 1, 10, tzinfo=UTC)
+# "Agora" fixo, um dia depois dos treinos dos testes.
+NOW = datetime(2026, 12, 2, 10, tzinfo=UTC)
 
 
-def log_sets(db, person, exercise, sets, **workout_data):
+@pytest.fixture(autouse=True)
+def fixed_now(monkeypatch):
+    monkeypatch.setattr(groups_router, "now", lambda: NOW)
+
+
+def log_sets(db, person, exercise, sets, start=WHEN, **workout_data):
     """Grava um treino de `person` com as séries (carga, reps, tipo) no exercício."""
-    workout = make_workout(db, person, WHEN, **workout_data)
+    workout = make_workout(db, person, start, **workout_data)
     entry = WorkoutExercise(workout_id=workout.id, exercise_id=exercise.id, position=0)
     db.add(entry)
     db.flush()
@@ -139,3 +149,26 @@ def test_deleted_accounts_leave_the_ranking(auth_client, db, user):
     entries = auth_client.get(url(group, squat)).json()["entries"]
 
     assert [e["user_id"] for e in entries] == [user.id]
+
+
+def test_workouts_not_finished_yet_stay_out_of_the_ranking(auth_client, db, user):
+    group = make_group(db, user)
+    squat = make_exercise(db)
+    # Terminou exatamente agora: conta.
+    log_sets(db, user, squat, [("100", 1, "normal")], start=NOW - timedelta(hours=1))
+    # Marca mais alta num treino que ainda não terminou (começou há 30 min): fica fora.
+    log_sets(db, user, squat, [("150", 1, "normal")], start=NOW - timedelta(minutes=30))
+    # E noutro com data no futuro: também fica fora.
+    log_sets(db, user, squat, [("200", 1, "normal")], start=NOW + timedelta(days=2))
+
+    entries = auth_client.get(url(group, squat)).json()["entries"]
+
+    assert [e["estimated_1rm_kg"] for e in entries] == ["100.000"]
+
+
+def test_member_with_only_future_workouts_is_not_ranked(auth_client, db, user):
+    group = make_group(db, user)
+    squat = make_exercise(db)
+    log_sets(db, user, squat, [("200", 1, "normal")], start=NOW + timedelta(days=1))
+
+    assert auth_client.get(url(group, squat)).json()["entries"] == []

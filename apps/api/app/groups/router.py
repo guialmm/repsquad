@@ -259,6 +259,7 @@ def group_ranking(
 
     Calculado na hora a partir de todas as séries gravadas, com as mesmas regras dos
     recordes (`app/workouts/records.py`): aquecimento e séries sem carga ou reps não contam.
+    Só valem treinos já terminados: um treino com fim no futuro fica de fora.
     A carga é a digitada; em halteres por lado, é a de um lado só.
     """
     group = find_group(db, group_id, user.id)
@@ -280,6 +281,8 @@ def group_ranking(
             Workout.owner_id.in_([member_id for member_id, _ in members]),
             WorkoutExercise.exercise_id == exercise_id,
             Workout.deleted_at.is_(None),
+            # Como na meta semanal: só treinos já terminados (data no futuro não vale marca).
+            Workout.end_time <= now(),
             WorkoutExercise.deleted_at.is_(None),
             WorkoutSet.deleted_at.is_(None),
         )

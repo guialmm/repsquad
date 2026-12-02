@@ -1472,7 +1472,7 @@
           "modo turma"
         ],
         "summary": "Group Ranking",
-        "description": "Ranking do grupo num exercício, pelo melhor 1RM estimado de cada membro.\n\nCalculado na hora a partir de todas as séries gravadas, com as mesmas regras dos\nrecordes (`app/workouts/records.py`): aquecimento e séries sem carga ou reps não contam.\nA carga é a digitada; em halteres por lado, é a de um lado só.",
+        "description": "Ranking do grupo num exercício, pelo melhor 1RM estimado de cada membro.\n\nCalculado na hora a partir de todas as séries gravadas, com as mesmas regras dos\nrecordes (`app/workouts/records.py`): aquecimento e séries sem carga ou reps não contam.\nSó valem treinos já terminados: um treino com fim no futuro fica de fora.\nA carga é a digitada; em halteres por lado, é a de um lado só.",
         "operationId": "group_ranking_groups__group_id__ranking_get",
         "security": [
           {

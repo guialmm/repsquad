@@ -433,6 +433,7 @@ export interface paths {
          *
          *     Calculado na hora a partir de todas as séries gravadas, com as mesmas regras dos
          *     recordes (`app/workouts/records.py`): aquecimento e séries sem carga ou reps não contam.
+         *     Só valem treinos já terminados: um treino com fim no futuro fica de fora.
          *     A carga é a digitada; em halteres por lado, é a de um lado só.
          */
         get: operations["group_ranking_groups__group_id__ranking_get"];
