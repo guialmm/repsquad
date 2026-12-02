@@ -28,4 +28,5 @@ como é, sem precisar perguntar.
 | [0010](0010-apk-com-eas-build.md) | APK do Android com EAS Build e um perfil por API | aceito |
 | [0011](0011-semana-e-sequencia-do-modo-turma.md) | Semana, meta coletiva e sequência do modo turma | aceito |
 | [0012](0012-sentry-e-logs-em-json.md) | Erros no Sentry e logs da API em JSON, sem dados pessoais | aceito |
+| [0013](0013-backup-semanal-criptografado.md) | Backup semanal criptografado no GitHub Actions | aceito |
 | [0014](0014-ranking-do-modo-turma.md) | Ranking do modo turma calculado a partir das séries | aceito |
