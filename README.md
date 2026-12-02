@@ -115,3 +115,38 @@ Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola s
 - **Workflow vermelho no `/ready`:** o Render não subiu a versão nova, ou ela não alcança o banco (confira o `DATABASE_URL` do serviço). Veja os logs do deploy no painel do Render.
 - **Workflow vermelho em "Qual commit sobe":** alguém rodou o deploy a partir de outra branch, ou o CI da `main` ainda não terminou ou falhou.
 - **Voltar para a versão anterior:** no Render, **Events → Rollback** (o plano grátis guarda os dois últimos deploys). Uma migração já aplicada **não** volta sozinha.
+
+## App no Android (APK)
+
+Quem usa iPhone continua no **Expo Go**. Quem usa Android pode instalar o app de verdade, com um APK gerado pelo [EAS Build](https://docs.expo.dev/build/introduction/) no plano grátis. A configuração está em `apps/mobile/eas.json`, e o porquê de cada perfil, no [ADR 0010](docs/adr/0010-apk-com-eas-build.md).
+
+| Perfil | O que gera | Fala com |
+|---|---|---|
+| `preview` | APK para instalar no celular (**é este que os amigos usam**) | API de produção |
+| `development` | APK **RepSquad (dev)**, para testar um build contra a dev antes de soltar para todo mundo. Tem outro pacote (`com.guialmm.repsquad.dev`): instala ao lado do app normal, sem misturar login nem treinos | API de dev |
+| `production` | AAB, para uma loja no futuro (ainda não usamos) | API de produção |
+
+### Gerar o APK (feito pelo guialmm)
+
+Precisa de uma conta grátis em [expo.dev](https://expo.dev). O login é sempre da própria pessoa. Dentro de `apps/mobile`:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init
+npx eas-cli@latest build -p android --profile preview
+```
+
+- O `init` só é preciso na primeira vez: ele cria o projeto na Expo e grava o `extra.eas.projectId` no `app.json`. Commite essa mudança num PR.
+- Na primeira build, o EAS pergunta se pode **gerar a chave de assinatura do Android**: responda que sim. Ela fica guardada na Expo; não perca a conta, porque um APK assinado com outra chave não instala por cima do antigo.
+- O build roda nos servidores da Expo (no plano grátis pode ficar alguns minutos na fila). No fim aparece um **link** e um QR code da build. O mesmo link fica em expo.dev, na página do projeto, em **Builds**.
+- **Antes de cada build**, confira se toda variável `EXPO_PUBLIC_*` que o app lê (por exemplo, o DSN do Sentry, quando ele entrar) está no `env` do perfil, no `apps/mobile/eas.json`. O `.env` do seu computador **não** vai para o APK: o que faltar no `eas.json` fica vazio no app, sem nenhum aviso.
+- O número da versão que aparece para a pessoa (`1.2.0`) vem do `app.json` e é atualizado pelo Release Please. O número interno do Android (`versionCode`) fica guardado na Expo e sobe sozinho a cada build.
+
+### Instalar no Android
+
+1. Abra no celular o link da build que o guialmm mandou e toque em **Instalar** (ou baixe o `.apk`).
+2. O Android avisa que o arquivo vem de **fonte desconhecida**. Toque em **Configurações** e ative **Permitir desta fonte** para o navegador (ou o app de arquivos) que está abrindo o APK. Depois volte e toque em **Instalar**.
+3. Se o Play Protect avisar que não conhece o app, toque em **Mais detalhes → Instalar mesmo assim**. É esperado: o app não está na Play Store.
+4. Abra o RepSquad. A primeira chamada pode levar ~1 minuto, porque a API grátis dorme.
+
+**Versão nova:** abra o link da build nova e instale por cima. Os dados ficam, porque o APK é assinado com a mesma chave. Não desinstale antes: desinstalar apaga treinos que ainda não foram enviados.

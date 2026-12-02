@@ -1,6 +1,7 @@
 """Todos os models ficam registrados aqui, para o Alembic enxergar as tabelas."""
 
 from app.models.exercise import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
+from app.models.group import Group, GroupMember
 from app.models.login_attempt import LoginAttempt
 from app.models.password_reset import PasswordReset
 from app.models.routine import Routine, RoutineExercise, RoutineFolder, RoutineSet
@@ -12,6 +13,8 @@ __all__ = [
     "ExerciseAlias",
     "ExerciseMuscle",
     "ExerciseTranslation",
+    "Group",
+    "GroupMember",
     "LoginAttempt",
     "PasswordReset",
     "Routine",
