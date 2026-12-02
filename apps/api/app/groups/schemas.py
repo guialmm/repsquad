@@ -26,11 +26,17 @@ GroupName = Annotated[
 # Todo código sorteado tem exatamente este tamanho. Outro tamanho é código mal formado (422),
 # e não um código que não existe (404).
 INVITE_CODE_LENGTH = 8
-# O app pode mandar com espaços e em minúsculas: a API limpa e põe em maiúsculas.
+# Sem 0/O e 1/I/L, que confundem quando alguém dita o código. Um código com eles também é
+# mal formado (422): o sorteio nunca gera.
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+# O app pode mandar com espaços e em minúsculas: a API limpa e põe em maiúsculas ANTES de
+# conferir o tamanho e os caracteres (o BeforeValidator roda primeiro).
 InviteCode = Annotated[
     str,
     StringConstraints(
-        min_length=INVITE_CODE_LENGTH, max_length=INVITE_CODE_LENGTH, pattern="^[A-Z0-9]+$"
+        min_length=INVITE_CODE_LENGTH,
+        max_length=INVITE_CODE_LENGTH,
+        pattern=f"^[{CODE_ALPHABET}]+$",
     ),
     BeforeValidator(lambda code: code.strip().upper() if isinstance(code, str) else code),
 ]
