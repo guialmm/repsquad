@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import type { Exercise } from "@/exercises/types";
 
@@ -14,6 +15,8 @@ import type { KeyValueStorage } from "./storage";
 export type WorkoutStartData =
   | { status: "loading" }
   | { status: "signed-out" }
+  /** A API recusou o login (401/403): nada do cache é mostrado, a pessoa entra de novo. */
+  | { status: "unauthorized" }
   | {
       status: "ready";
       /** `null`: a API falhou e não havia cópia no celular. */
@@ -25,10 +28,19 @@ export type WorkoutStartData =
 
 type Options = { storage?: KeyValueStorage; now?: () => Date };
 
+function isRefusedSession(settled: PromiseSettledResult<unknown>) {
+  return (
+    settled.status === "rejected" &&
+    settled.reason instanceof ApiRequestError &&
+    (settled.reason.status === 401 || settled.reason.status === 403)
+  );
+}
+
 /**
  * O que a tela de começar treino (#12) precisa: a biblioteca e as rotinas da conta, da
  * API quando dá e do cache do celular quando não dá. Uma parte falhar não esconde a outra:
- * sem rotinas no cache, ainda dá para começar um treino vazio com a biblioteca.
+ * sem rotinas no cache, ainda dá para começar um treino vazio com a biblioteca. A exceção
+ * é a API recusar o login em qualquer uma das buscas: aí nada do cache da conta aparece.
  */
 export function useWorkoutStartData(options: Options = {}) {
   const { user, token, isLoading } = useAuth();
@@ -46,6 +58,10 @@ export function useWorkoutStartData(options: Options = {}) {
       loadRoutines(userId, token, controller.signal, loadOptions),
     ]).then(([exercises, routines]) => {
       if (controller.signal.aborted) return;
+      if (isRefusedSession(exercises) || isRefusedSession(routines)) {
+        setResult({ key, data: { status: "unauthorized" } });
+        return;
+      }
       const ok = <T,>(settled: PromiseSettledResult<Cached<T>>) =>
         settled.status === "fulfilled" ? settled.value : null;
       const data = { exercises: ok(exercises), routines: ok(routines) };

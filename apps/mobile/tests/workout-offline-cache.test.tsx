@@ -320,6 +320,45 @@ describe("useWorkoutStartData", () => {
     expect(result.current).toMatchObject({ routines: null, exercises: { fromCache: true } });
   });
 
+  test("recusa de login nas rotinas vale mais que a biblioteca do cache", async () => {
+    const storage = fakeStorage();
+    onlineApi();
+    await loadExerciseLibrary(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    await loadRoutines(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    jest.restoreAllMocks();
+    await saveSession({ token: TOKEN, user: GUI });
+
+    // A biblioteca cai (tempo esgotado: usaria o cache) e as rotinas recebem 401.
+    mockApi({
+      "GET /me": { status: 500, body: {} },
+      "GET /exercises/filters": () =>
+        Promise.reject(new DOMException("tempo esgotado", "AbortError")),
+      "GET /routine-folders": { status: 401, body: { detail: "Não autenticado" } },
+    });
+    const { result } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("unauthorized"));
+    expect(result.current).not.toHaveProperty("exercises");
+  });
+
+  test("só falhas passageiras: ainda entrega o que há no cache", async () => {
+    const storage = fakeStorage();
+    onlineApi();
+    await loadExerciseLibrary(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    jest.restoreAllMocks();
+    await saveSession({ token: TOKEN, user: GUI });
+
+    mockApi({
+      "GET /me": { status: 500, body: {} },
+      "GET /exercises/filters": { status: 503, body: {} },
+      "GET /routine-folders": { status: 503, body: {} },
+    });
+    const { result } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current).toMatchObject({ exercises: { fromCache: true }, routines: null });
+  });
+
   test("sem login, não busca nada", async () => {
     const fetch = mockApiOffline();
     const { result } = await renderHook(() => useWorkoutStartData({ storage: fakeStorage() }), {
