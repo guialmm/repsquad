@@ -30,6 +30,7 @@ class RoutineFolder(TimestampMixin, Base):
 class Routine(TimestampMixin, Base):
     __tablename__ = "routine"
     __table_args__ = (
+        UniqueConstraint("id", "owner_id"),
         CheckConstraint("position >= 0", name="ck_routine_position"),
         ForeignKeyConstraint(
             ["folder_id", "owner_id"], ["routine_folder.id", "routine_folder.owner_id"]
