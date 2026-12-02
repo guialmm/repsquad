@@ -10,7 +10,8 @@ manda a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).
 ## Quem cuida dos seus dados
 
 O time do RepSquad: guialmm, LGvinagre, MarcosBertamini e PedroSouza347 (usuários do
-GitHub). Contato para qualquer assunto de privacidade: **[e-mail de contato]**.
+GitHub). Os pedidos sobre os seus dados são feitos no próprio app: veja
+[Seus direitos e como exercer](#seus-direitos-e-como-exercer).
 
 ## Quais dados guardamos
 
@@ -61,8 +62,8 @@ Ninguém mais. Os seus treinos não são públicos.
 
 ## Por quanto tempo
 
-Enquanto a sua conta existir. Se você pedir para apagar a conta, apagamos os seus dados
-pessoais e os seus treinos. Os contadores de tentativas de login deixam de valer em 15
+Enquanto a sua conta existir. Quando você apaga a conta, os seus dados pessoais e os seus
+treinos são apagados de verdade, e não só escondidos. Os contadores de tentativas de login deixam de valer em 15
 minutos.
 
 ## Seus direitos e como exercer
@@ -74,12 +75,17 @@ Pela LGPD, você pode:
 - **apagar** a sua conta e os seus dados;
 - **tirar o consentimento** a qualquer hora, o que, na prática, é apagar a conta.
 
-Como pedir:
+Como pedir: **pelo próprio app**, na tela **Perfil**, logado na sua conta. Assim só você
+consegue pedir algo sobre os seus dados, sem precisar mandar e-mail nem documento.
 
-- **No app:** as opções "Exportar meus dados" e "Apagar minha conta" estão sendo
-  construídas (issues #59 e #61 do repositório).
-- **Enquanto isso:** mande um e-mail para **[e-mail de contato]** a partir do e-mail da
-  sua conta. Respondemos em até 15 dias.
+- **Exportar meus dados:** baixa um arquivo com tudo o que é seu (conta sem a senha,
+  rotinas, treinos, recordes e grupos).
+- **Apagar minha conta:** pede a senha de novo e apaga a conta e os seus dados **de
+  verdade**, na hora. Você sai dos grupos e some dos rankings.
+
+Essas duas opções estão sendo construídas (issues #59 e #61 do repositório). A edição de
+nome e e-mail no Perfil ainda não existe; até ela chegar, para corrigir esses dados você
+pode apagar a conta e criar outra.
 
 ## Mudanças nesta política
 
