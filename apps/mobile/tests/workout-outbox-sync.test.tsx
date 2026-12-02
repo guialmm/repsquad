@@ -5,8 +5,8 @@
  * A fila fica num mapa em memória (o SQLite não existe no Jest), o envio é um jest.fn
  * e os avisos de "voltou para a tela" e "a internet voltou" são disparados pelo teste.
  */
-import { act, render, screen } from "@testing-library/react-native";
-import type { ReactNode } from "react";
+import { act, render, screen, waitFor } from "@testing-library/react-native";
+import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Text } from "react-native";
 
 import { AuthProvider, useAuth } from "@/auth/auth-context";
@@ -35,14 +35,18 @@ jest.mock("expo-sqlite/kv-store", () => ({ SQLiteStorage: class {} }));
 const GUI = { id: 1, name: "Gui", email: "gui@exemplo.com" };
 const WORKOUT = { client_id: "4f1c0b8e-2d7a-4f3e-9b1a-6c5d4e3f2a10" };
 
-function memoryStore(): OutboxStore<OutboxPayload> {
+/** A fila num mapa em memória. `queued()` lê o que está gravado sem esperar nada. */
+function memoryStore(): OutboxStore<OutboxPayload> & { queued(): unknown[] } {
   const data = new Map<string, string>();
   const storage: KeyValueStorage = {
     getItemAsync: async (key) => data.get(key) ?? null,
     setItemAsync: async (key, value) => void data.set(key, value),
     removeItemAsync: async (key) => data.delete(key),
   };
-  return createOutboxStore(storage);
+  return {
+    ...createOutboxStore(storage),
+    queued: () => JSON.parse(data.get("workout-outbox") ?? "[]") as unknown[],
+  };
 }
 
 /** Gatilhos de mentira: o teste diz quando o app voltou e quando a internet voltou. */
@@ -97,7 +101,10 @@ async function renderApp(options: {
   await screen.findByText(options.loggedIn ? "logado: Gui" : "sem login");
 }
 
-/** Espera as promessas pendentes (leitura e gravação da fila) terminarem. */
+/**
+ * Só para conferir que algo NÃO aconteceu (ex.: nada foi enviado): dá uma folga para as
+ * promessas pendentes. Para o que deve acontecer, os testes usam o `waitFor`.
+ */
 async function settle() {
   await act(async () => {
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
@@ -124,10 +131,9 @@ describe("OutboxProvider", () => {
     const send = jest.fn<Promise<SendResult>, [OutboxPayload, string]>(async () => sent);
 
     await renderApp({ store, send, triggers: fakeTriggers().triggers, loggedIn: true });
-    await settle();
 
+    await waitFor(() => expect(store.queued()).toEqual([]));
     expect(send).toHaveBeenCalledWith(WORKOUT, "token-do-gui");
-    expect(await store.load()).toEqual([]);
   });
 
   test("reenvia quando a internet volta", async () => {
@@ -138,14 +144,12 @@ describe("OutboxProvider", () => {
 
     // Finalizou o treino sem internet: fica na fila.
     await act(() => outbox.add(WORKOUT));
-    await settle();
-    expect(await store.load()).toHaveLength(1);
+    await waitFor(() => expect(store.queued()).toMatchObject([{ attempts: 1 }]));
 
     send.mockImplementation(async () => sent);
     await act(async () => fake.internetCameBack());
-    await settle();
 
-    expect(await store.load()).toEqual([]);
+    await waitFor(() => expect(store.queued()).toEqual([]));
     expect(send).toHaveBeenLastCalledWith(WORKOUT, "token-do-gui");
   });
 
@@ -155,13 +159,44 @@ describe("OutboxProvider", () => {
     const fake = fakeTriggers();
     await renderApp({ store, send, triggers: fake.triggers, loggedIn: true });
     await act(() => outbox.add(WORKOUT));
-    await settle();
+    await waitFor(() => expect(store.queued()).toMatchObject([{ attempts: 1 }]));
 
     send.mockImplementation(async () => sent);
     await act(async () => fake.appCameBack());
-    await settle();
 
-    expect(await store.load()).toEqual([]);
+    await waitFor(() => expect(store.queued()).toEqual([]));
+  });
+
+  test("uma tela pode pôr o treino na fila no próprio useEffect logo depois do login", async () => {
+    // Os efeitos dos filhos rodam antes dos efeitos do provider: a sessão já tem de estar lá.
+    const store = memoryStore();
+    const send = jest.fn<Promise<SendResult>, [OutboxPayload, string]>(async () => offline);
+    mockApi({ "GET /me": { body: GUI } });
+    await saveSession({ token: "token-do-gui", user: GUI });
+    function FinishOnLogin() {
+      const { add } = useOutbox();
+      const { user } = useAuth();
+      const [message, setMessage] = useState("esperando");
+      useEffect(() => {
+        if (!user) return;
+        add(WORKOUT).then(
+          () => setMessage("na fila"),
+          (error: Error) => setMessage(error.message),
+        );
+      }, [user, add]);
+      return <Text>{message}</Text>;
+    }
+
+    await render(
+      <AuthProvider>
+        <OutboxProvider store={store} send={send} triggers={fakeTriggers().triggers}>
+          <FinishOnLogin />
+        </OutboxProvider>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText("na fila")).toBeOnTheScreen();
+    await waitFor(() => expect(store.queued()).toMatchObject([{ ownerId: GUI.id, attempts: 1 }]));
   });
 
   test("não envia nada sem login, nem quando a internet volta", async () => {
@@ -187,7 +222,7 @@ describe("OutboxProvider", () => {
     const fake = fakeTriggers();
     await renderApp({ store, send, triggers: fake.triggers, loggedIn: true });
     await act(() => outbox.add(WORKOUT));
-    await settle();
+    await waitFor(() => expect(store.queued()).toMatchObject([{ attempts: 1 }]));
     send.mockClear();
 
     // O servidor demora (Render acordando) enquanto chegam os dois avisos.
@@ -196,14 +231,13 @@ describe("OutboxProvider", () => {
       fake.internetCameBack();
       fake.appCameBack();
     });
-    await settle();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     await act(async () => fake.internetCameBack());
     await settle();
 
     expect(send).toHaveBeenCalledTimes(1);
     await act(async () => answer(sent));
-    await settle();
-    expect(await store.load()).toEqual([]);
+    await waitFor(() => expect(store.queued()).toEqual([]));
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -218,11 +252,10 @@ describe("OutboxProvider", () => {
     const send = jest.fn<Promise<SendResult>, [OutboxPayload, string]>(async () => sent);
 
     await renderApp({ store: broken, send, triggers: fakeTriggers().triggers, loggedIn: true });
-    await settle();
 
+    await waitFor(() => expect(warn).toHaveBeenCalled());
     expect(await outbox.flush()).toEqual([]);
     expect(send).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalled();
   });
 
   test("useOutbox fora do provider avisa o erro", async () => {

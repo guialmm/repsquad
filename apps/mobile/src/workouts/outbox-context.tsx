@@ -87,11 +87,16 @@ export function OutboxProvider({
     [outbox],
   );
 
-  // Alguém entrou (ou o app abriu já com login): atualiza a sessão e envia o que ficou.
+  // A sessão é atualizada já no render, e não num efeito: os efeitos das telas (filhas)
+  // rodam antes dos efeitos do provider, e um `add` chamado num efeito da tela logo depois
+  // do login veria a sessão antiga. A sessão fica fora do estado do React, então isso não
+  // provoca outro render.
+  session.set(userId !== null && token ? { userId, token } : null);
+
+  // Alguém entrou (ou o app abriu já com login): envia o que ficou na fila.
   useEffect(() => {
-    session.set(userId !== null && token ? { userId, token } : null);
-    if (session.get()) void flush();
-  }, [userId, token, session, flush]);
+    if (userId !== null && token) void flush();
+  }, [userId, token, flush]);
 
   useEffect(() => startOutboxSync(() => void flush(), triggers), [flush, triggers]);
 
