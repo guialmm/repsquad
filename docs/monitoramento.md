@@ -85,7 +85,9 @@ Criar conta, convidar pessoas e mexer nos painéis do Render e do GitHub é semp
 própria pessoa, nunca por uma IA.
 
 1. **Conta:** crie uma conta grátis em [sentry.io](https://sentry.io) (plano Developer)
-   e uma organização, por exemplo `repsquad`. Na hora de escolher onde os dados ficam,
+   e uma organização, por exemplo `repsquad`. O plano grátis tem **um usuário só**: a
+   conta é do Gui, e o resto do time recebe os alertas por um grupo de e-mail (passo 8),
+   sem precisar de vaga. Na hora de escolher onde os dados ficam,
    escolha **Estados Unidos** (é o que a política de privacidade diz).
 2. **Dois projetos**, um para cada lado:
    - **`repsquad-api`**, plataforma **FastAPI**;
@@ -108,16 +110,31 @@ própria pessoa, nunca por uma IA.
 7. **GitHub:** hoje não precisa de nada: o CI roda sem DSN e não envia nada. Quando o APK
    (#20) for ligado ao Sentry, o `EXPO_PUBLIC_SENTRY_DSN` entra no `env` de cada perfil
    do `apps/mobile/eas.json`, como a URL da API (o `.env` não vai para o APK; ver o
-   [ADR 0010](adr/0010-apk-com-eas-build.md)). Se
-   quiser, ligue também a integração do GitHub no Sentry (**Settings → Integrations →
-   GitHub**), que liga cada erro ao commit que estava no ar.
-8. **Alertas por e-mail para o time:** em **Settings → Members**, convide LGvinagre,
-   MarcosBertamini e PedroSouza347 (cada um aceita o convite). Em cada projeto, **Alerts**:
-   confira que existe a regra "**A new issue is created**" mandando e-mail para o time
-   (o Sentry cria uma assim por padrão); se não existir, crie.
+   [ADR 0010](adr/0010-apk-com-eas-build.md)). A integração do GitHub no Sentry (ligar
+   cada erro a um commit) não entra no plano grátis.
+8. **Alertas por e-mail para o time (sem vaga a mais):** o plano grátis não deixa
+   convidar ninguém nem mandar alerta para Discord ou Slack (as integrações são de plano
+   pago). O jeito grátis é o único usuário receber os alertas num **grupo de e-mail**:
+   1. crie um grupo, por exemplo no [Google Groups](https://groups.google.com)
+      (`repsquad-alertas@googlegroups.com`), e adicione os e-mails dos quatro;
+   2. no Sentry, **User Settings → Emails**, acrescente o e-mail do grupo como e-mail
+      secundário. O link de confirmação chega no grupo: confirme;
+   3. ainda em **Emails**, deixe o e-mail do grupo como **principal**. Os alertas passam
+      a ir para ele (o login continua do jeito que o Gui escolheu, por exemplo com o
+      Google ou o GitHub). Se preferir manter o seu e-mail como principal, veja se
+      **User Settings → Notifications** oferece a opção de mandar os avisos de cada
+      projeto para outro e-mail confirmado (a "rota de e-mail") e escolha o do grupo;
+   4. em cada projeto, **Alerts**: confira que existe uma regra para "**A new issue is
+      created**" que avisa por e-mail (se não existir, crie uma com essa condição e a
+      ação de notificar por e-mail).
+   Se o time quiser contas separadas (cada um com o seu login e a sua configuração de
+   avisos), o mais barato é o plano **Team** (US$ 29 por mês em dez/2026, usuários
+   ilimitados). Aí sim: **Settings → Members** e convide LGvinagre, MarcosBertamini e
+   PedroSouza347.
 9. **Teste:** com o DSN no `apps/mobile/.env`, faça o app dar um erro de JavaScript e
    confira que ele aparece no projeto `repsquad-app`, com ambiente `dev`, **sem** e-mail,
-   senha ou token, e que o e-mail de alerta chegou. Para a API, espere o primeiro 500 de
+   senha ou token, e que o e-mail de alerta chegou para **as quatro pessoas** (cada uma
+   confirma no grupo do time). Para a API, espere o primeiro 500 de
    verdade ou rode o teste `uv run pytest tests/test_observability.py` (ele usa um envio
    de mentira, não manda nada).
 10. Marque em "Situação do Sentry" abaixo.
@@ -132,12 +149,13 @@ Cada requisição vira uma linha JSON no log do Render (**Logs** no painel do se
 
 O `path` é o padrão da rota (`/exercises/{exercise_id}`, não `/exercises/42`), ou
 `(rota não encontrada)` num 404 de endereço que não existe. Sem IP, sem query string, sem
-headers e sem corpo. Erros do banco aparecem só com o tipo e a pilha. Para achar a requisição de um erro do
-Sentry, copie a tag `request_id` do erro e busque no log do Render. O app também recebe o
-id no header `X-Request-ID` de toda resposta.
+headers e sem corpo. Erros do banco aparecem só com o tipo e a pilha. Para achar a
+requisição de um erro do Sentry, copie a tag `request_id` do erro e busque no log do
+Render. O app também recebe o id no header `X-Request-ID` de toda resposta, inclusive no
+erro 500 inesperado.
 
 ## Situação do Sentry
 
 - [ ] Conta e os dois projetos criados
 - [ ] `SENTRY_DSN` configurado nos dois serviços do Render
-- [ ] Time convidado e alerta de erro novo por e-mail testado
+- [ ] Grupo de e-mail do time recebendo os alertas e alerta de erro novo testado

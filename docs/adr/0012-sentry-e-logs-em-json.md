@@ -43,8 +43,9 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
      `secret`, `authorization`, `cookie`, `email`, `api_key` ou `query` (a query string);
      tira a query string de todo campo terminado em `url` (inclusive das chamadas à API
      que o app registra antes do erro); apaga e-mails e `Bearer <token>` no meio de textos;
-     apaga o corpo, os cookies e os cabeçalhos da requisição (um cabeçalho de nome
-     qualquer pode levar texto livre); e apaga o usuário inteiro, inclusive o id interno.
+     apaga o corpo, os cookies e os cabeçalhos da requisição, e no app também os
+     cabeçalhos guardados nos rastros das chamadas à API (um cabeçalho de nome qualquer
+     pode levar texto livre); e apaga o usuário inteiro, inclusive o id interno.
      Nenhum dos dois lados manda usuário de propósito (a API desliga a coleta com
      `user_info: False` e o app não chama `Sentry.setUser`); o filtro garante isso mesmo
      se alguém mudar o código.
@@ -70,9 +71,11 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
   `method`, `path` (o padrão da rota, como `/exercises/{exercise_id}`, ou
   `(rota não encontrada)`), `status` e `duration_ms`. Sem IP, sem query string, sem
   headers e sem corpo. Quando há exceção, o log leva o tipo e a pilha; a mensagem passa
-  pelo filtro, e a dos erros do banco não vai. O log de acesso padrão do uvicorn foi desligado. O `request_id` volta no
-  header `X-Request-ID` e vai como tag para o Sentry: do erro no Sentry dá para achar a
-  linha no log do Render.
+  pelo filtro, e a dos erros do banco não vai. O log de acesso padrão do uvicorn foi
+  desligado. O `request_id` volta no header `X-Request-ID` de toda resposta, inclusive no
+  500 inesperado (um tratador de `Exception` monta essa resposta com o id e deixa o erro
+  seguir para o uvicorn e o Sentry), e vai como tag para o Sentry: do erro no Sentry dá
+  para achar a linha no log do Render.
 - **No Expo Go, só erros de JavaScript.** O código do `@sentry/react-native` detecta o Expo
   Go e desliga sozinho o que é nativo (travamentos nativos e guardar o envio para depois,
   sem internet). É o que a issue pede.
@@ -81,6 +84,9 @@ projeto próprio, e passar a API para **logs em JSON** com um id por requisiçã
 
 - O time recebe e-mail quando aparece um erro novo, separado por ambiente, e consegue ligar
   o erro à requisição pelo `request_id`.
+- O plano grátis tem um usuário só e não tem integrações (Discord, Slack, GitHub). O
+  aviso para o time vai por e-mail a um grupo com os quatro, verificado como e-mail da
+  conta (passo a passo no `docs/monitoramento.md`). Contas separadas pedem o plano Team.
 - O Sentry é um serviço a mais nos Estados Unidos que recebe dados do app (mensagem e
   pilha do erro, modelo e sistema do celular, versão do app, padrão da rota chamada). Isso entrou
   na [política de privacidade](../privacidade.md).
