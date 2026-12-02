@@ -7,6 +7,7 @@ import { AuthProvider } from "@/auth/auth-context";
 import { BrandLoading } from "@/components/brand-loading";
 import { ExercisesProvider } from "@/exercises/exercises-context";
 import { BrandFontContext, headingFontFamily, useTheme } from "@/theme";
+import { OutboxProvider } from "@/workouts/outbox-context";
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -26,25 +27,27 @@ function AppNavigator() {
 
   return (
     <AuthProvider>
-      <ApiHealthProvider>
-        <ExercisesProvider>
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              headerStyle: { backgroundColor: "#171717" },
-              headerTintColor: "#FBF8F1",
-              headerTitleStyle: { ...headingStyle, fontSize: 20 },
-              headerShadowVisible: false,
-            }}
-          >
-            <Stack.Screen name="exercises/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="exercises/new" options={{ headerShown: true }} />
-            <Stack.Screen name="history/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="history/exercise/[id]" options={{ headerShown: true }} />
-          </Stack>
-        </ExercisesProvider>
-      </ApiHealthProvider>
+      <OutboxProvider>
+        <ApiHealthProvider>
+          <ExercisesProvider>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                headerStyle: { backgroundColor: "#171717" },
+                headerTintColor: "#FBF8F1",
+                headerTitleStyle: { ...headingStyle, fontSize: 20 },
+                headerShadowVisible: false,
+              }}
+            >
+              <Stack.Screen name="exercises/[id]" options={{ headerShown: true }} />
+              <Stack.Screen name="exercises/new" options={{ headerShown: true }} />
+              <Stack.Screen name="history/[id]" options={{ headerShown: true }} />
+              <Stack.Screen name="history/exercise/[id]" options={{ headerShown: true }} />
+            </Stack>
+          </ExercisesProvider>
+        </ApiHealthProvider>
+      </OutboxProvider>
     </AuthProvider>
   );
 }
