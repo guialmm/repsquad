@@ -7,7 +7,8 @@ import * as Sentry from "@sentry/react-native";
  * - Só liga com EXPO_PUBLIC_SENTRY_DSN no .env. Sem ele, nada é inicializado nem enviado.
  * - No Expo Go, só os erros de JavaScript chegam (travamentos nativos pedem o APK).
  * - Antes de cada envio, `scrubEvent` apaga senha, token, header Authorization, cookies,
- *   e-mail e a query string das URLs (na busca, é o texto que a pessoa digitou). É o mesmo filtro da API (apps/api/app/observability.py).
+ *   e-mail, a query string das URLs (na busca, é o texto que a pessoa digitou), os rastros
+ *   do console e o usuário. É o mesmo filtro da API (apps/api/app/observability.py).
  */
 
 export const REMOVED = "[removido]";
@@ -81,29 +82,38 @@ export function scrub<T>(value: T): T {
 }
 
 /** Filtro `beforeSend` do Sentry: o último passo antes do erro sair do celular. */
+// Rastros do console: `console.log("treino da", nome)` leva texto livre, sem rótulo que o
+// filtro reconheça. Eles nunca saem do celular.
+function isConsoleBreadcrumb(breadcrumb: Sentry.Breadcrumb): boolean {
+  return breadcrumb.category === "console";
+}
+
 export function scrubEvent<T extends Sentry.Event>(event: T): T {
   const cleaned = scrub(event);
+  if (cleaned.breadcrumbs) {
+    cleaned.breadcrumbs = cleaned.breadcrumbs.filter(
+      (crumb) => !isConsoleBreadcrumb(crumb),
+    );
+  }
   if (cleaned.request) {
     // Corpo e cookies nunca saem, nem os campos que não parecem sensíveis.
     delete cleaned.request.data;
     delete cleaned.request.cookies;
   }
-  if (cleaned.user) {
-    // Hoje o app não chama Sentry.setUser, então não vai usuário nenhum. Se um dia chamar,
-    // só o id interno passa (sem e-mail, nome nem IP).
-    cleaned.user = cleaned.user.id === undefined ? {} : { id: cleaned.user.id };
-  }
+  // Nenhum dado da conta sai, nem o id interno (é o que a política de privacidade promete).
+  delete cleaned.user;
   return cleaned;
 }
 
 /**
- * Filtro `beforeBreadcrumb`: limpa cada rastro (chamada à API, mensagem do console) assim
- * que ele é gravado, inclusive a query string da URL da busca (`?q=`). O `scrubEvent` limpa
- * de novo no envio.
+ * Filtro `beforeBreadcrumb`: descarta os rastros do console e limpa os outros (chamadas à
+ * API) assim que são gravados, inclusive a query string da URL da busca (`?q=`). O
+ * `scrubEvent` confere de novo no envio.
  */
 export function scrubBreadcrumb(
   breadcrumb: Sentry.Breadcrumb,
-): Sentry.Breadcrumb {
+): Sentry.Breadcrumb | null {
+  if (isConsoleBreadcrumb(breadcrumb)) return null;
   return scrub(breadcrumb);
 }
 

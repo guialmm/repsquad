@@ -15,6 +15,8 @@ const EMAIL = "ana@exemplo.com";
 const PASSWORD = "senha-super-secreta";
 const TOKEN = "eyJhbGciOiJIUzI1NiJ9.abc.def";
 const DSN = "https://chave@o0.ingest.sentry.io/0";
+// Um nome sem rótulo nenhum, como chegaria num console.log("treino da", nome).
+const PERSONAL = "Beatriz Fictícia";
 
 describe("filtro de dados pessoais", () => {
   it("tira senha, token e e-mail em qualquer profundidade", () => {
@@ -61,7 +63,7 @@ describe("filtro de dados pessoais", () => {
     ]);
   });
 
-  it("no evento, apaga corpo, cookies e deixa só o id do usuário", () => {
+  it("no evento, apaga corpo, cookies e o usuário inteiro, até o id", () => {
     const event: Sentry.Event = {
       request: {
         url: "https://api/auth/login",
@@ -84,7 +86,7 @@ describe("filtro de dados pessoais", () => {
       Authorization: REMOVED,
       "User-Agent": "app",
     });
-    expect(cleaned.user).toEqual({ id: "42" });
+    expect(cleaned.user).toBeUndefined();
     const sent = JSON.stringify(cleaned);
     for (const secret of [EMAIL, PASSWORD, TOKEN])
       expect(sent).not.toContain(secret);
@@ -129,15 +131,48 @@ describe("filtro de dados pessoais", () => {
       },
     };
 
-    expect(scrubBreadcrumb(breadcrumb).data).toEqual({
+    expect(scrubBreadcrumb(breadcrumb)?.data).toEqual({
       method: "GET",
       url: "https://api/exercises",
       status_code: 200,
     });
   });
 
-  it("sem id, o usuário sai vazio", () => {
-    expect(scrubEvent({ user: { ip_address: "10.0.0.1" } }).user).toEqual({});
+  it("descarta o rastro do console na hora de gravar: ele pode ter texto livre", () => {
+    const breadcrumb: Sentry.Breadcrumb = {
+      category: "console",
+      level: "log",
+      message: `treino da ${PERSONAL}`,
+      data: { arguments: ["treino da", PERSONAL] },
+    };
+
+    expect(scrubBreadcrumb(breadcrumb)).toBeNull();
+  });
+
+  it("um valor pessoal no console não chega ao evento, mas os outros rastros ficam", () => {
+    const event: Sentry.Event = {
+      breadcrumbs: [
+        {
+          category: "console",
+          message: `treino da ${PERSONAL}`,
+          data: { arguments: [PERSONAL] },
+        },
+        {
+          category: "fetch",
+          data: { url: "https://api/workouts", status_code: 500 },
+        },
+      ],
+    };
+
+    const cleaned = scrubEvent(event);
+
+    expect(JSON.stringify(cleaned)).not.toContain(PERSONAL);
+    expect(cleaned.breadcrumbs).toEqual([
+      {
+        category: "fetch",
+        data: { url: "https://api/workouts", status_code: 500 },
+      },
+    ]);
   });
 
   it("não mexe em números, nulos e booleanos", () => {
