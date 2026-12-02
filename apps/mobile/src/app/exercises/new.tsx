@@ -17,7 +17,7 @@ type ExerciseCreate = components["schemas"]["ExerciseCreate"];
 
 export default function NewExerciseScreen() {
   const { refreshExercises } = useExercises();
-  const { token, isLoading } = useAuth();
+  const { token, isLoading, signOut } = useAuth();
   const { colors, spacing, fontSize, radius } = useTheme();
 
   const [name, setName] = useState("");
@@ -26,14 +26,30 @@ export default function NewExerciseScreen() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const catalog = useExerciseCatalog(catalogAttempt);
   const [saving, setSaving] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const submitRequest = useRef<AbortController | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => () => submitRequest.current?.abort(), []);
 
+  const saveDisabled = saving || !catalog || isLoading || sessionExpired;
+
+  async function enterAgain() {
+    setSigningOut(true);
+    try {
+      await signOut();
+      router.replace("/login");
+    } catch {
+      setFormError("Não foi possível encerrar a sessão. Tente entrar novamente.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   async function handleSave() {
-    if (submitRequest.current || !catalog || isLoading) return;
+    if (submitRequest.current || !catalog || isLoading || sessionExpired) return;
 
     const trimmed = name.trim();
     if (!trimmed) {
@@ -72,6 +88,7 @@ export default function NewExerciseScreen() {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof ApiRequestError && error.status === 401) {
+        setSessionExpired(true);
         setFormError("Sua sessão expirou. Entre novamente para salvar o exercício.");
       } else if (error instanceof ApiRequestError && error.status === 422) {
         setFormError("Confira os dados do exercício e tente novamente.");
@@ -140,14 +157,22 @@ export default function NewExerciseScreen() {
       )}
 
       {formError ? (
-        <Text style={{ color: colors.danger, fontSize: fontSize.sm, fontWeight: "500" }}>
+        <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: fontSize.sm, fontWeight: "500" }}>
           {formError}
         </Text>
       ) : null}
 
+      {sessionExpired ? (
+        <Pressable accessibilityRole="button" onPress={enterAgain} disabled={signingOut}>
+          <Text style={{ color: colors.primary, fontSize: fontSize.md, fontWeight: "700" }}>
+            Entrar novamente
+          </Text>
+        </Pressable>
+      ) : null}
+
       <Pressable
         accessibilityRole="button"
-        disabled={saving || !catalog || isLoading}
+        disabled={saveDisabled}
         onPress={handleSave}
         style={[
           styles.saveButton,
@@ -155,7 +180,7 @@ export default function NewExerciseScreen() {
             backgroundColor: colors.accent,
             borderRadius: radius.md,
             paddingVertical: spacing.md,
-            opacity: saving || !catalog || isLoading ? 0.6 : 1,
+            opacity: saveDisabled ? 0.6 : 1,
           },
         ]}
       >

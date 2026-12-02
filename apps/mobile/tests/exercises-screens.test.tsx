@@ -11,7 +11,7 @@ import { ExercisesProvider } from "@/exercises/exercises-context";
 import { mockApi } from "./helpers/mock-api";
 
 jest.mock("expo-router", () => ({
-  router: { push: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   Stack: { Screen: () => null },
   useLocalSearchParams: jest.fn(),
 }));
@@ -162,14 +162,22 @@ test("salva um exercício com a sessão real e os códigos do catálogo", async 
   });
 });
 
-test("preserva o formulário quando a API recusa a sessão", async () => {
-  jest.mocked(useAuth).mockReturnValue({ ...useAuth(), token: "token-expirado" });
+test("preserva o formulário e deixa entrar novamente quando a API recusa a sessão", async () => {
+  const signOut = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
+  jest.mocked(useAuth).mockReturnValue({ ...useAuth(), token: "token-expirado", signOut });
   mockApi({ [filters]: { body: catalog }, "POST /exercises": { status: 401 } });
   await editForm();
   await fireEvent.press(screen.getByRole("button", { name: "Salvar exercício" }));
   expect(await screen.findByText("Sua sessão expirou. Entre novamente para salvar o exercício.")).toBeOnTheScreen();
   expect(screen.getByDisplayValue("  Meu supino  ")).toBeOnTheScreen();
   expect(router.back).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Salvar exercício" })).toBeDisabled();
+  expect(signOut).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Entrar novamente" }));
+
+  await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  expect(router.replace).toHaveBeenCalledWith("/login");
 });
 
 test("pede uma conta conectada ao tentar salvar sem sessão", async () => {
