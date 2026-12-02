@@ -4,34 +4,53 @@ Quem não está no grupo recebe 404, para não revelar que o grupo existe.
 """
 
 import secrets
-from datetime import UTC, datetime
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
+from app.groups.ranking import Contender, rank
 from app.groups.schemas import (
     CODE_ALPHABET,
     INVITE_CODE_LENGTH,
     GroupInput,
     GroupOut,
     GroupSummary,
+    GroupUpdate,
     JoinInput,
     MemberOut,
+    MemberWeek,
+    RankingEntryOut,
+    RankingOut,
+    WeekOut,
 )
-from app.models import Group, GroupMember, User
+from app.groups.week import streak, week_bounds, workouts_per_week
+from app.models import Exercise, Group, GroupMember, User, Workout, WorkoutExercise, WorkoutSet
 from app.routines.folders import Db, ResourceId
+from app.workouts.records import SetLog, best_by_exercise
+from app.workouts.stats import week_start
 
 router = APIRouter(prefix="/groups", tags=["modo turma"])
 
 GROUP_NOT_FOUND = "Grupo não encontrado."
+EXERCISE_NOT_FOUND = "Exercício não encontrado."
 CODE_NOT_FOUND = "Código de convite não encontrado."
 GROUP_FULL = "O grupo está cheio."
 CODE_ATTEMPTS = 5
 # A semana e o ranking leem os treinos de todos os membros: um teto evita surpresa.
 MAX_MEMBERS = 50
+# A sequência olha até 1 ano para trás: a consulta não cresce com o histórico.
+STREAK_MAX_WEEKS = 52
+
+
+def now() -> datetime:
+    """Agora, em UTC. Os testes trocam esta função para fixar a data."""
+    return datetime.now(UTC)
 
 
 def new_invite_code() -> str:
@@ -56,8 +75,9 @@ def find_group(db: Session, group_id: int, user_id: int) -> Group:
     return group
 
 
-def _details(db: Session, group: Group) -> GroupOut:
-    members = db.execute(
+def _members(db: Session, group: Group) -> list[tuple[int, str]]:
+    """(id, nome) de quem está no grupo agora, na ordem de entrada."""
+    rows = db.execute(
         select(User.id, User.name)
         .join(GroupMember, GroupMember.user_id == User.id)
         .where(
@@ -68,6 +88,11 @@ def _details(db: Session, group: Group) -> GroupOut:
         )
         .order_by(GroupMember.id)
     ).all()
+    return [(user_id, name) for user_id, name in rows]
+
+
+def _details(db: Session, group: Group) -> GroupOut:
+    members = _members(db, group)
     return GroupOut(
         id=group.id,
         name=group.name,
@@ -162,6 +187,127 @@ def get_group(group_id: ResourceId, db: Db, user: CurrentUser):
     return _details(db, find_group(db, group_id, user.id))
 
 
+@router.patch(
+    "/{group_id}", response_model=GroupOut, responses={404: {"description": GROUP_NOT_FOUND}}
+)
+def update_group(group_id: ResourceId, data: GroupUpdate, db: Db, user: CurrentUser):
+    """Muda o nome ou a meta semanal. A meta nova vale também para a sequência."""
+    group = find_group(db, group_id, user.id)
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(group, field, value)
+    db.flush()
+    result = _details(db, group)
+    db.commit()
+    return result
+
+
+@router.get(
+    "/{group_id}/week", response_model=WeekOut, responses={404: {"description": GROUP_NOT_FOUND}}
+)
+def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
+    """Meta semanal do grupo (segunda a domingo em Brasília) e sequência de semanas.
+
+    Contam os treinos já terminados de quem está no grupo agora, inclusive os de antes de
+    entrar. Treino que ainda não terminou (ou com data no futuro) não conta. A
+    sequência olha no máximo as últimas 52 semanas (contando a atual).
+    """
+    group = find_group(db, group_id, user.id)
+    members = _members(db, group)
+    moment = now()  # uma vez só: a semana e o "já terminou" usam o mesmo relógio
+    current = week_start(moment)
+    _, week_end = week_bounds(current)
+    first_start, _ = week_bounds(current - timedelta(weeks=STREAK_MAX_WEEKS - 1))
+    workouts = db.execute(
+        select(Workout.owner_id, Workout.start_time).where(
+            Workout.owner_id.in_([member_id for member_id, _ in members]),
+            Workout.deleted_at.is_(None),
+            Workout.start_time >= first_start,
+            Workout.start_time < week_end,
+            # Treino com data no futuro (relógio errado, digitação) não adianta a meta.
+            Workout.end_time <= moment,
+        )
+    ).all()
+    per_week = workouts_per_week(start for _, start in workouts)
+    this_week = Counter(owner for owner, start in workouts if week_start(start) == current)
+    done = per_week.get(current, 0)
+    return WeekOut(
+        week_start=current,
+        week_end=current + timedelta(days=6),
+        weekly_goal=group.weekly_goal,
+        workouts=done,
+        goal_reached=done >= group.weekly_goal,
+        streak_weeks=streak(per_week, goal=group.weekly_goal, current_week=current),
+        members=[
+            MemberWeek(user_id=member_id, name=name, workouts=this_week[member_id])
+            for member_id, name in members
+        ],
+    )
+
+
+@router.get(
+    "/{group_id}/ranking",
+    response_model=RankingOut,
+    responses={404: {"description": f"{GROUP_NOT_FOUND} Ou: {EXERCISE_NOT_FOUND}"}},
+)
+def group_ranking(
+    group_id: ResourceId,
+    db: Db,
+    user: CurrentUser,
+    exercise_id: Annotated[int, Query(gt=0, le=2147483647)],
+):
+    """Ranking do grupo num exercício, pelo melhor 1RM estimado de cada membro.
+
+    Calculado na hora a partir de todas as séries gravadas, com as mesmas regras dos
+    recordes (`app/workouts/records.py`): aquecimento e séries sem carga ou reps não contam.
+    Só valem treinos já terminados: um treino com fim no futuro fica de fora.
+    A carga é a digitada; em halteres por lado, é a de um lado só.
+    """
+    group = find_group(db, group_id, user.id)
+    exercise = db.scalar(
+        select(Exercise.id).where(
+            Exercise.id == exercise_id,
+            Exercise.deleted_at.is_(None),
+            or_(Exercise.source_id.is_not(None), Exercise.owner_id == user.id),
+        )
+    )
+    if exercise is None:
+        raise HTTPException(404, EXERCISE_NOT_FOUND)
+    members = _members(db, group)
+    rows = db.execute(
+        select(Workout.owner_id, WorkoutSet.weight_kg, WorkoutSet.reps, WorkoutSet.set_type)
+        .join(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
+        .join(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .where(
+            Workout.owner_id.in_([member_id for member_id, _ in members]),
+            WorkoutExercise.exercise_id == exercise_id,
+            Workout.deleted_at.is_(None),
+            # Como na meta semanal: só treinos já terminados (data no futuro não vale marca).
+            Workout.end_time <= now(),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutSet.deleted_at.is_(None),
+        )
+    ).all()
+    sets_by_member: dict[int, list[SetLog]] = {}
+    for owner_id, weight, reps, set_type in rows:
+        sets_by_member.setdefault(owner_id, []).append(SetLog(exercise_id, weight, reps, set_type))
+    contenders = []
+    for member_id, name in members:
+        bests = best_by_exercise(sets_by_member.get(member_id, [])).get(exercise_id)
+        contenders.append(Contender(member_id, name, bests.estimated_1rm_kg if bests else None))
+    return RankingOut(
+        exercise_id=exercise_id,
+        entries=[
+            RankingEntryOut(
+                position=entry.position,
+                user_id=entry.user_id,
+                name=entry.name,
+                estimated_1rm_kg=entry.estimated_1rm_kg,
+            )
+            for entry in rank(contenders)
+        ],
+    )
+
+
 @router.delete(
     "/{group_id}/members/me",
     status_code=204,
@@ -171,11 +317,11 @@ def leave_group(group_id: ResourceId, db: Db, user: CurrentUser):
     """Sai do grupo. Se era a última pessoa, o grupo é fechado e o código para de valer."""
     group = find_group(db, group_id, user.id)
     db.scalar(select(Group.id).where(Group.id == group.id).with_for_update())
-    now = datetime.now(UTC)
+    left_at = now()
     membership = _membership(db, group.id, user.id)
     if membership is None:  # saiu por outro aparelho enquanto esperava a trava
         raise HTTPException(404, GROUP_NOT_FOUND)
-    membership.deleted_at = now
+    membership.deleted_at = left_at
     db.flush()
     remaining = db.scalar(
         select(func.count())
@@ -183,6 +329,6 @@ def leave_group(group_id: ResourceId, db: Db, user: CurrentUser):
         .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
     )
     if remaining == 0:
-        group.deleted_at = now
+        group.deleted_at = left_at
     db.commit()
     return Response(status_code=204)
