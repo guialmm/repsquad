@@ -8,6 +8,7 @@ import {
   enqueue,
   flush,
   type OutboxItem,
+  type OutboxSession,
   type OutboxStore,
   type SendResult,
 } from "@/workouts/outbox";
@@ -18,9 +19,18 @@ import { mockApi, mockApiOffline } from "./helpers/mock-api";
 type Payload = { client_id: string; name: string };
 
 const NOW = new Date("2026-12-01T10:00:00-03:00");
+const GUI: OutboxSession = { userId: 1, token: "token-do-gui" };
+const LUIZ: OutboxSession = { userId: 2, token: "token-do-luiz" };
 
 function workout(clientId: string): Payload {
   return { client_id: clientId, name: `Treino ${clientId}` };
+}
+
+function queueOf(ids: string[], ownerId = GUI.userId): OutboxItem<Payload>[] {
+  return ids.reduce<OutboxItem<Payload>[]>(
+    (queue, id) => enqueue(queue, workout(id), ownerId, NOW),
+    [],
+  );
 }
 
 function memoryStore(initial: OutboxItem<Payload>[] = []) {
@@ -34,13 +44,23 @@ function memoryStore(initial: OutboxItem<Payload>[] = []) {
   return { store, current: () => saved };
 }
 
+/** Um envio que só responde quando o teste mandar. */
+function pendingSend() {
+  let finish: (result: SendResult) => void = () => {};
+  const promise = new Promise<SendResult>((resolve) => {
+    finish = resolve;
+  });
+  return { promise, finish: (result: SendResult) => finish(result) };
+}
+
 describe("enqueue", () => {
-  test("coloca o treino no fim da fila, esperando envio", () => {
-    const items = enqueue(enqueue([], workout("a"), NOW), workout("b"), NOW);
+  test("coloca o treino no fim da fila, esperando envio, com a conta dona dele", () => {
+    const items = queueOf(["a", "b"]);
 
     expect(items.map((item) => item.clientId)).toEqual(["a", "b"]);
     expect(items[1]).toEqual({
       clientId: "b",
+      ownerId: GUI.userId,
       payload: workout("b"),
       queuedAt: NOW.toISOString(),
       attempts: 0,
@@ -50,9 +70,9 @@ describe("enqueue", () => {
   });
 
   test("o mesmo treino duas vezes não duplica a fila", () => {
-    const once = enqueue([], workout("a"), NOW);
+    const once = queueOf(["a"]);
 
-    expect(enqueue(once, workout("a"), NOW)).toBe(once);
+    expect(enqueue(once, workout("a"), GUI.userId, NOW)).toBe(once);
   });
 });
 
@@ -63,23 +83,37 @@ describe("flush", () => {
       sentOrder.push(payload.client_id);
       return { kind: "sent" };
     };
-    const items = ["a", "b", "c"].reduce<OutboxItem<Payload>[]>(
-      (queue, id) => enqueue(queue, workout(id), NOW),
-      [],
-    );
 
-    const result = await flush(items, send);
+    const result = await flush(queueOf(["a", "b", "c"]), send, GUI);
 
     expect(sentOrder).toEqual(["a", "b", "c"]);
     expect(result.items).toEqual([]);
     expect(result.sent).toEqual(["a", "b", "c"]);
   });
 
+  test("envia com o token da conta dona da fila", async () => {
+    const send = jest.fn(async (): Promise<SendResult> => ({ kind: "sent" }));
+
+    await flush(queueOf(["a"]), send, GUI);
+
+    expect(send).toHaveBeenCalledWith(workout("a"), GUI.token);
+  });
+
+  test("treinos de outra conta ficam guardados e não saem com o token de quem entrou", async () => {
+    const send = jest.fn(async (): Promise<SendResult> => ({ kind: "sent" }));
+    const items = [...queueOf(["do-gui"]), ...queueOf(["do-luiz"], LUIZ.userId)];
+
+    const result = await flush(items, send, LUIZ);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(workout("do-luiz"), LUIZ.token);
+    expect(result.items.map((item) => item.clientId)).toEqual(["do-gui"]);
+  });
+
   test("sem internet, para no primeiro e mantém todos na mesma ordem", async () => {
     const send = jest.fn(async (): Promise<SendResult> => ({ kind: "retry", reason: "offline" }));
-    const items = enqueue(enqueue([], workout("a"), NOW), workout("b"), NOW);
 
-    const result = await flush(items, send);
+    const result = await flush(queueOf(["a", "b"]), send, GUI);
 
     expect(send).toHaveBeenCalledTimes(1);
     expect(result.sent).toEqual([]);
@@ -91,9 +125,8 @@ describe("flush", () => {
   test("treino recusado pela API fica guardado e não trava os próximos", async () => {
     const send = async (payload: Payload): Promise<SendResult> =>
       payload.client_id === "a" ? { kind: "rejected", status: 422 } : { kind: "sent" };
-    const items = enqueue(enqueue([], workout("a"), NOW), workout("b"), NOW);
 
-    const result = await flush(items, send);
+    const result = await flush(queueOf(["a", "b"]), send, GUI);
 
     expect(result.sent).toEqual(["b"]);
     expect(result.items).toHaveLength(1);
@@ -107,10 +140,9 @@ describe("flush", () => {
 
   test("treino recusado não é reenviado sozinho", async () => {
     const send = jest.fn(async (): Promise<SendResult> => ({ kind: "sent" }));
-    const [item] = enqueue([], workout("a"), NOW);
-    const rejected: OutboxItem<Payload> = { ...item, status: "rejected" };
+    const rejected: OutboxItem<Payload> = { ...queueOf(["a"])[0], status: "rejected" };
 
-    const result = await flush([rejected], send);
+    const result = await flush([rejected], send, GUI);
 
     expect(send).not.toHaveBeenCalled();
     expect(result.items).toEqual([rejected]);
@@ -121,7 +153,7 @@ describe("flush", () => {
       throw new Error("quebrou");
     };
 
-    const result = await flush(enqueue([], workout("a"), NOW), send);
+    const result = await flush(queueOf(["a"]), send, GUI);
 
     expect(result.items[0]).toMatchObject({ clientId: "a", attempts: 1, lastError: "quebrou" });
   });
@@ -130,9 +162,9 @@ describe("flush", () => {
 describe("createOutbox", () => {
   test("guarda no celular ao entrar na fila, antes de tentar enviar", async () => {
     const { store, current } = memoryStore();
-    const outbox = createOutbox(store, async () => ({ kind: "retry", reason: "offline" }), () => NOW);
+    const outbox = createOutbox(store, async () => ({ kind: "retry", reason: "offline" }), () => GUI, () => NOW);
 
-    await outbox.add(workout("a"));
+    await outbox.add(workout("a"), GUI.userId);
 
     expect(current().map((item) => item.clientId)).toEqual(["a"]);
   });
@@ -142,10 +174,10 @@ describe("createOutbox", () => {
     let online = false;
     const send = async (): Promise<SendResult> =>
       online ? { kind: "sent" } : { kind: "retry", reason: "offline" };
-    const outbox = createOutbox(store, send, () => NOW);
+    const outbox = createOutbox(store, send, () => GUI, () => NOW);
 
-    await outbox.add(workout("a"));
-    await outbox.add(workout("b"));
+    await outbox.add(workout("a"), GUI.userId);
+    await outbox.add(workout("b"), GUI.userId);
     expect(await outbox.flush()).toEqual([]);
     expect(current()).toHaveLength(2);
 
@@ -154,11 +186,20 @@ describe("createOutbox", () => {
     expect(current()).toEqual([]);
   });
 
-  test("dois envios ao mesmo tempo não mandam o treino duas vezes", async () => {
-    const { store } = memoryStore();
+  test("sem ninguém logado, não envia nada", async () => {
+    const { store, current } = memoryStore(queueOf(["a"]));
     const send = jest.fn(async (): Promise<SendResult> => ({ kind: "sent" }));
-    const outbox = createOutbox(store, send, () => NOW);
-    await store.save(enqueue([], workout("a"), NOW));
+    const outbox = createOutbox(store, send, () => null, () => NOW);
+
+    expect(await outbox.flush()).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+    expect(current()).toHaveLength(1);
+  });
+
+  test("dois envios ao mesmo tempo não mandam o treino duas vezes", async () => {
+    const { store } = memoryStore(queueOf(["a"]));
+    const send = jest.fn(async (): Promise<SendResult> => ({ kind: "sent" }));
+    const outbox = createOutbox(store, send, () => GUI, () => NOW);
 
     const [first, second] = await Promise.all([outbox.flush(), outbox.flush()]);
 
@@ -167,28 +208,44 @@ describe("createOutbox", () => {
     expect(second).toEqual(["a"]);
   });
 
-  test("treino que entra durante um envio não se perde", async () => {
-    const { store, current } = memoryStore();
-    let finishSendingA: (result: SendResult) => void = () => {};
-    const sendingA = new Promise<SendResult>((resolve) => {
-      finishSendingA = resolve;
-    });
-    const send = async (payload: Payload): Promise<SendResult> =>
-      payload.client_id === "a" ? sendingA : { kind: "retry", reason: "offline" };
-    const outbox = createOutbox(store, send, () => NOW);
-    await store.save(enqueue([], workout("a"), NOW));
+  test("treino que entra durante um envio é gravado na hora, sem esperar a rede", async () => {
+    const { store, current } = memoryStore(queueOf(["a"]));
+    const sendingA = pendingSend();
+    const send = jest.fn(async (payload: Payload) =>
+      payload.client_id === "a" ? sendingA.promise : ({ kind: "retry", reason: "offline" } as const),
+    );
+    const outbox = createOutbox(store, send, () => GUI, () => NOW);
 
     const flushing = outbox.flush();
-    const adding = outbox.add(workout("b"));
-    finishSendingA({ kind: "sent" });
-    await Promise.all([flushing, adding]);
+    await outbox.add(workout("b"), GUI.userId);
 
+    // A ainda não respondeu, mas B já está gravado: se o app fechar agora, nada se perde.
+    expect(current().map((item) => item.clientId)).toEqual(["a", "b"]);
+
+    sendingA.finish({ kind: "sent" });
+    await flushing;
+    expect(current().map((item) => item.clientId)).toEqual(["b"]);
+  });
+
+  test("se a conta mudar no meio do envio, os próximos treinos não saem com o token novo", async () => {
+    const { store, current } = memoryStore(queueOf(["a", "b"]));
+    let session: OutboxSession | null = GUI;
+    const send = jest.fn(async (): Promise<SendResult> => {
+      // Enquanto A está a caminho da API, o Gui sai e o Luiz entra no mesmo celular.
+      session = LUIZ;
+      return { kind: "sent" };
+    });
+    const outbox = createOutbox(store, send, () => session, () => NOW);
+
+    expect(await outbox.flush()).toEqual(["a"]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(workout("a"), GUI.token);
     expect(current().map((item) => item.clientId)).toEqual(["b"]);
   });
 
   test("lista o que ainda está na fila", async () => {
-    const { store } = memoryStore(enqueue([], workout("a"), NOW));
-    const outbox = createOutbox(store, async () => ({ kind: "sent" }), () => NOW);
+    const { store } = memoryStore(queueOf(["a"]));
+    const outbox = createOutbox(store, async () => ({ kind: "sent" }), () => GUI, () => NOW);
 
     expect((await outbox.pending()).map((item) => item.clientId)).toEqual(["a"]);
   });
@@ -197,20 +254,20 @@ describe("createOutbox", () => {
 describe("sendWorkout", () => {
   afterEach(() => setAuthToken(null));
 
-  test("201 da API: enviado", async () => {
+  test("201 da API: enviado, com o token recebido e não o da sessão atual", async () => {
     const api = mockApi({ "POST /workouts": { status: 201, body: { id: 1 } } });
-    setAuthToken("token-de-teste");
+    setAuthToken("token-de-outra-conta");
 
-    await expect(sendWorkout(workout("a"))).resolves.toEqual({ kind: "sent" });
+    await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({ kind: "sent" });
     const [, init] = api.mock.calls[0];
     expect(JSON.parse(init?.body as string)).toEqual(workout("a"));
-    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-teste");
+    expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${GUI.token}`);
   });
 
   test("sem internet: tentar de novo depois", async () => {
     mockApiOffline();
 
-    await expect(sendWorkout(workout("a"))).resolves.toEqual({
+    await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({
       kind: "retry",
       reason: "Network request failed",
     });
@@ -219,7 +276,7 @@ describe("sendWorkout", () => {
   test.each([500, 503, 401, 408, 429])("API respondeu %i: tentar de novo depois", async (status) => {
     mockApi({ "POST /workouts": { status, body: { detail: "erro" } } });
 
-    await expect(sendWorkout(workout("a"))).resolves.toEqual({
+    await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({
       kind: "retry",
       reason: `API respondeu ${status}`,
     });
@@ -228,6 +285,6 @@ describe("sendWorkout", () => {
   test.each([400, 404, 422])("API respondeu %i: recusado", async (status) => {
     mockApi({ "POST /workouts": { status, body: { detail: "erro" } } });
 
-    await expect(sendWorkout(workout("a"))).resolves.toEqual({ kind: "rejected", status });
+    await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({ kind: "rejected", status });
   });
 });
