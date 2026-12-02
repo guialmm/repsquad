@@ -28,6 +28,12 @@ services:
         generateValue: true
       - key: JWT_EXPIRE_DAYS
         value: "30"
+      # Relatório de erros. O DSN do projeto da API no Sentry (docs/monitoramento.md).
+      # Sem ele, a API sobe normal e não envia nada.
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: dev
 
   - type: web
     name: repsquad-api
@@ -49,3 +55,7 @@ services:
         generateValue: true
       - key: JWT_EXPIRE_DAYS
         value: "30"
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: production

@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     # Validade do token de acesso. Sem "renovar token" na v1: ao vencer, a pessoa entra de novo.
     jwt_expire_days: int = 30
     cors_origins: list[str] = ["*"]
+    # Relatório de erros (Sentry). Sem DSN, nada é enviado: é o normal na sua máquina.
+    sentry_dsn: str | None = None
+    # Nome do ambiente no Sentry ("dev" ou "production"). Vazio: vem do ENVIRONMENT.
+    sentry_environment: str | None = None
 
     @model_validator(mode="after")
     def refuse_unsafe_defaults_when_hosted(self) -> Self:

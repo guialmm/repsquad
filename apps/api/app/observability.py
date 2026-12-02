@@ -1,0 +1,197 @@
+"""Logs em JSON e relatório de erros (Sentry), sem dados pessoais. Decisão: docs/adr/0010.
+
+- Logs: uma linha JSON por requisição, com id da requisição, método, caminho, status e
+  tempo. Sem IP, sem query string, sem corpo e sem headers.
+- Sentry: só liga quando existe SENTRY_DSN. Antes de cada envio, `scrub_event` apaga
+  senha, token, header Authorization, cookies e e-mail.
+"""
+
+import json
+import logging
+import re
+import sys
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from typing import Any
+
+import sentry_sdk
+from fastapi import Request, Response
+from sentry_sdk.transport import Transport
+
+from app.config import Settings
+
+logger = logging.getLogger("app.requests")
+
+REMOVED = "[removido]"
+# Pedaços de nome de campo que indicam dado sensível (comparados em minúsculas).
+# Cobre password/senha, token/access_token/jwt, authorization, cookie/set-cookie,
+# e-mail, segredos e chaves de API.
+SENSITIVE_KEY_PARTS = (
+    "password",
+    "passwd",
+    "senha",
+    "token",
+    "jwt",
+    "secret",
+    "authorization",
+    "cookie",
+    "email",
+    "e-mail",
+    "api_key",
+    "api-key",
+    "apikey",
+)
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# "Bearer eyJ..." no meio de uma mensagem de erro.
+BEARER_RE = re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]+")
+# Id que o app (ou um proxy) pode mandar. Qualquer outra coisa vira um id novo: assim
+# ninguém injeta texto arbitrário nos logs.
+REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+REQUEST_ID_HEADER = "X-Request-ID"
+
+
+def _is_sensitive_key(key: object) -> bool:
+    name = str(key).lower()
+    return any(part in name for part in SENSITIVE_KEY_PARTS)
+
+
+def scrub(value: Any) -> Any:
+    """Copia `value` trocando dados pessoais por "[removido]", em qualquer profundidade.
+
+    Campo com nome sensível perde o valor inteiro. Em textos soltos, e-mails e
+    "Bearer <token>" também são apagados. Headers chegam do Sentry como lista de pares
+    (["Authorization", "Bearer ..."]); o par é tratado como campo.
+    """
+    if isinstance(value, dict):
+        return {k: REMOVED if _is_sensitive_key(k) else scrub(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        if len(value) == 2 and isinstance(value[0], str) and _is_sensitive_key(value[0]):
+            return [value[0], REMOVED]
+        return [scrub(item) for item in value]
+    if isinstance(value, str):
+        return BEARER_RE.sub(REMOVED, EMAIL_RE.sub(REMOVED, value))
+    return value
+
+
+def scrub_event(event: dict[str, Any], _hint: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Filtro `before_send` do Sentry: o último passo antes do erro sair da API."""
+    event = scrub(event)
+    request = event.get("request")
+    if isinstance(request, dict):
+        # Corpo e cookies nunca saem, nem os campos que não parecem sensíveis.
+        for key in ("cookies", "data"):
+            request.pop(key, None)
+    user = event.get("user")
+    if isinstance(user, dict):
+        # Fica só o id interno (sem e-mail, nome nem IP), para saber se é o mesmo usuário.
+        event["user"] = {"id": user["id"]} if "id" in user else {}
+    return event
+
+
+def sentry_environment(settings: Settings) -> str:
+    """Ambiente que aparece no Sentry: SENTRY_ENVIRONMENT, senão "production" ou "dev"."""
+    if settings.sentry_environment:
+        return settings.sentry_environment
+    return "production" if settings.environment == "production" else "dev"
+
+
+def init_sentry(settings: Settings, transport: Transport | None = None) -> bool:
+    """Liga o Sentry só se houver SENTRY_DSN. Sem ele, nada é inicializado nem enviado."""
+    if not settings.sentry_dsn:
+        return False
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        environment=sentry_environment(settings),
+        release=settings.render_git_commit,
+        before_send=scrub_event,
+        # Só erros: sem medição de desempenho, cabe folgado no plano grátis.
+        traces_sample_rate=0,
+        # Primeira barreira; o scrub_event é a segunda. Sem usuário, sem cookies, sem
+        # corpo e sem variáveis locais (lá podem estar a senha ou o token).
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "stack_frame_variables": False,
+        },
+        transport=transport,
+    )
+    return True
+
+
+class JsonFormatter(logging.Formatter):
+    """Uma linha JSON por log, fácil de filtrar no painel do Render."""
+
+    # Campos extras que os logs da API podem trazer (via `extra=`).
+    EXTRA_FIELDS = ("request_id", "method", "path", "status", "duration_ms")
+
+    def format(self, record: logging.LogRecord) -> str:
+        data: dict[str, Any] = {
+            "time": datetime.fromtimestamp(record.created, UTC).isoformat(),
+            "level": record.levelname.lower(),
+            "logger": record.name,
+            "message": scrub(record.getMessage()),
+        }
+        for field in self.EXTRA_FIELDS:
+            if hasattr(record, field):
+                data[field] = getattr(record, field)
+        if record.exc_info:
+            data["exception"] = scrub(self.formatException(record.exc_info))
+        return json.dumps(data, ensure_ascii=False)
+
+
+def configure_logging(level: int = logging.INFO) -> None:
+    """Todos os logs (os nossos e os do uvicorn) saem em JSON no stdout.
+
+    O log de acesso do uvicorn é desligado: ele grava o IP e a query string, e o
+    `log_requests` abaixo já registra cada requisição, sem eles.
+    """
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers = [handler]
+    root.setLevel(level)
+    for name in ("uvicorn", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers = []
+        uvicorn_logger.propagate = True
+    logging.getLogger("uvicorn.access").disabled = True
+
+
+def request_id_from(request: Request) -> str:
+    incoming = request.headers.get(REQUEST_ID_HEADER, "")
+    return incoming if REQUEST_ID_RE.match(incoming) else uuid.uuid4().hex
+
+
+async def log_requests(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Middleware: dá um id à requisição, mede o tempo e grava uma linha de log.
+
+    O id volta no header X-Request-ID e vai como tag para o Sentry: com ele, dá para achar
+    no log do Render a requisição que deu o erro.
+    """
+    request_id = request_id_from(request)
+    sentry_sdk.set_tag("request_id", request_id)
+    start = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers[REQUEST_ID_HEADER] = request_id
+        return response
+    finally:
+        logger.log(
+            logging.ERROR if status >= 500 else logging.INFO,
+            "requisição",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                # Só o caminho: a query string pode ter o que a pessoa digitou na busca.
+                "path": request.url.path,
+                "status": status,
+                "duration_ms": round((time.perf_counter() - start) * 1000, 1),
+            },
+        )
