@@ -308,6 +308,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Workout
+         * @description Salva o treino terminado, com os exercícios e as séries feitas.
+         *
+         *     Reenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.
+         *     Recordes e devolver o treino já salvo no reenvio entram na #14.
+         */
+        post: operations["finish_workout_workouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -534,6 +557,29 @@ export interface components {
             /** Ids */
             ids: number[];
         };
+        /**
+         * RecordKind
+         * @enum {string}
+         */
+        RecordKind: "max_weight" | "estimated_1rm" | "weight_for_reps";
+        /** RecordOut */
+        RecordOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            kind: components["schemas"]["RecordKind"];
+            /**
+             * Reps
+             * @description Só no recorde de carga por número de repetições.
+             */
+            reps: number | null;
+            /** Value Kg */
+            value_kg: string;
+            /**
+             * Previous Kg
+             * @description Marca anterior; nula na primeira vez.
+             */
+            previous_kg: string | null;
+        };
         /** RegisterRequest */
         RegisterRequest: {
             /** Name */
@@ -703,6 +749,112 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WorkoutExerciseInput */
+        "WorkoutExerciseInput-Input": {
+            /** Exercise Id */
+            exercise_id: number;
+            /**
+             * Load Mode
+             * @description `per_side`: o `weight_kg` das séries é a carga de um lado só (halteres).
+             * @default total
+             * @enum {string}
+             */
+            load_mode: "total" | "per_side";
+            /** Superset Id */
+            superset_id?: number | null;
+            /** Rest Seconds */
+            rest_seconds?: number | null;
+            /**
+             * Sets
+             * @description Só as séries marcadas como feitas, na ordem.
+             */
+            sets?: components["schemas"]["SetInput-Input"][];
+        };
+        /** WorkoutExerciseInput */
+        "WorkoutExerciseInput-Output": {
+            /** Exercise Id */
+            exercise_id: number;
+            /**
+             * Load Mode
+             * @description `per_side`: o `weight_kg` das séries é a carga de um lado só (halteres).
+             * @default total
+             * @enum {string}
+             */
+            load_mode: "total" | "per_side";
+            /** Superset Id */
+            superset_id: number | null;
+            /** Rest Seconds */
+            rest_seconds: number | null;
+            /**
+             * Sets
+             * @description Só as séries marcadas como feitas, na ordem.
+             */
+            sets: components["schemas"]["SetInput-Output"][];
+        };
+        /** WorkoutInput */
+        WorkoutInput: {
+            /**
+             * Client Id
+             * Format: uuid
+             * @description Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14).
+             */
+            client_id: string;
+            /**
+             * Routine Id
+             * @description Rotina de origem; nulo se vazio.
+             */
+            routine_id?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Start Time
+             * Format: date-time
+             * @description Com fuso horário, ex.: 07:30:00-03:00.
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Exercises */
+            exercises?: components["schemas"]["WorkoutExerciseInput-Input"][];
+        };
+        /** WorkoutOut */
+        WorkoutOut: {
+            /**
+             * Client Id
+             * Format: uuid
+             * @description Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14).
+             */
+            client_id: string;
+            /**
+             * Routine Id
+             * @description Rotina de origem; nulo se vazio.
+             */
+            routine_id: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Exercises */
+            exercises: components["schemas"]["WorkoutExerciseInput-Output"][];
+            /** Id */
+            id: number;
+            /**
+             * Records
+             * @description Recordes batidos neste treino. Sempre vazio até a #14 entrar.
+             */
+            records: components["schemas"]["RecordOut"][];
         };
     };
     responses: never;
@@ -1450,6 +1602,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    finish_workout_workouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutOut"];
+                };
+            };
+            /** @description Rotina ou exercício não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Este treino já foi salvo. Mesmo `client_id` de um treino já enviado. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
