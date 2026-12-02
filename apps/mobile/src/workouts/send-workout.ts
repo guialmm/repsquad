@@ -36,7 +36,8 @@ export async function sendWorkout(payload: OutboxPayload, token: string): Promis
       },
       token,
     );
-    if (response.ok) return { kind: "sent" };
+    // 409: a API já tinha salvo este client_id (a resposta do primeiro envio se perdeu).
+    if (response.ok || response.status === 409) return { kind: "sent" };
     if (isRetryable(response.status)) {
       return { kind: "retry", reason: `API respondeu ${response.status}` };
     }

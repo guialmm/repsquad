@@ -302,6 +302,12 @@ describe("sendWorkout", () => {
     });
   });
 
+  test("409: a API já tinha salvo este treino (reenvio), então conta como enviado", async () => {
+    mockApi({ "POST /workouts": { status: 409, body: { detail: "Este treino já foi salvo." } } });
+
+    await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({ kind: "sent" });
+  });
+
   test.each([400, 404, 422])("API respondeu %i: recusado", async (status) => {
     mockApi({ "POST /workouts": { status, body: { detail: "erro" } } });
 
