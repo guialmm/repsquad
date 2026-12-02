@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,14 +13,34 @@ from app.config import settings
 from app.errors import validation_error_without_input
 from app.exercises.router import router as exercises_router
 from app.groups.router import router as groups_router
+from app.observability import (
+    configure_logging,
+    init_sentry,
+    log_requests,
+    server_error_with_request_id,
+)
 from app.routines.folders import router as routine_folders_router
 from app.routines.router import router as routines_router
 from app.routines.templates_router import router as routine_templates_router
 from app.workouts.router import router as workouts_router
 from app.workouts.stats_router import router as stats_router
 
-app = FastAPI(title="RepSquad API")
+# Antes de criar o app: o Sentry precisa estar ligado para acompanhar o FastAPI.
+init_sentry(settings)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Na subida, e não no import: o `fastapi run` configura o log do uvicorn depois de
+    # importar o app, e desfaria o JSON.
+    configure_logging()
+    yield
+
+
+app = FastAPI(title="RepSquad API", lifespan=lifespan)
 app.add_exception_handler(RequestValidationError, validation_error_without_input)
+# O 500 inesperado também devolve o X-Request-ID (app/observability.py).
+app.add_exception_handler(Exception, server_error_with_request_id)
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,6 +48,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Depois do CORS: registrado por último, é o primeiro a ver a requisição e o último a ver
+# a resposta, então mede o tempo inteiro e registra até as respostas do CORS.
+app.middleware("http")(log_requests)
 
 app.include_router(auth_router)
 app.include_router(me_router)

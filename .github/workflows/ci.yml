@@ -115,3 +115,103 @@ jobs:
       - run: uv sync --locked --project apps/api
       - run: npm ci --prefix apps/mobile
       - run: uvx pre-commit==4.7.0 run --all-files
+
+  # Ida e volta do backup (docs/operacao.md): faz o backup criptografado de um banco com
+  # dados, restaura num banco vazio e confere se as tabelas e as contagens batem.
+  backup:
+    name: backup
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: treinos
+          POSTGRES_PASSWORD: treinos
+          POSTGRES_DB: treinos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U treinos -d treinos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://treinos:treinos@localhost:5432/treinos
+      RESTAURADO_URL: postgresql://treinos:treinos@localhost:5432/restaurado
+      BACKUP_PASSPHRASE: senha-de-teste-do-ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --project apps/api
+      # A mesma versão que o workflow de backup usa.
+      - name: Instalar o cliente do Postgres 18
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-18 >/dev/null
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: Banco de origem com dados (migrações, seed e um treino)
+        working-directory: apps/api
+        run: |
+          uv run alembic upgrade head
+          uv run python -m app.seed.exercises --source tests/fixtures/exercises_sample.json --translations tests/fixtures/exercises_pt_br_sample.csv
+          psql "postgresql://treinos:treinos@localhost:5432/treinos" -v ON_ERROR_STOP=1 -q <<'SQL'
+          insert into app_user (email, name, password_hash)
+            values ('marcador-do-backup@example.com', 'Conceição Ávila', 'hash-falso');
+          insert into workout (owner_id, client_id, name, start_time, end_time)
+            select id, gen_random_uuid(), 'Treino de pernas', now() - interval '1 hour', now()
+            from app_user where email = 'marcador-do-backup@example.com';
+          SQL
+      - name: Fazer o backup criptografado
+        run: ORIGEM_DATABASE_URL="$DATABASE_URL" scripts/db/fazer-backup.sh "$RUNNER_TEMP/teste.dump.gpg"
+      - name: O arquivo não pode ter dados legíveis
+        run: |
+          if grep -a -q "marcador-do-backup" "$RUNNER_TEMP/teste.dump.gpg"; then
+            echo "::error::O backup tem dados sem criptografia" && exit 1
+          fi
+      - name: Restaurar num banco vazio
+        run: |
+          psql "postgresql://treinos:treinos@localhost:5432/treinos" -q -c "create database restaurado"
+          DESTINO_DATABASE_URL="$RESTAURADO_URL" scripts/db/restaurar-backup.sh "$RUNNER_TEMP/teste.dump.gpg"
+      - name: Tabelas e contagens iguais nos dois bancos
+        run: |
+          scripts/db/contar-linhas.sh > "$RUNNER_TEMP/origem.txt"
+          DATABASE_URL="$RESTAURADO_URL" scripts/db/contar-linhas.sh > "$RUNNER_TEMP/restaurado.txt"
+          diff "$RUNNER_TEMP/origem.txt" "$RUNNER_TEMP/restaurado.txt"
+          grep -q "^workout|1$" "$RUNNER_TEMP/restaurado.txt"
+          psql "$RESTAURADO_URL" -tA -c "select name from app_user" | grep -q "Conceição Ávila"
+      - name: Restaurar de novo no mesmo banco tem que ser recusado
+        run: |
+          if DESTINO_DATABASE_URL="$RESTAURADO_URL" scripts/db/restaurar-backup.sh "$RUNNER_TEMP/teste.dump.gpg"; then
+            echo "::error::O script aceitou restaurar num banco que não está vazio" && exit 1
+          fi
+      # Tudo ou nada: um backup truncado (download pela metade, disco cheio) não pode
+      # deixar uma restauração parcial no banco de destino.
+      - name: Backup truncado é recusado e o banco continua vazio
+        run: |
+          tamanho=$(wc -c < "$RUNNER_TEMP/teste.dump.gpg")
+          head -c $((tamanho / 2)) "$RUNNER_TEMP/teste.dump.gpg" > "$RUNNER_TEMP/truncado.dump.gpg"
+          psql "postgresql://treinos:treinos@localhost:5432/treinos" -q -c "create database truncado"
+          if DESTINO_DATABASE_URL="postgresql://treinos:treinos@localhost:5432/truncado" scripts/db/restaurar-backup.sh "$RUNNER_TEMP/truncado.dump.gpg"; then
+            echo "::error::O script aceitou um backup truncado" && exit 1
+          fi
+          tabelas=$(psql "postgresql://treinos:treinos@localhost:5432/truncado" -tA -c "select count(*) from pg_class where relnamespace = 'public'::regnamespace")
+          [[ "$tabelas" == "0" ]] || (echo "::error::Sobraram $tabelas objetos de uma restauração parcial" && exit 1)
+      - name: Erro na restauração não mostra valores dos registros
+        run: ADMIN_DATABASE_URL="$DATABASE_URL" scripts/db/testes/erro-sem-dados-pessoais.sh
+      - name: Banco com tabela em outro esquema é recusado
+        run: ADMIN_DATABASE_URL="$DATABASE_URL" scripts/db/testes/destino-com-outro-esquema.sh
+      - name: Arquivo de mensagens completas só novo e com modo 600
+        run: scripts/db/testes/erros-completos-privados.sh
+      - name: Erro no meio do SQL desfaz tudo
+        run: |
+          # Uma sequência com o nome de uma do backup: a verificação de "banco vazio" (que
+          # olha tabelas) deixa passar, e o SQL falha no meio, depois de criar várias tabelas.
+          psql "postgresql://treinos:treinos@localhost:5432/treinos" -q -c "create database meio"
+          psql "postgresql://treinos:treinos@localhost:5432/meio" -q -c "create sequence public.workout_set_id_seq"
+          if DESTINO_DATABASE_URL="postgresql://treinos:treinos@localhost:5432/meio" scripts/db/restaurar-backup.sh "$RUNNER_TEMP/teste.dump.gpg"; then
+            echo "::error::A restauração deveria ter falhado" && exit 1
+          fi
+          tabelas=$(psql "postgresql://treinos:treinos@localhost:5432/meio" -tA -c "select count(*) from pg_tables where schemaname = 'public'")
+          [[ "$tabelas" == "0" ]] || (echo "::error::Sobraram $tabelas tabelas de uma restauração parcial" && exit 1)
