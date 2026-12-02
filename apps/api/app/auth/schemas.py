@@ -40,6 +40,15 @@ class LoginRequest(BaseModel):
     password: Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: Annotated[str, Field(min_length=1, max_length=320)]
+
+
+class ResetPasswordRequest(ForgotPasswordRequest):
+    code: Annotated[str, StringConstraints(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")]
+    password: Password
+
+
 class UserOut(BaseModel):
     """Dados do usuário que podem sair da API (nunca a senha nem o hash)."""
 
