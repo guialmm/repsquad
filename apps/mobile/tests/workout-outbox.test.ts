@@ -14,7 +14,7 @@ import {
 } from "@/workouts/outbox";
 import { sendWorkout } from "@/workouts/send-workout";
 
-import { mockApi, mockApiOffline } from "./helpers/mock-api";
+import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
 type Payload = { client_id: string; name: string };
 
@@ -252,7 +252,10 @@ describe("createOutbox", () => {
 });
 
 describe("sendWorkout", () => {
-  afterEach(() => setAuthToken(null));
+  afterEach(() => {
+    setAuthToken(null);
+    jest.useRealTimers();
+  });
 
   test("201 da API: enviado, com o token recebido e não o da sessão atual", async () => {
     const api = mockApi({ "POST /workouts": { status: 201, body: { id: 1 } } });
@@ -270,6 +273,23 @@ describe("sendWorkout", () => {
     await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({
       kind: "retry",
       reason: "Network request failed",
+    });
+  });
+
+  test("espera o Render acordar (cerca de 1 minuto) antes de desistir", async () => {
+    // Relógio de mentira: o teste "pula" o tempo em vez de esperar de verdade.
+    jest.useFakeTimers();
+    mockApiHanging();
+    const finished = jest.fn();
+
+    sendWorkout(workout("a"), GUI.token).then(finished);
+    await jest.advanceTimersByTimeAsync(75_000);
+    expect(finished).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(15_000);
+    expect(finished).toHaveBeenCalledWith({
+      kind: "retry",
+      reason: "A requisição foi cancelada.",
     });
   });
 
