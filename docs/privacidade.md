@@ -49,13 +49,15 @@ Hoje:
 
 - A sua sessão: o token de acesso (o "crachá" que mantém você logado) e o seu nome e
   e-mail, no armazenamento seguro do sistema (`expo-secure-store`).
-
-Quando o treino sem internet chegar (issue #12), o app também vai guardar no celular o
-treino em andamento, uma cópia das rotinas e da biblioteca de exercícios, e os treinos que
-ainda não foram enviados.
+- Para treinar sem internet (issue #13), num banco local do app (`expo-sqlite`), separado
+  por conta: o treino em andamento, uma cópia das suas rotinas (com as pastas) e da
+  biblioteca de exercícios, e os treinos finalizados que ainda não foram enviados.
 
 Para tirar a sua sessão do celular, use **Perfil → Sair da conta**: ela apaga o token e
-os seus dados de login. Só desinstalar o app não basta em todos os celulares: no iPhone, o
+os seus dados de login. Sair da conta **não apaga** o treino em andamento, as cópias das
+rotinas e da biblioteca nem os treinos ainda não enviados: assim nenhum treino se perde, e
+eles são enviados quando a mesma conta entrar de novo. Outra conta que entrar no mesmo
+celular não vê esses dados. Desinstalar o app apaga esse banco local. Só desinstalar o app não basta em todos os celulares: no iPhone, o
 sistema pode manter o armazenamento seguro mesmo depois de desinstalar, e a sessão volta
 se o app for instalado de novo.
 
