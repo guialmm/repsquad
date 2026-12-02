@@ -34,3 +34,15 @@ para o tamanho do time.
 - O app tem estado local para manter e testar: rascunho, cache e fila. A estratégia de
   testes inclui testes "offline" com modo avião.
 - Sem sincronização entre aparelhos: o rascunho vive só no celular onde o treino começou.
+
+## Como foi implementado (issue #13)
+
+Detalhes que não mudam a decisão, registrados para quem for mexer depois:
+
+- O rascunho e a fila ficam no `expo-sqlite` (`expo-sqlite/kv-store`, um banco
+  "chave → texto"), separados por conta.
+- O reenvio sozinho usa o `expo-network`, que vem no Expo Go: a fila é enviada quando o
+  app abre ou alguém entra, quando o app volta para a tela (`AppState`) e quando a
+  internet volta. Dois avisos ao mesmo tempo viram um envio só.
+- Sem tarefa em segundo plano (`expo-background-task`): com o app fechado nada é enviado,
+  e a fila sai na próxima vez que o app abrir. É mais simples e funciona no Expo Go.
