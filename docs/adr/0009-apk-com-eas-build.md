@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-02
 - **Status:** aceito
-- **PR:** #N (issue #20)
+- **PR:** #130 (issue #20)
 
 ## Contexto
 
