@@ -153,7 +153,10 @@ DESTINO_DATABASE_URL="postgresql://treinos:treinos@localhost:5432/restauracao" s
 
 O script pede a senha dos backups (ou lê da variável `BACKUP_PASSPHRASE`). Ele:
 
-1. confere que o banco de destino está vazio;
+1. confere que o banco de destino está vazio: nenhuma tabela em nenhum esquema, fora os do
+   próprio Postgres. Se recusar, a mensagem mostra até 5 tabelas que já existem, para você
+   reconhecer o banco. Se for uma tabela criada pelo Neon numa branch nova (por exemplo, do
+   Neon Auth), use outro banco vazio da branch ou desligue esse recurso nela;
 2. descriptografa o backup **inteiro** para um arquivo temporário (apagado no fim) e confere
    que ele está completo. Se o arquivo estiver truncado ou a senha estiver errada, para
    aqui, sem tocar no banco;

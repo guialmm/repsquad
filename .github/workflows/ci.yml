@@ -200,6 +200,8 @@ jobs:
           [[ "$tabelas" == "0" ]] || (echo "::error::Sobraram $tabelas objetos de uma restauração parcial" && exit 1)
       - name: Erro na restauração não mostra valores dos registros
         run: ADMIN_DATABASE_URL="$DATABASE_URL" scripts/db/testes/erro-sem-dados-pessoais.sh
+      - name: Banco com tabela em outro esquema é recusado
+        run: ADMIN_DATABASE_URL="$DATABASE_URL" scripts/db/testes/destino-com-outro-esquema.sh
       - name: Arquivo de mensagens completas só novo e com modo 600
         run: scripts/db/testes/erros-completos-privados.sh
       - name: Erro no meio do SQL desfaz tudo

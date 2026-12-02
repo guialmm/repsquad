@@ -5,8 +5,9 @@
 #   DESTINO_DATABASE_URL=postgresql://... BACKUP_PASSPHRASE=... \
 #     scripts/db/restaurar-backup.sh repsquad-2026-12-02.dump.gpg
 #
-# Por segurança, o script se recusa a restaurar num banco que já tem tabelas: assim um
-# engano no DESTINO_DATABASE_URL não mistura dados nem sobrescreve a produção.
+# Por segurança, o script se recusa a restaurar num banco que já tem tabelas, em qualquer
+# esquema (não só no public): assim um engano no DESTINO_DATABASE_URL não mistura dados
+# nem sobrescreve a produção.
 # A restauração é tudo ou nada (uma transação só): se der erro no meio, o banco de
 # destino fica vazio como estava.
 set -euo pipefail
@@ -32,15 +33,31 @@ sql="$pasta_temp/restauracao.sql"
 trap 'rm -rf "$GNUPGHOME" "$log_erros" "$pasta_temp"' EXIT
 
 echo "1/3 Conferindo se o banco de destino está vazio..."
+# Conta as tabelas (comuns, particionadas e externas) de TODOS os esquemas de usuário, e
+# não só do public: um banco de outro app, com o public vazio, também não está vazio.
+# Ficam de fora só os esquemas do próprio Postgres. Os nomes não são dados pessoais, então
+# mostramos até 5 deles para a pessoa reconhecer o banco.
 if ! tabelas=$(pg_ferramenta psql "$url" --no-psqlrc --quiet --tuples-only --no-align \
-  --set=VERBOSITY=sqlstate \
-  --command="select count(*) from pg_tables where schemaname = 'public'" 2>"$log_erros"); then
+  --set=VERBOSITY=sqlstate 2>"$log_erros" <<'SQL'
+select format('%I.%I', n.nspname, c.relname)
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where c.relkind in ('r', 'p', 'f')
+  and n.nspname not in ('pg_catalog', 'information_schema')
+  and n.nspname not like 'pg\_toast%'
+  and n.nspname not like 'pg\_temp\_%'
+order by 1;
+SQL
+); then
   echo "Não deu para conectar no banco de destino." >&2
   diagnosticar "$log_erros" "psql=1"
   exit 1
 fi
-[[ "$tabelas" == "0" ]] ||
-  erro "o banco de destino já tem $tabelas tabela(s). Use um banco novo e vazio (veja docs/operacao.md)."
+if [[ -n "$tabelas" ]]; then
+  quantas=$(printf '%s\n' "$tabelas" | wc -l | tr -d ' ')
+  exemplos=$(printf '%s\n' "$tabelas" | head -n 5 | paste -s -d ' ' -)
+  erro "o banco de destino já tem $quantas tabela(s), por exemplo: $exemplos. Use um banco novo e vazio (veja docs/operacao.md)."
+fi
 
 echo "2/3 Descriptografando e conferindo o backup inteiro..."
 inicio=$(date +%s)
