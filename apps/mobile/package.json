@@ -74,6 +74,7 @@
       "src/auth/**/*.{ts,tsx}",
       "src/exercises/**/*.{ts,tsx}",
       "src/history/**/*.{ts,tsx}",
+      "src/workouts/**/*.{ts,tsx}",
       "src/theme-colors.ts",
       "!**/*.d.ts",
       "!**/types.ts",
