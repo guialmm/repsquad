@@ -1,16 +1,17 @@
 import { Redirect, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Share, Text, View } from "react-native";
+import { Share, View } from "react-native";
 
 import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 import { useTheme } from "@/theme";
 
 import { getGroup, getGroupWeek, leaveGroup, type Group, type GroupWeek } from "./api";
 import { GroupRanking } from "./ranking";
 import { goalProgress, streakText, weekRange, workoutsText } from "./week";
+import { Text } from "@/components/text";
 
 type Loaded = { group: Group; week: GroupWeek };
 type Result = { revision: number; data: Loaded | "missing" | "failed" };
@@ -86,7 +87,7 @@ function AccountGroup({ id, token }: { id: number; token: string }) {
   const { group, week } = data;
   return (
     <RoutinePage>
-      <FlyerHeading title={group.name} subtitle={`Semana de ${weekRange(week.week_start, week.week_end)}`} />
+      <ScreenHeader title={group.name} subtitle={`Semana de ${weekRange(week.week_start, week.week_end)}`} />
       <WeekCard week={week} />
       <GroupRanking groupId={group.id} token={token} />
       <RoutineCard>

@@ -1,6 +1,7 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 
-import { useTheme } from "@/theme";
+import { fontFor, useFontsReady, useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 type AuthFieldProps = TextInputProps & {
   label: string;
@@ -9,6 +10,7 @@ type AuthFieldProps = TextInputProps & {
 
 export function AuthField({ label, error, ...inputProps }: AuthFieldProps) {
   const { colors, spacing, fontSize, radius } = useTheme();
+  const fontsReady = useFontsReady();
 
   return (
     <View style={styles.wrapper}>
@@ -20,8 +22,10 @@ export function AuthField({ label, error, ...inputProps }: AuthFieldProps) {
           styles.input,
           {
             backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : colors.border,
-            borderRadius: radius.md,
+            borderColor: error ? colors.danger : colors.controlBorder,
+            minHeight: 50,
+            ...fontFor("500", fontsReady),
+            borderRadius: radius.sm + 2,
             color: colors.text,
             fontSize: fontSize.md,
             paddingHorizontal: spacing.md,
@@ -42,7 +46,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontWeight: "600",
+    fontWeight: "500",
   },
   input: {
     borderWidth: 1,

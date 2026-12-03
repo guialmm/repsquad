@@ -1,8 +1,8 @@
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { historyPath, useHistoryRequest } from "@/history/api";
 import { loadProgress } from "@/history/progress-api";
 import { formatVolumeKg } from "@/history/formatters";
@@ -10,6 +10,7 @@ import { HistoryStatus } from "@/history/status";
 import type { LoadMode } from "@/history/types";
 import { RoutineButton } from "@/routines/ui";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 const CHART_MAX_HEIGHT = 120;
 const LOAD_LABELS: Record<LoadMode, string> = { total: "Carga total", per_side: "Carga por lado" };
@@ -45,7 +46,7 @@ export default function ExerciseProgressScreen() {
       contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
     >
       <Stack.Screen options={{ title: "Evolução" }} />
-      <FlyerHeading title={exerciseName} compact />
+      <ScreenHeader title={exerciseName} compact />
       {modes.length > 1 ? (
         <View style={{ flexDirection: "row", gap: spacing.sm }}>
           {modes.map((option) => (
@@ -179,7 +180,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   card: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   chartArea: {
     flexGrow: 1,

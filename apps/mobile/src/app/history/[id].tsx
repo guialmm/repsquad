@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router, Stack, useLocalSearchParams } from "expo-router";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import {
   calculateEstimated1RM,
   calculateVolumeLoadKg,
@@ -16,9 +16,7 @@ import { historyPath, loadWorkout, useHistoryRequest } from "@/history/api";
 import { HistoryStatus } from "@/history/status";
 import type { WorkoutExerciseItem } from "@/history/types";
 import { useTheme } from "@/theme";
-import { darkColors, lightColors } from "@/theme-colors";
-
-const workoutCollage = require("../../../assets/images/workout-collage.png");
+import { Text } from "@/components/text";
 
 export default function WorkoutDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,7 +45,7 @@ export default function WorkoutDetailScreen() {
       contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
     >
       <Stack.Screen options={{ title: "Treino registrado" }} />
-      <FlyerHeading title={workout.title} subtitle={formatWorkoutDate(workout.startedAt)} compact />
+      <ScreenHeader title={workout.title} subtitle={formatWorkoutDate(workout.startedAt)} compact />
 
       <View
         style={[
@@ -55,7 +53,7 @@ export default function WorkoutDetailScreen() {
           {
             backgroundColor: colors.surface,
             borderColor: colors.border,
-            borderRadius: radius.md,
+            borderRadius: radius.lg,
             padding: spacing.md,
             gap: spacing.sm,
           },
@@ -91,94 +89,86 @@ export default function WorkoutDetailScreen() {
 }
 
 function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
-  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
+  const { colors, spacing, fontSize, radius } = useTheme();
   const { load, setsAndReps } = formatExerciseStats(exercise.sets);
   const volumeKg = calculateVolumeLoadKg(exercise.sets, exercise.loadMultiplier);
-  const { surface, text, textMuted, border } = lightColors;
   const hasRecord = exercise.sets.some((set) => set.isPr);
+  const muted = { color: colors.textMuted, fontSize: fontSize.xs };
 
   return (
-    <View style={[styles.exerciseCard, { borderRadius: radius.md, padding: spacing.md }]}>
-      <Image
-        accessible={false}
-        source={workoutCollage}
-        resizeMode="cover"
-        style={styles.collage}
-      />
+    <View
+      style={[
+        styles.exerciseCard,
+        { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, gap: spacing.sm + 4 },
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push(`/history/exercise/${exercise.exerciseId}`)}
-        style={[styles.exerciseHeader, { backgroundColor: lightColors.surfaceAlt }]}
+        style={[styles.exerciseHeader, { paddingHorizontal: spacing.md }]}
       >
-        <Text style={[styles.exerciseTitle, headingStyle, { color: text, fontSize: fontSize.xl }]}>
+        <Text style={[styles.exerciseTitle, { color: colors.primary, fontSize: fontSize.md + 1 }]}>
           {exercise.exerciseName}
         </Text>
-        <Ionicons name="stats-chart-outline" size={18} color={text} />
+        <Ionicons name="stats-chart-outline" size={18} color={colors.textMuted} />
       </Pressable>
 
-      <View style={{ backgroundColor: surface, padding: spacing.md, gap: spacing.md }}>
-        <View style={styles.metrics}>
-          <View style={styles.metric}>
-            <Text style={[headingStyle, { color: text, fontSize: fontSize.title }]}>{load}</Text>
-            <Text style={[styles.caption, { color: textMuted, fontSize: fontSize.xs }]}>Carga</Text>
-          </View>
-          <View style={[styles.metric, styles.secondMetric, { borderColor: border }]}>
-            <Text style={[headingStyle, { color: text, fontSize: fontSize.title }]}>
-              {setsAndReps}
-            </Text>
-            <Text style={[styles.caption, { color: textMuted, fontSize: fontSize.xs }]}>
-              Séries × repetições
-            </Text>
-          </View>
-        </View>
+      <View style={[styles.metrics, { paddingHorizontal: spacing.md }]}>
+        <Metric label="Carga" value={load} />
+        <Metric label="Séries × repetições" value={setsAndReps} />
+        <Metric label="Volume do exercício" value={formatVolumeKg(volumeKg)} />
+      </View>
 
-        <View style={[styles.volumeRow, { backgroundColor: lightColors.surfaceAlt }]}>
-          <Text style={[styles.caption, { color: textMuted, fontSize: fontSize.xs }]}>
-            Volume do exercício
-          </Text>
-          <Text style={[headingStyle, styles.volumeValue, { color: text, fontSize: fontSize.lg }]}>
-            {formatVolumeKg(volumeKg)}
-          </Text>
+      {hasRecord ? (
+        <View style={[styles.recordRow, { marginHorizontal: spacing.md }]}>
+          <Ionicons name="trophy" size={14} color={colors.warning} />
+          <Text style={{ color: colors.warning, fontSize: fontSize.sm, fontWeight: "600" }}>Novo recorde</Text>
         </View>
+      ) : null}
 
-        <View style={[styles.tableHeader, { borderBottomColor: border }]}>
-          <Text style={[styles.colSet, { color: textMuted, fontSize: fontSize.xs }]}>Série</Text>
-          <Text style={[styles.colVal, { color: textMuted, fontSize: fontSize.xs }]}>Carga</Text>
-          <Text style={[styles.colVal, { color: textMuted, fontSize: fontSize.xs }]}>Reps</Text>
-          <Text style={[styles.colVal, { color: textMuted, fontSize: fontSize.xs }]}>1RM est.</Text>
+      <View>
+        <View style={[styles.tableRow, { paddingHorizontal: spacing.md }]}>
+          <Text style={[styles.colSet, muted]}>SÉRIE</Text>
+          <Text style={[styles.colVal, muted]}>CARGA</Text>
+          <Text style={[styles.colVal, muted]}>REPS</Text>
+          <Text style={[styles.colVal, muted]}>1RM EST.</Text>
         </View>
-        {exercise.sets.map((set) => (
-          <View key={set.id} style={styles.tableRow}>
-            <View style={styles.colSetRow}>
-              <Text style={{ color: text, fontSize: fontSize.sm }}>{set.setNumber}</Text>
-              {set.isPr ? (
-                <Text style={[styles.prBadge, { backgroundColor: colors.accent, color: colors.accentText }]}>
-                  PR
-                </Text>
-              ) : null}
+        {exercise.sets.map((set, index) => (
+          <View
+            key={set.id}
+            style={[
+              styles.tableRow,
+              { paddingHorizontal: spacing.md, backgroundColor: index % 2 === 0 ? colors.surfaceAlt : "transparent" },
+            ]}
+          >
+            <View
+              style={styles.colSetRow}
+              accessible
+              accessibilityLabel={`Série ${set.setNumber}${set.isPr ? ", recorde" : ""}`}
+            >
+              <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>{set.setNumber}</Text>
+              {set.isPr ? <Ionicons name="trophy" size={14} color={colors.warning} /> : null}
             </View>
-            <Text style={[styles.colVal, { color: text, fontSize: fontSize.sm }]}>
+            <Text style={[styles.colVal, { color: colors.text, fontSize: fontSize.sm }]}>
               {set.weightKg == null ? "—" : formatVolumeKg(set.weightKg)}
             </Text>
-            <Text style={[styles.colVal, { color: text, fontSize: fontSize.sm }]}>{set.reps ?? "—"}</Text>
-            <Text style={[styles.colVal, { color: textMuted, fontSize: fontSize.sm }]}>
+            <Text style={[styles.colVal, { color: colors.text, fontSize: fontSize.sm }]}>{set.reps ?? "—"}</Text>
+            <Text style={[styles.colVal, { color: colors.textMuted, fontSize: fontSize.sm }]}>
               {set.weightKg && set.reps ? formatVolumeKg(calculateEstimated1RM(set.weightKg, set.reps)) : "—"}
             </Text>
           </View>
         ))}
       </View>
+    </View>
+  );
+}
 
-      {hasRecord ? (
-        <Text
-          style={[
-            styles.recordSticker,
-            headingStyle,
-            { backgroundColor: colors.accent, color: colors.accentText, fontSize: fontSize.lg },
-          ]}
-        >
-          Novo recorde
-        </Text>
-      ) : null}
+function Metric({ label, value }: { label: string; value: string }) {
+  const { colors, fontSize } = useTheme();
+  return (
+    <View style={styles.metric}>
+      <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>{label}</Text>
+      <Text style={{ color: colors.text, fontSize: fontSize.md, fontWeight: "700" }}>{value}</Text>
     </View>
   );
 }
@@ -188,7 +178,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   summaryCard: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   summaryRow: {
     flexDirection: "row",
@@ -201,89 +191,51 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   exerciseCard: {
-    backgroundColor: darkColors.background,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+    paddingBottom: 8,
     overflow: "hidden",
-  },
-  collage: {
-    position: "absolute",
-    top: 0,
-    width: "100%",
-    height: 96,
   },
   exerciseHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    padding: 12,
-    transform: [{ rotate: "-1deg" }],
-    zIndex: 1,
   },
   exerciseTitle: {
     flex: 1,
-    textTransform: "uppercase",
+    fontWeight: "600",
   },
   metrics: {
     flexDirection: "row",
+    gap: 12,
   },
   metric: {
     flex: 1,
-    paddingHorizontal: 4,
-    alignItems: "center",
-    justifyContent: "center",
+    gap: 2,
   },
-  secondMetric: {
-    borderLeftWidth: 1,
-  },
-  caption: {
-    textAlign: "center",
-    textTransform: "uppercase",
-  },
-  volumeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  volumeValue: {
-    fontVariant: ["tabular-nums"],
-  },
-  recordSticker: {
-    alignSelf: "center",
-    marginTop: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    textTransform: "uppercase",
-    transform: [{ rotate: "-4deg" }],
-  },
-  tableHeader: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    paddingBottom: 6,
-  },
-  tableRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 4,
-  },
-  colSet: {
-    width: 60,
-  },
-  colSetRow: {
-    width: 60,
+  recordRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 36,
+  },
+  colSet: {
+    width: 56,
+  },
+  colSetRow: {
+    width: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
   colVal: {
     flex: 1,
     textAlign: "right",
-  },
-  prBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    fontVariant: ["tabular-nums"],
   },
 });

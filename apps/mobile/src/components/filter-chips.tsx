@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable, ScrollView, StyleSheet } from "react-native";
 
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 type FilterChipsProps<T extends string> = {
   options: readonly T[];
@@ -31,18 +32,18 @@ export function FilterChips<T extends string>({
           style={[
             styles.chip,
             {
-              backgroundColor: selected === null ? colors.accent : colors.surface,
-              borderColor: selected === null ? colors.accentText : colors.border,
-              borderRadius: radius.sm,
+              backgroundColor: selected === null ? colors.text : colors.surface,
+              borderColor: selected === null ? colors.text : colors.border,
+              borderRadius: radius.full,
               paddingHorizontal: spacing.md,
-              paddingVertical: spacing.xs + 2,
+              paddingVertical: spacing.sm,
             },
           ]}
         >
           <Text
             style={{
-              color: selected === null ? colors.accentText : colors.text,
-              fontSize: fontSize.xs,
+              color: selected === null ? colors.background : colors.text,
+              fontSize: fontSize.sm,
               fontWeight: "600",
             }}
           >
@@ -61,18 +62,18 @@ export function FilterChips<T extends string>({
             style={[
               styles.chip,
               {
-                backgroundColor: active ? colors.accent : colors.surface,
-                borderColor: active ? colors.accentText : colors.border,
-                borderRadius: radius.sm,
+                backgroundColor: active ? colors.text : colors.surface,
+                borderColor: active ? colors.text : colors.border,
+                borderRadius: radius.full,
                 paddingHorizontal: spacing.md,
-                paddingVertical: spacing.xs + 2,
+                paddingVertical: spacing.sm,
               },
             ]}
           >
             <Text
               style={{
-                color: active ? colors.accentText : colors.text,
-                fontSize: fontSize.xs,
+                color: active ? colors.background : colors.text,
+                fontSize: fontSize.sm,
                 fontWeight: "600",
               }}
             >

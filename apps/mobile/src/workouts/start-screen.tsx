@@ -3,7 +3,7 @@ import { useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/auth/auth-context";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import type { Exercise } from "@/exercises/types";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 
@@ -22,7 +22,7 @@ export function WorkoutStartScreen() {
   if (user && token) return <WorkoutStart key={user.id} ownerId={user.id} token={token} />;
   return (
     <RoutinePage>
-      <FlyerHeading title="Treino" />
+      <ScreenHeader title="Treino" />
       <RoutineText>{isLoading ? "Carregando…" : "Entre na sua conta para começar."}</RoutineText>
     </RoutinePage>
   );
@@ -128,7 +128,7 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
 
   return (
     <RoutinePage>
-      <FlyerHeading title={draft ? "Treino em andamento" : "Treino"} />
+      <ScreenHeader title={draft ? "Treino em andamento" : "Treino"} />
       {error && <RoutineText alert>{error}</RoutineText>}
       {draft === undefined && (error ? (
         <RoutineButton label="Tentar novamente" onPress={() => {

@@ -2,11 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { useExerciseDetail } from "@/exercises/use-exercise-detail";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,7 +45,7 @@ export default function ExerciseDetailScreen() {
       contentContainerStyle={[styles.container, { padding: spacing.lg, gap: spacing.lg }]}
     >
       <Stack.Screen options={{ title: "Exercício" }} />
-      <FlyerHeading title={exercise.name} subtitle={exercise.equipment} compact />
+      <ScreenHeader title={exercise.name} subtitle={exercise.equipment} compact />
 
       {imageUrl && imageUrl !== failedImage ? (
         <Image
@@ -77,8 +78,8 @@ export default function ExerciseDetailScreen() {
           style={[
             styles.badge,
             {
-              backgroundColor: colors.accent,
-              color: colors.accentText,
+              backgroundColor: colors.surfaceAlt,
+              color: colors.text,
               fontSize: fontSize.xs,
               paddingHorizontal: spacing.sm,
               paddingVertical: 4,
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   imagePlaceholder: {
     width: "100%",
     height: 160,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
@@ -172,6 +173,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   card: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
 });
