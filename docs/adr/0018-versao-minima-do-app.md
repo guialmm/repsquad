@@ -44,5 +44,6 @@ Detalhes:
   painel do Render, nos dois serviços, e entra no changelog (regra no `AGENTS.md`).
 - Quem estiver com o app velho fica parado até instalar o APK novo. Por isso só subimos
   a versão mínima quando o app antigo realmente quebraria, nunca "por garantia".
-- O 426 sai de um middleware, então não aparece no `openapi.json`. O formato está
-  descrito aqui e no `app/app_version.py`.
+- O 426 sai de um middleware, que o FastAPI não põe no OpenAPI sozinho. O
+  `app/app_version.py` acrescenta o 426 (corpo `UpdateRequired`) em toda rota, menos
+  `/health` e `/ready`, para os tipos gerados do app conhecerem a resposta.

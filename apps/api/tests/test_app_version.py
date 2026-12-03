@@ -146,3 +146,25 @@ def test_without_a_minimum_every_version_works(monkeypatch, auth_client):
     monkeypatch.setattr(settings, "min_app_version", None)
 
     assert auth_client.get("/me", headers={"X-App-Version": "0.0.1"}).status_code == 200
+
+
+# OpenAPI: o app gera os tipos a partir dele, então o 426 precisa estar documentado.
+
+
+def test_openapi_documents_the_426_with_its_body():
+    schema = app.openapi()
+
+    response = schema["paths"]["/me"]["get"]["responses"]["426"]
+    ref = response["content"]["application/json"]["schema"]["$ref"]
+    assert ref == "#/components/schemas/UpdateRequired"
+    body = schema["components"]["schemas"]["UpdateRequired"]
+    assert set(body["required"]) == {"detail", "min_version"}
+
+
+def test_openapi_puts_the_426_on_every_route_except_health_and_ready():
+    paths = app.openapi()["paths"]
+
+    for path, item in paths.items():
+        for method, operation in item.items():
+            expected = path not in {"/health", "/ready"}
+            assert ("426" in operation["responses"]) is expected, f"{method.upper()} {path}"
