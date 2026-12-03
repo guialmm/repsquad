@@ -37,14 +37,17 @@ export function RestTimer({ rest, onAdjust, onSkip }: {
     };
   }, [running]);
 
-  const remaining = secondsLeft(rest.endsAt, now);
+  // Com o descanso anterior já concluído, o relógio parou num instante antigo: nunca contamos antes do início.
+  const remaining = secondsLeft(rest.endsAt, Math.max(now, rest.startedAt));
   const time = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
   const { colors, radius } = useTheme();
-  // Referência da barra: a duração do descanso atual. Os ajustes de +15 s só aumentam a referência.
-  const [base, setBase] = useState(() => ({ startedAt: rest.startedAt, total: Math.max(1, remaining) }));
-  if (base.startedAt !== rest.startedAt) setBase({ startedAt: rest.startedAt, total: Math.max(1, remaining) });
-  const total = base.startedAt === rest.startedAt ? base.total : remaining;
-  const progress = Math.min(1, remaining / Math.max(total, remaining, 1));
+  // Referência da barra: a duração do descanso atual (fim − início). O +15 s só aumenta a referência.
+  const duration = Math.max(1, secondsLeft(rest.endsAt, rest.startedAt));
+  const [base, setBase] = useState({ startedAt: rest.startedAt, total: duration });
+  const current = base.startedAt === rest.startedAt ? base.total : duration;
+  const total = Math.max(current, remaining);
+  if (base.startedAt !== rest.startedAt || base.total !== total) setBase({ startedAt: rest.startedAt, total });
+  const progress = Math.min(1, remaining / total);
 
   return (
     <View

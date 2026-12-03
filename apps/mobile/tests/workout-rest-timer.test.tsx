@@ -59,6 +59,29 @@ test("a barra volta cheia quando começa outro descanso", async () => {
   }
 });
 
+test("a barra volta cheia quando o descanso anterior já tinha terminado", async () => {
+  jest.useFakeTimers();
+  try {
+    const props = { onAdjust: jest.fn(), onSkip: jest.fn() };
+    const progress = () => screen.getByRole("progressbar").props.accessibilityValue.now;
+    const first = { exercise: "Supino", endsAt: Date.now() + 180_000, startedAt: Date.now() };
+    const { rerender } = await render(<RestTimer rest={first} {...props} />);
+    await act(() => jest.advanceTimersByTime(181_000));
+    expect(screen.getByText("Descanso concluído")).toBeOnTheScreen();
+
+    // "Descanso concluído" fica na tela por 2 min, sem tocar em Ok, e só então vem a próxima série.
+    await act(() => jest.advanceTimersByTime(120_000));
+    await rerender(<RestTimer rest={{ exercise: "Remada", endsAt: Date.now() + 60_000, startedAt: Date.now() }} {...props} />);
+    expect(progress()).toBe(100);
+    expect(screen.getByText("1:00")).toBeOnTheScreen();
+
+    await act(() => jest.advanceTimersByTime(30_000));
+    expect(progress()).toBe(50);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test("agenda só o prazo mais recente e cancela o aviso ao pular", async () => {
   const deadline = Date.now() + 100_000;
   void syncRestNotification(deadline - 15_000);
