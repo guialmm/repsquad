@@ -2367,6 +2367,77 @@
       }
     },
     "/workouts/{workout_id}": {
+      "delete": {
+        "tags": [
+          "treinos"
+        ],
+        "summary": "Delete Workout",
+        "description": "Apaga o treino (exclusão lógica). Some do histórico, das estatísticas e do ranking, e\nos recordes dos exercícios dele são recalculados sem ele.",
+        "operationId": "delete_workout_workouts__workout_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Treino não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "treinos"

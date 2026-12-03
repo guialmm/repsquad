@@ -9,6 +9,8 @@
  * passa um `OutboxStore` (o SQLite entra no próximo PR) e uma função `send`.
  */
 
+import { errorMessage } from "@/format";
+
 /** Todo treino da fila tem um `client_id` gerado no celular: reenviar não duplica na API. */
 export type OutboxPayload = { client_id: string; routine_id?: number | null; name?: string };
 
@@ -77,6 +79,11 @@ export function canRetryWithoutRoutine(item: OutboxItem<OutboxPayload>): boolean
 }
 
 /** O próximo treino da conta que pode ser enviado, na ordem em que entrou na fila. */
+/** Texto guardado na fila quando a API responde com erro sem um `detail` conhecido. */
+export function apiStatusMessage(status: number): string {
+  return `API respondeu ${status}`;
+}
+
 function nextToSend<T extends OutboxPayload>(items: OutboxItem<T>[], ownerId: number) {
   return items.find((item) => item.status === "pending" && item.ownerId === ownerId);
 }
@@ -94,7 +101,7 @@ function applyResult<T extends OutboxPayload>(
     if (item.clientId !== clientId) return item;
     const attempts = item.attempts + 1;
     return result.kind === "rejected"
-      ? { ...item, attempts, status: "rejected", lastError: result.detail ?? `API respondeu ${result.status}` }
+      ? { ...item, attempts, status: "rejected", lastError: result.detail ?? apiStatusMessage(result.status) }
       : { ...item, attempts, lastError: result.reason };
   });
 }
@@ -103,7 +110,7 @@ async function trySend<T>(send: SendWorkout<T>, payload: T, token: string): Prom
   try {
     return await send(payload, token);
   } catch (error) {
-    return { kind: "retry", reason: error instanceof Error ? error.message : String(error) };
+    return { kind: "retry", reason: errorMessage(error) };
   }
 }
 

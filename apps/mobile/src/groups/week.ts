@@ -1,4 +1,5 @@
 /** Textos da meta semanal e da sequência do grupo (GET /groups/{id}/week). */
+import { countLabel } from "@/format";
 
 function dayMonth(isoDate: string): string {
   const [, month, day] = isoDate.split("-");
@@ -11,7 +12,7 @@ export function weekRange(start: string, end: string): string {
 }
 
 export function workoutsText(count: number): string {
-  return `${count} ${count === 1 ? "treino" : "treinos"}`;
+  return countLabel(count, "treino", "treinos");
 }
 
 export function streakText(weeks: number): string {

@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 export function HistoryStatus({ message, retry }: { message?: string; retry?: () => void }) {
   const { colors, spacing, fontSize } = useTheme();

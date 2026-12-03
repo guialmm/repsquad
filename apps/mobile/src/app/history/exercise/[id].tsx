@@ -1,8 +1,9 @@
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
+import { countLabel } from "@/format";
 import { historyPath, useHistoryRequest } from "@/history/api";
 import { loadProgress } from "@/history/progress-api";
 import { formatVolumeKg } from "@/history/formatters";
@@ -10,6 +11,7 @@ import { HistoryStatus } from "@/history/status";
 import type { LoadMode } from "@/history/types";
 import { RoutineButton } from "@/routines/ui";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 const CHART_MAX_HEIGHT = 120;
 const LOAD_LABELS: Record<LoadMode, string> = { total: "Carga total", per_side: "Carga por lado" };
@@ -45,7 +47,7 @@ export default function ExerciseProgressScreen() {
       contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
     >
       <Stack.Screen options={{ title: "Evolução" }} />
-      <FlyerHeading title={exerciseName} compact />
+      <ScreenHeader title={exerciseName} compact />
       {modes.length > 1 ? (
         <View style={{ flexDirection: "row", gap: spacing.sm }}>
           {modes.map((option) => (
@@ -125,7 +127,7 @@ export default function ExerciseProgressScreen() {
         {repRecords.map((record) => (
           <View key={record.reps} style={styles.recordRow}>
             <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>
-              {record.reps} {record.reps === 1 ? "rep" : "reps"}
+              {countLabel(record.reps, "rep", "reps")}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>{record.dateLabel}</Text>
             <Text style={{ color: colors.primary, fontSize: fontSize.sm, fontWeight: "700" }}>
@@ -179,7 +181,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   card: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   chartArea: {
     flexGrow: 1,

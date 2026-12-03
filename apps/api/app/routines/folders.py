@@ -1,13 +1,14 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
-from app.db import get_session
+from app.db import Db
+from app.ids import ResourceId
 from app.models import RoutineFolder, User
 from app.routines.ordering import (
     ORDER_NOT_FOUND,
@@ -21,8 +22,6 @@ router = APIRouter(prefix="/routine-folders", tags=["pastas de rotinas"])
 
 FOLDER_NOT_FOUND = "Pasta não encontrada."
 NOT_FOUND = {404: {"description": FOLDER_NOT_FOUND}}
-Db = Annotated[Session, Depends(get_session)]
-ResourceId = Annotated[int, Field(gt=0, le=2147483647)]
 
 
 def reject_nul(name: str) -> str:

@@ -1,40 +1,24 @@
-import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { useTheme } from "@/theme";
 
-const launchArt = require("../../assets/images/brand-launch.jpg");
+import { BrandMark } from "./screen-header";
 
 export function BrandLoading() {
   const { colors, spacing } = useTheme();
 
   return (
-    <View style={styles.container}>
-      <Image
-        accessible={false}
-        source={launchArt}
-        resizeMode="cover"
-        style={styles.art}
-      />
+    <View style={[styles.container, { backgroundColor: colors.background, gap: spacing.lg }]}>
+      <BrandMark size={44} />
       <ActivityIndicator
         accessibilityLabel="Carregando o RepSquad"
         accessibilityRole="progressbar"
-        color={colors.accent}
-        style={{ marginBottom: spacing.xl }}
+        color={colors.primary}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  art: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-  },
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    backgroundColor: "#171717",
-  },
+  container: { flex: 1, alignItems: "center", justifyContent: "center" },
 });

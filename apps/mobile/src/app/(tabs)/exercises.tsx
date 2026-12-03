@@ -1,20 +1,22 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { FilterChips } from "@/components/filter-chips";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { filterExercises, getFilterGroups } from "@/exercises/filters";
 import { SAMPLE_EXERCISES } from "@/exercises/sample-data";
 import { EQUIPMENT_LIST, MUSCLE_GROUPS } from "@/exercises/types";
+import { countLabel } from "@/format";
 import { useExerciseLibrary } from "@/exercises/use-exercise-library";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
 export default function ExercisesScreen() {
-  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
+  const { colors, spacing, fontSize, radius } = useTheme();
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -49,18 +51,18 @@ export default function ExercisesScreen() {
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
+        contentContainerStyle={[styles.list, { padding: spacing.md }]}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={[styles.controls, { gap: spacing.sm }]}>
-            <FlyerHeading title="Exercícios" />
+            <ScreenHeader title="Exercícios" />
             <View style={[styles.searchRow, { gap: spacing.sm }]}>
               <View
                 style={[
                   styles.searchBox,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.border,
+                    borderColor: colors.controlBorder,
                     borderRadius: radius.md,
                     paddingHorizontal: spacing.sm + 4,
                   },
@@ -89,14 +91,14 @@ export default function ExercisesScreen() {
                 style={[
                   styles.newButton,
                   {
-                    backgroundColor: colors.accent,
+                    backgroundColor: colors.primary,
                     borderRadius: radius.md,
                     paddingHorizontal: spacing.md,
                   },
                 ]}
               >
-                <Ionicons name="add" size={20} color={colors.accentText} />
-                <Text style={[styles.newButtonText, { color: colors.accentText, fontSize: fontSize.sm }]}>
+                <Ionicons name="add" size={20} color={colors.primaryText} />
+                <Text style={[styles.newButtonText, { color: colors.primaryText, fontSize: fontSize.sm }]}>
                   Novo
                 </Text>
               </Pressable>
@@ -118,7 +120,7 @@ export default function ExercisesScreen() {
             {hasActiveFilters ? (
               <View style={styles.filterStatusRow}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
-                  {library.loading ? "Buscando…" : `${total} ${total === 1 ? "exercício" : "exercícios"}`}
+                  {library.loading ? "Buscando…" : countLabel(total, "exercício", "exercícios")}
                 </Text>
                 <Pressable onPress={clearFilters} hitSlop={8}>
                   <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontWeight: "700" }}>
@@ -182,23 +184,28 @@ export default function ExercisesScreen() {
             ) : null}
           </View>
         )}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <Pressable
             onPress={() => router.push({ pathname: "/exercises/[id]", params: { id: item.id } })}
-            style={[
+            style={({ pressed }) => [
               styles.card,
               {
-                backgroundColor: colors.surface,
+                // Uma lista só, com divisórias: os cantos arredondam só no primeiro e no último.
+                backgroundColor: pressed ? colors.surfaceAlt : colors.surface,
                 borderColor: colors.border,
-                borderLeftColor: colors.primary,
-                borderRadius: radius.md,
-                padding: spacing.md,
+                borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
+                borderTopLeftRadius: index === 0 ? radius.lg : 0,
+                borderTopRightRadius: index === 0 ? radius.lg : 0,
+                borderBottomLeftRadius: index === items.length - 1 ? radius.lg : 0,
+                borderBottomRightRadius: index === items.length - 1 ? radius.lg : 0,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm + 6,
               },
             ]}
           >
             <View style={styles.cardBody}>
               <View style={styles.cardHeader}>
-                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
+                <Text style={{ color: colors.text, fontSize: fontSize.md, fontWeight: "600" }}>
                   {item.name}
                 </Text>
                 {item.isCustom ? (
@@ -236,7 +243,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   controls: {
-    paddingBottom: 8,
+    paddingBottom: 16,
   },
   searchRow: {
     flexDirection: "row",
@@ -273,8 +280,7 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   card: {
-    borderWidth: 1,
-    borderLeftWidth: 3,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

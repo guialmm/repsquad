@@ -1,13 +1,14 @@
-import { Redirect, router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/api/client";
-import { useAuth } from "@/auth/auth-context";
+import { useReloadable } from "@/api/use-reloadable";
 import { AuthField } from "@/components/auth-field";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { RequireAccount } from "@/components/require-account";
+import { ScreenHeader } from "@/components/screen-header";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 
-import { createGroup, joinGroup, listGroups, type Group, type GroupSummary } from "./api";
+import { createGroup, joinGroup, listGroups, type Group } from "./api";
 import {
   DEFAULT_WEEKLY_GOAL, GROUP_NAME_MAX_LENGTH, isValidInviteCode, normalizeInviteCode,
   parseWeeklyGoal,
@@ -16,10 +17,11 @@ import {
 type Form = "create" | "join" | null;
 
 export function GroupsHome() {
-  const { token, isLoading } = useAuth();
-  if (isLoading) return <RoutinePage><RoutineText>Carregando grupos…</RoutineText></RoutinePage>;
-  // A rota fica fora das abas: sem login, vai para o login como as abas fazem.
-  return token ? <AccountGroups key={token} token={token} /> : <Redirect href="/login" />;
+  return (
+    <RequireAccount loading="Carregando grupos…">
+      {(token) => <AccountGroups key={token} token={token} />}
+    </RequireAccount>
+  );
 }
 
 function joinErrorMessage(error: unknown) {
@@ -31,31 +33,22 @@ function joinErrorMessage(error: unknown) {
 }
 
 function AccountGroups({ token }: { token: string }) {
-  const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<{ revision: number; groups: GroupSummary[] | null }>();
   const [form, setForm] = useState<Form>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mutation = useRef<AbortController | null>(null);
-  const groups = result?.revision === revision ? result.groups : undefined;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    listGroups(token, controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setResult({ revision, groups: data }); },
-      () => { if (!controller.signal.aborted) setResult({ revision, groups: null }); },
-    );
-    return () => controller.abort();
-  }, [token, revision]);
+  const { data: groups, reload } = useReloadable(
+    useCallback((signal: AbortSignal) => listGroups(token, signal), [token]),
+  );
 
   useEffect(() => () => mutation.current?.abort(), []);
 
   // Ao voltar do detalhe (ex.: depois de sair do grupo), a lista pode ter mudado.
   const focusedOnce = useRef(false);
   useFocusEffect(useCallback(() => {
-    if (focusedOnce.current) setRevision((value) => value + 1);
+    if (focusedOnce.current) reload();
     focusedOnce.current = true;
-  }, []));
+  }, [reload]));
 
   function open(next: Form) {
     if (mutation.current) return;
@@ -85,12 +78,12 @@ function AccountGroups({ token }: { token: string }) {
 
   return (
     <RoutinePage>
-      <FlyerHeading title="Modo turma" subtitle="Treine junto: meta da semana e ranking do grupo." />
+      <ScreenHeader title="Modo turma" subtitle="Treine junto: meta da semana e ranking do grupo." />
       {groups === undefined ? <RoutineText>Carregando grupos…</RoutineText> : null}
       {groups === null ? (
         <>
           <RoutineText alert>Não foi possível carregar os grupos.</RoutineText>
-          <RoutineButton label="Tentar novamente" onPress={() => setRevision((value) => value + 1)} />
+          <RoutineButton label="Tentar novamente" onPress={reload} />
         </>
       ) : null}
       {groups ? (

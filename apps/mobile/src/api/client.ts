@@ -1,3 +1,5 @@
+import appJson from "../../app.json";
+
 import type { components, paths } from "./schema";
 
 /**
@@ -8,6 +10,14 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000
 
 const HEALTH_TIMEOUT_MS = 10_000;
 const AUTH_TIMEOUT_MS = 15_000;
+
+/**
+ * O app manda a própria versão (`expo.version` do app.json, que o Release Please atualiza)
+ * em todo pedido. Com ela, a API responde 426 a quem está abaixo do MIN_APP_VERSION e pede
+ * para atualizar (ADR 0018).
+ */
+export const APP_VERSION_HEADER = "X-App-Version";
+const APP_VERSION: string = appJson.expo.version;
 
 let authToken: string | null = null;
 
@@ -21,6 +31,7 @@ export async function apiFetch(
   token: string | null = authToken,
 ): Promise<Response> {
   const headers = new Headers(init.headers);
+  headers.set(APP_VERSION_HEADER, APP_VERSION);
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }

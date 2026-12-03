@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { Modal, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ComponentProps } from "react";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiRequestError } from "@/api/client";
-import { useAuth } from "@/auth/auth-context";
+import { useReloadable } from "@/api/use-reloadable";
 import { AuthField } from "@/components/auth-field";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { RequireAccount } from "@/components/require-account";
+import { ScreenHeader } from "@/components/screen-header";
+import { Text } from "@/components/text";
 import { useTheme } from "@/theme";
 
 import {
@@ -25,15 +29,15 @@ type Dialog =
   | { kind: "import" };
 
 export function RoutineLibrary() {
-  const { token, isLoading } = useAuth();
-  if (isLoading) return <RoutinePage><RoutineText>Carregando fichas…</RoutineText></RoutinePage>;
-  return token ? <AccountLibrary key={token} token={token} /> : null;
+  return (
+    <RequireAccount loading="Carregando fichas…" redirect={false}>
+      {(token) => <AccountLibrary key={token} token={token} />}
+    </RequireAccount>
+  );
 }
 
 function AccountLibrary({ token }: { token: string }) {
   const { colors } = useTheme();
-  const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<{ revision: number; lists: RoutineList[] | null }>();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [saving, setSaving] = useState(false);
   // A importação manda os próprios pedidos: enquanto grava, o diálogo não fecha.
@@ -42,17 +46,10 @@ function AccountLibrary({ token }: { token: string }) {
   const [listError, setListError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const currentMutation = useRef<AbortController | null>(null);
-  const lists = result?.revision === revision ? result.lists : undefined;
+  const { data: lists, reload } = useReloadable(
+    useCallback((signal: AbortSignal) => getRoutineLists(token, signal), [token]),
+  );
   const folders = lists?.flatMap(({ folder }) => folder ? [folder] : []) ?? [];
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getRoutineLists(token, controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setResult({ revision, lists: data }); },
-      () => { if (!controller.signal.aborted) setResult({ revision, lists: null }); },
-    );
-    return () => controller.abort();
-  }, [token, revision]);
 
   useEffect(() => () => currentMutation.current?.abort(), []);
 
@@ -76,7 +73,7 @@ function AccountLibrary({ token }: { token: string }) {
       await work(controller.signal);
       if (!controller.signal.aborted) {
         setDialog(null);
-        setRevision((value) => value + 1);
+        reload();
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -94,7 +91,7 @@ function AccountLibrary({ token }: { token: string }) {
       (signal) => reorderRoutines(list.folder?.id ?? null, ids, token, signal),
       (error) => {
         if (error instanceof ApiRequestError && (error.status === 404 || error.status === 422)) {
-          setRevision((value) => value + 1);
+          reload();
           return "A lista de rotinas mudou. Confira a ordem atualizada.";
         }
         return "Não foi possível reordenar as rotinas.";
@@ -112,59 +109,91 @@ function AccountLibrary({ token }: { token: string }) {
   return (
     <>
       <RoutinePage>
-        <FlyerHeading title="Fichas" subtitle="Organize suas rotinas de treino." />
+        <ScreenHeader title="Fichas" subtitle="Organize suas rotinas de treino." />
         {lists === undefined ? <RoutineText>Carregando fichas…</RoutineText> : null}
         {lists === null ? (
           <>
             <RoutineText alert>Não foi possível carregar as fichas.</RoutineText>
-            <RoutineButton label="Tentar novamente" onPress={() => setRevision((value) => value + 1)} />
+            <RoutineButton label="Tentar novamente" onPress={() => reload()} />
           </>
         ) : null}
         {lists ? (
           <>
-            <RoutineButton label="Nova ficha" primary disabled={saving}
-              onPress={() => show({ kind: "folder", folder: null })} />
-            <RoutineButton label="Importar ficha" disabled={saving}
-              onPress={() => show({ kind: "import" })} />
+            <View style={[routineStyles.row, { flexWrap: "nowrap" }]}>
+              <View style={{ flex: 1 }}>
+                <RoutineButton label="Nova ficha" primary disabled={saving}
+                  icon={<Ionicons name="folder-open-outline" size={18} color={colors.primaryText} />}
+                  onPress={() => show({ kind: "folder", folder: null })} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <RoutineButton label="Importar ficha" disabled={saving}
+                  icon={<Ionicons name="document-text-outline" size={18} color={colors.text} />}
+                  onPress={() => show({ kind: "import" })} />
+              </View>
+            </View>
             {listError ? <RoutineText alert>{listError}</RoutineText> : null}
             {lists.length === 1 && lists[0].routines.length === 0 ? (
-              <RoutineText>Você ainda não tem fichas nem rotinas.</RoutineText>
+              <RoutineText>Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.</RoutineText>
             ) : null}
             {lists.map((list) => {
               const { folder, routines } = list;
               const title = folder?.name ?? "Rotinas avulsas";
               return (
-                <RoutineCard key={folder?.id ?? "unfiled"}>
-                  <RoutineText heading>{title}</RoutineText>
-                  {folder ? (
-                    <View style={routineStyles.row}>
-                      <RoutineButton label="Renomear" accessibilityLabel={`Renomear ficha ${folder.name}`}
-                        disabled={saving} onPress={() => show({ kind: "folder", folder })} />
-                      <RoutineButton label="Excluir ficha" accessibilityLabel={`Excluir ficha ${folder.name}`}
-                        disabled={saving} onPress={() => show({
-                          kind: "delete", resource: "routine-folders", id: folder.id, name: folder.name,
-                        })} />
-                    </View>
-                  ) : null}
-                  {routines.length === 0 && (folder || lists.length > 1) ? <RoutineText>Nenhuma rotina aqui.</RoutineText> : null}
-                  {routines.map((routine, index) => (
-                    <View key={routine.id} style={routineStyles.row}>
-                      <RoutineButton label={routine.name} accessibilityLabel={`Editar rotina ${routine.name}`}
-                        disabled={saving} onPress={() => show({ kind: "routine", routine, folderId: folder?.id ?? null })} />
-                      <RoutineButton label="↑" accessibilityLabel={`Subir rotina ${routine.name}`}
-                        disabled={saving || index === 0} onPress={() => move(list, index, -1)} />
-                      <RoutineButton label="↓" accessibilityLabel={`Descer rotina ${routine.name}`}
-                        disabled={saving || index === routines.length - 1} onPress={() => move(list, index, 1)} />
-                      <RoutineButton label="Excluir" accessibilityLabel={`Excluir rotina ${routine.name}`}
-                        disabled={saving} onPress={() => show({
-                          kind: "delete", resource: "routines", id: routine.id, name: routine.name,
-                        })} />
-                    </View>
-                  ))}
-                  <RoutineButton label="Nova rotina" accessibilityLabel={`Nova rotina: ${title}`}
-                    disabled={saving}
-                    onPress={() => show({ kind: "routine", routine: null, folderId: folder?.id ?? null })} />
-                </RoutineCard>
+                <View key={folder?.id ?? "unfiled"} style={{ gap: 8 }}>
+                  <View style={styles.folderHeader}>
+                    <Text style={[styles.folderTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
+                    {folder ? (
+                      <>
+                        <IconButton icon="create-outline" label={`Renomear ficha ${folder.name}`}
+                          disabled={saving} onPress={() => show({ kind: "folder", folder })} />
+                        <IconButton icon="trash-outline" label={`Excluir ficha ${folder.name}`}
+                          disabled={saving} onPress={() => show({
+                            kind: "delete", resource: "routine-folders", id: folder.id, name: folder.name,
+                          })} />
+                      </>
+                    ) : null}
+                  </View>
+                  <RoutineCard flush>
+                    {routines.length === 0 && (folder || lists.length > 1) ? (
+                      <View style={styles.emptyRow}><RoutineText>Nenhuma rotina aqui.</RoutineText></View>
+                    ) : null}
+                    {routines.map((routine, index) => (
+                      <View key={routine.id}>
+                        {index > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
+                        <View style={styles.routineRow}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Editar rotina ${routine.name}`}
+                            disabled={saving}
+                            onPress={() => show({ kind: "routine", routine, folderId: folder?.id ?? null })}
+                            style={({ pressed }) => [styles.routineName, { opacity: pressed ? 0.6 : 1 }]}
+                          >
+                            <Text style={[styles.routineText, { color: colors.text }]} numberOfLines={2}>{routine.name}</Text>
+                          </Pressable>
+                          <IconButton icon="chevron-up" label={`Subir rotina ${routine.name}`}
+                            disabled={saving || index === 0} onPress={() => move(list, index, -1)} />
+                          <IconButton icon="chevron-down" label={`Descer rotina ${routine.name}`}
+                            disabled={saving || index === routines.length - 1} onPress={() => move(list, index, 1)} />
+                          <IconButton icon="trash-outline" label={`Excluir rotina ${routine.name}`}
+                            disabled={saving} onPress={() => show({
+                              kind: "delete", resource: "routines", id: routine.id, name: routine.name,
+                            })} />
+                        </View>
+                      </View>
+                    ))}
+                    <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Nova rotina: ${title}`}
+                      disabled={saving}
+                      onPress={() => show({ kind: "routine", routine: null, folderId: folder?.id ?? null })}
+                      style={({ pressed }) => [styles.routineRow, { opacity: saving ? 0.4 : pressed ? 0.6 : 1 }]}
+                    >
+                      <Ionicons name="add" size={20} color={colors.accent} />
+                      <Text style={[styles.routineText, { color: colors.accent }]}>Nova rotina</Text>
+                    </Pressable>
+                  </RoutineCard>
+                </View>
               );
             })}
           </>
@@ -178,7 +207,7 @@ function AccountLibrary({ token }: { token: string }) {
                 onSaved={() => {
                   importing.current = false;
                   setDialog(null);
-                  setRevision((value) => value + 1);
+                  reload();
                 }} />
             ) : dialog.kind === "routine" ? (
               dialog.routine ? (
@@ -197,12 +226,12 @@ function AccountLibrary({ token }: { token: string }) {
                 )} />
             ) : (
               <RoutinePage>
-                <FlyerHeading compact title={`Excluir ${dialog.name}?`} />
+                <ScreenHeader compact title={`Excluir ${dialog.name}?`} />
                 {dialog.resource === "routine-folders" ? (
                   <RoutineText>As rotinas ficam em Rotinas avulsas.</RoutineText>
                 ) : null}
                 {dialogError ? <RoutineText alert>{dialogError}</RoutineText> : null}
-                <RoutineButton label="Confirmar exclusão" primary disabled={saving}
+                <RoutineButton label="Confirmar exclusão" danger disabled={saving}
                   onPress={() => void mutate(
                     (signal) => deleteItem(dialog.resource, dialog.id, token, signal),
                     "Não foi possível excluir. Tente novamente.",
@@ -217,6 +246,39 @@ function AccountLibrary({ token }: { token: string }) {
   );
 }
 
+function IconButton({ icon, label, onPress, disabled }: {
+  icon: ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={4}
+      onPress={onPress}
+      style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 }]}
+    >
+      <Ionicons name={icon} size={20} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  folderHeader: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 8, paddingLeft: 4 },
+  folderTitle: { flex: 1, fontSize: 18, fontWeight: "700", letterSpacing: -0.3 },
+  routineRow: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 52, paddingLeft: 16, paddingRight: 8 },
+  routineName: { flex: 1, minHeight: 52, justifyContent: "center" },
+  routineText: { fontSize: 16, fontWeight: "600" },
+  emptyRow: { padding: 16 },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10 },
+});
+
 function FolderEditor({ initial, saving, error, onCancel, onSave }: {
   initial: Folder | null;
   saving: boolean;
@@ -227,7 +289,7 @@ function FolderEditor({ initial, saving, error, onCancel, onSave }: {
   const [name, setName] = useState(initial?.name ?? "");
   return (
     <RoutinePage>
-      <FlyerHeading compact title={initial ? "Renomear ficha" : "Nova ficha"} />
+      <ScreenHeader compact title={initial ? "Renomear ficha" : "Nova ficha"} />
       <AuthField label="Nome da ficha" accessibilityLabel="Nome da ficha" value={name}
         maxLength={100} editable={!saving} onChangeText={setName} />
       {error ? <RoutineText alert>{error}</RoutineText> : null}

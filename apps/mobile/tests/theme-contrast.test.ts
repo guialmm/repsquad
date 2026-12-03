@@ -1,5 +1,8 @@
-/** As cores de texto do tema passam no contraste mínimo AA (4,5:1), no claro e no escuro. */
-import { darkColors, lightColors, type ThemeColors } from "@/theme-colors";
+/**
+ * As cores de texto do tema passam no contraste mínimo AA (4,5:1), e a borda dos campos
+ * passa nos 3:1 de componentes de interface, no claro e no escuro.
+ */
+import { darkColors, lightColors, plates, type ThemeColors } from "@/theme-colors";
 
 type ColorName = keyof ThemeColors;
 
@@ -16,12 +19,15 @@ function contrast(foreground: string, background: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const TEXTS: ColorName[] = ["text", "textMuted", "primary", "success", "warning", "danger"];
+const TEXTS: ColorName[] = ["text", "textMuted", "primary", "accent", "success", "warning", "danger"];
 const BACKGROUNDS: ColorName[] = ["background", "surface", "surfaceAlt"];
 const PAIRS: [ColorName, ColorName][] = [
   ...TEXTS.flatMap((text) => BACKGROUNDS.map((bg): [ColorName, ColorName] => [text, bg])),
   ["primaryText", "primary"],
   ["accentText", "accent"],
+  ["recordText", "record"],
+  ["success", "successSoft"],
+  ["text", "successSoft"],
 ];
 
 describe.each([
@@ -32,7 +38,11 @@ describe.each([
     expect(contrast(colors[foreground], colors[background])).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("usa o laranja da marca como acento", () => {
-    expect(colors.accent).toBe("#FF682E");
+  test.each(BACKGROUNDS)("a borda dos campos tem contraste 3:1 sobre %s", (background) => {
+    expect(contrast(colors.controlBorder, colors[background])).toBeGreaterThanOrEqual(3);
+  });
+
+  test("usa o amarelo das anilhas para recordes", () => {
+    expect(colors.record).toBe(plates.yellow);
   });
 });

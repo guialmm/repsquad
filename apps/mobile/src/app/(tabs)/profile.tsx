@@ -1,13 +1,15 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Pressable, StyleSheet, View } from "react-native";
 
 import { API_URL } from "@/api/client";
 import { useApiHealth, type ApiStatus } from "@/api/health-context";
 import { useAuth } from "@/auth/auth-context";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { PreferencesCard } from "@/preferences/preferences-card";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 function statusColor(status: ApiStatus, colors: ReturnType<typeof useTheme>["colors"]) {
   if (status === "conectada") return colors.success;
@@ -35,69 +37,61 @@ export default function ProfileScreen() {
     }
   }
 
+  const initial = (user?.name ?? "?").trim().charAt(0).toUpperCase();
+  const card = {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+  };
+
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
+      contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.lg }]}
     >
-      <FlyerHeading title={user?.name ?? "Perfil"} subtitle={user?.email} />
+      <View style={styles.identity}>
+        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+          <Text style={[styles.avatarText, { color: colors.primaryText }]}>{initial}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <ScreenHeader title={user?.name ?? "Perfil"} subtitle={user?.email} compact />
+        </View>
+      </View>
 
       <PreferencesCard />
 
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-            borderRadius: radius.md,
-            padding: spacing.md,
-            gap: spacing.sm,
-          },
-        ]}
-      >
-        <View style={styles.statusRow}>
-          <View style={[styles.dot, { backgroundColor: dotColor }]} />
-          <Text style={[styles.statusText, { color: colors.text, fontSize: fontSize.md }]}>
-            API: {status}
-          </Text>
+      <View style={[styles.card, card]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Modo turma"
+          onPress={() => router.push("/groups")}
+          style={({ pressed }) => [styles.listRow, { padding: spacing.md, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <View style={[styles.rowIcon, { backgroundColor: colors.surfaceAlt }]}>
+            <Ionicons name="people" size={18} color={colors.text} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rowTitle, { color: colors.text, fontSize: fontSize.md }]}>Modo turma</Text>
+            <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>Meta da semana e ranking do grupo</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+        <View style={[styles.divider, { backgroundColor: colors.border, marginLeft: spacing.md + 44 }]} />
+        <View style={[styles.listRow, { padding: spacing.md }]}>
+          <View style={[styles.rowIcon, { backgroundColor: colors.surfaceAlt }]}>
+            <View style={[styles.dot, { backgroundColor: dotColor }]} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.rowTitle, { color: colors.text, fontSize: fontSize.md }]}>API: {status}</Text>
+            <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }} numberOfLines={1}>{API_URL}</Text>
+          </View>
+          {status !== "verificando" && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Verificar novamente" onPress={refresh} hitSlop={8}>
+              <Text style={[styles.rowAction, { color: colors.accent, fontSize: fontSize.sm }]}>Verificar</Text>
+            </Pressable>
+          )}
         </View>
-        <Text style={[styles.urlText, { color: colors.textMuted, fontSize: fontSize.xs }]}>
-          {API_URL}
-        </Text>
-        {status !== "verificando" && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={refresh}
-            style={[
-              styles.retryButton,
-              {
-                backgroundColor: colors.surfaceAlt,
-                borderRadius: radius.sm,
-                paddingVertical: spacing.xs,
-                paddingHorizontal: spacing.sm,
-              },
-            ]}
-          >
-            <Text style={[styles.retryText, { color: colors.text, fontSize: fontSize.sm }]}>
-              Verificar novamente
-            </Text>
-          </Pressable>
-        )}
       </View>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push("/groups")}
-        style={[
-          styles.groupsButton,
-          { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.sm + 4 },
-        ]}
-      >
-        <Text style={[styles.logoutText, { color: colors.accentText, fontSize: fontSize.md }]}>
-          Modo turma
-        </Text>
-      </Pressable>
 
       {signOutError ? (
         <Text accessibilityRole="alert" style={{ color: colors.danger, textAlign: "center" }}>
@@ -108,16 +102,9 @@ export default function ProfileScreen() {
         accessibilityRole="button"
         onPress={handleSignOut}
         disabled={signingOut}
-        style={[
-          styles.logoutButton,
-          {
-            borderColor: colors.danger,
-            borderRadius: radius.md,
-            paddingVertical: spacing.sm + 4,
-          },
-        ]}
+        style={({ pressed }) => [styles.card, card, styles.logout, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <Text style={[styles.logoutText, { color: colors.danger, fontSize: fontSize.md }]}>
+        <Text style={[styles.rowTitle, { color: colors.danger, fontSize: fontSize.md }]}>
           {signingOut ? "Saindo…" : "Sair da conta"}
         </Text>
       </Pressable>
@@ -126,41 +113,16 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingBottom: 32 },
-  card: {
-    borderWidth: 1,
-  },
-  statusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  statusText: {
-    fontWeight: "600",
-  },
-  urlText: {
-    fontFamily: "monospace",
-  },
-  retryButton: {
-    alignSelf: "flex-start",
-    marginTop: 4,
-  },
-  retryText: {
-    fontWeight: "600",
-  },
-  groupsButton: {
-    alignItems: "center",
-  },
-  logoutButton: {
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  logoutText: {
-    fontWeight: "700",
-  },
+  container: { paddingBottom: 40 },
+  identity: { flexDirection: "row", alignItems: "center", gap: 14, paddingTop: 16 },
+  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontSize: 22, fontWeight: "700" },
+  card: { borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
+  listRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  rowTitle: { fontWeight: "600" },
+  rowAction: { fontWeight: "600" },
+  divider: { height: StyleSheet.hairlineWidth },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  logout: { alignItems: "center", paddingVertical: 15 },
 });
