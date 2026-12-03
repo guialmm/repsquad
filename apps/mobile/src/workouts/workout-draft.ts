@@ -6,6 +6,7 @@ import type { Routine } from "./offline-cache";
 type WorkoutInput = components["schemas"]["WorkoutInput"];
 type PlannedExercise = Omit<components["schemas"]["WorkoutExerciseInput-Input"], "sets"> & {
   name: string;
+  local_key?: number;
   sets: (components["schemas"]["SetInput-Input"] & { completed: boolean })[];
 };
 
@@ -34,5 +35,41 @@ export function buildWorkoutDraft(
       rest_seconds,
       sets: sets.map((set) => ({ ...set, completed: false })),
     })) ?? [],
+  };
+}
+
+export function orderedExercises(draft: WorkoutDraft) {
+  return draft.exercises.map((exercise, index) => ({
+    exercise: { ...exercise, local_key: exercise.local_key ?? index },
+    superset: exercise.superset_id ?? null,
+  }));
+}
+
+export function pickWorkoutExercise(draft: WorkoutDraft, picked: Exercise, position: "add" | number): WorkoutDraft {
+  const exercises = orderedExercises(draft).map(({ exercise }) => exercise);
+  const original = position === "add" ? undefined : exercises[position];
+  const exerciseId = Number(picked.id);
+  if (original?.exercise_id === exerciseId) return draft;
+
+  const key = exercises.reduce((last, exercise) => Math.max(last, exercise.local_key), -1) + 1;
+  const pending = original?.sets.filter((set) => !set.completed) ?? [];
+  const replacement: PlannedExercise = {
+    local_key: key,
+    exercise_id: exerciseId,
+    name: picked.name,
+    load_mode: "total",
+    rest_seconds: original?.rest_seconds,
+    superset_id: original?.superset_id,
+    sets: pending.length
+      ? pending.map((set) => ({ ...set, weight_kg: null, rpe: null }))
+      : [{ set_type: "normal", completed: false }],
+  };
+  if (position === "add" || !original) return { ...draft, exercises: [...exercises, replacement] };
+
+  const done = original.sets.filter((set) => set.completed);
+  const keep = done.length ? [{ ...original, local_key: key + 1, sets: done }] : [];
+  return {
+    ...draft,
+    exercises: [...exercises.slice(0, position), ...keep, replacement, ...exercises.slice(position + 1)],
   };
 }
