@@ -8,6 +8,7 @@ import { useAuth } from "@/auth/auth-context";
 import { ScreenHeader } from "@/components/screen-header";
 import type { Exercise } from "@/exercises/types";
 import { Text } from "@/components/text";
+import { countLabel, formatElapsed } from "@/format";
 import { formatVolumeKg } from "@/history/formatters";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 import { useTheme } from "@/theme";
@@ -148,17 +149,7 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
           }} />
         ) : <RoutineText>Verificando treino salvo…</RoutineText>)}
         {recoveryError && <RoutineText alert>{recoveryError}</RoutineText>}
-        {rejected.map((item) => (
-          <RoutineCard key={item.clientId}>
-            <RoutineText heading>{item.payload.name || "Treino finalizado"}</RoutineText>
-            <RoutineText alert>Treino recusado pela API. As séries estão guardadas neste aparelho.</RoutineText>
-            {item.lastError && <RoutineText>{item.lastError}</RoutineText>}
-            {canRetryWithoutRoutine(item) && (
-              <RoutineButton label="Reenviar sem rotina" disabled={recovering}
-                onPress={() => void recover(item.clientId)} />
-            )}
-          </RoutineCard>
-        ))}
+        <RejectedWorkouts items={rejected} recovering={recovering} onRecover={(clientId) => void recover(clientId)} />
         {finished && draft === null && !rejected.some((item) => item.clientId === finished) && (
           <RoutineText>Treino salvo na fila de envio.</RoutineText>
         )}
@@ -215,6 +206,25 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
   );
 }
 
+/** Treinos que a API recusou: as séries continuam no aparelho e alguns podem ir sem a rotina. */
+function RejectedWorkouts({ items, recovering, onRecover }: {
+  items: OutboxItem<OutboxPayload>[];
+  recovering: boolean;
+  onRecover: (clientId: string) => void;
+}) {
+  return items.map((item) => (
+    <RoutineCard key={item.clientId}>
+      <RoutineText heading>{item.payload.name || "Treino finalizado"}</RoutineText>
+      <RoutineText alert>Treino recusado pela API. As séries estão guardadas neste aparelho.</RoutineText>
+      {item.lastError && <RoutineText>{item.lastError}</RoutineText>}
+      {canRetryWithoutRoutine(item) && (
+        <RoutineButton label="Reenviar sem rotina" disabled={recovering}
+          onPress={() => onRecover(item.clientId)} />
+      )}
+    </RoutineCard>
+  ));
+}
+
 /** Resumo ao vivo do treino: duração, volume e séries feitas. */
 function WorkoutSummary({ draft }: { draft: WorkoutDraft }) {
   const { colors, radius, spacing } = useTheme();
@@ -227,14 +237,10 @@ function WorkoutSummary({ draft }: { draft: WorkoutDraft }) {
   const done = draft.exercises.flatMap((exercise) => exercise.sets.filter((set) => set.completed));
   const volume = done.reduce((total, set) => total + Number(set.weight_kg ?? 0) * (set.reps ?? 0), 0);
   const elapsed = Math.max(0, Math.floor((now - Date.parse(draft.start_time)) / 1000));
-  const hours = Math.floor(elapsed / 3600);
-  const minutes = Math.floor((elapsed % 3600) / 60);
-  const seconds = String(elapsed % 60).padStart(2, "0");
-  const duration = hours ? `${hours}h ${String(minutes).padStart(2, "0")}min` : `${minutes}:${seconds}`;
 
   return (
     <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md }]}>
-      <Stat label="Duração" value={duration} accent />
+      <Stat label="Duração" value={formatElapsed(elapsed)} accent />
       <Stat label="Volume" value={formatVolumeKg(volume)} />
       <Stat label="Séries" value={String(done.length)} />
     </View>
@@ -289,7 +295,7 @@ function StartChoices({ busy, onStart }: {
                 <View style={{ gap: 4 }}>
                   <RoutineText heading>{routine.name}</RoutineText>
                   <RoutineText>
-                    {preview || `${routine.exercises.length} ${routine.exercises.length === 1 ? "exercício" : "exercícios"}`}
+                    {preview || countLabel(routine.exercises.length, "exercício", "exercícios")}
                   </RoutineText>
                 </View>
                 <RoutineButton
