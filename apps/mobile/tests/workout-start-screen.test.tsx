@@ -1,13 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
 
 import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
+import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { buildWorkoutDraft } from "@/workouts/workout-draft";
 
 import { mockApi, mockApiOffline } from "./helpers/mock-api";
 
+const mockAdd = jest.fn(async () => {});
+jest.mock("@/workouts/outbox-context", () => ({
+  ...jest.requireActual("@/workouts/outbox-context"),
+  useOutbox: jest.fn(),
+}));
 jest.mock("@/workouts/rest-notification", () => ({ syncRestNotification: jest.fn() }));
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
@@ -30,8 +36,9 @@ const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
 const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 
-function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1) {
+function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1, send?: () => Promise<Response>) {
   return mockApi({
+    ...(send ? { "POST /workouts": send } : {}),
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
     "GET /exercises?page=1&limit=100": {
       body: {
@@ -55,6 +62,11 @@ function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1) {
 }
 
 beforeEach(() => {
+  mockAdd.mockClear();
+  jest.mocked(useOutbox).mockReturnValue({
+    add: mockAdd, pending: async () => [], flush: async () => [],
+    revision: 0, retryWithoutRoutine: jest.fn(),
+  });
   mockStorage.clear();
   mockRead.mockClear();
   mockWrite.mockClear();
@@ -122,6 +134,42 @@ test("começa de uma rotina em cache e mantém as séries como metas na ordem or
   await fireEvent.press(screen.getByRole("button", { name: "Confirmar descarte" }));
   expect(await screen.findByRole("button", { name: "Começar treino vazio" })).toBeOnTheScreen();
   expect(mockStorage.has(draftKey)).toBe(false);
+});
+
+test("recupera após reabrir um treino rejeitado por rotina excluída", async () => {
+  const actual = jest.requireActual<typeof import("@/workouts/outbox-context")>(
+    "@/workouts/outbox-context",
+  );
+  jest.mocked(useOutbox).mockImplementation(actual.useOutbox);
+  const send = jest.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ detail: "Rotina não encontrada." }), { status: 404 }))
+    .mockResolvedValueOnce(new Response("{}", { status: 201 }));
+  const fetch = mockRoutineApi(90, null, send);
+  const triggers = { onForeground: () => () => {}, onReconnect: () => () => {} };
+  const app = <actual.OutboxProvider triggers={triggers}><WorkoutScreen /></actual.OutboxProvider>;
+  const { unmount } = await render(app);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+
+  await screen.findByRole("button", { name: "Reenviar sem rotina" });
+  expect(screen.getByText("Rotina não encontrada.")).toBeOnTheScreen();
+  expect(screen.queryByText("Treino salvo na fila de envio.")).toBeNull();
+  expect(mockStorage.has(draftKey)).toBe(false);
+  await unmount();
+
+  await render(app);
+  expect(send).toHaveBeenCalledTimes(1);
+  await fireEvent.press(await screen.findByRole("button", { name: "Reenviar sem rotina" }));
+  await waitFor(() => expect(JSON.parse(mockStorage.get("workout-outbox")!)).toEqual([]));
+  const [original, recovered] = fetch.mock.calls.flatMap(([, init]) =>
+    init?.method === "POST" ? [JSON.parse(String(init.body))] : [],
+  );
+  expect(original).toMatchObject({
+    client_id: clientId, routine_id: 7,
+    exercises: [{ exercise_id: 10, sets: [{ weight_kg: 27.5, reps: 8 }] }],
+  });
+  expect(recovered).toEqual({ ...original, routine_id: null });
 });
 
 test("permite tentar de novo se o SQLite falhar ao ler ou salvar o rascunho", async () => {
@@ -273,4 +321,38 @@ test("troca o exercício e mantém as séries concluídas no original", async ()
     { exercise_id: 14, sets: [{ completed: false, weight_kg: null, rpe: null }] },
     { exercise_id: 12, sets: [] },
   ]);
+});
+
+test("finaliza apenas as séries feitas e reaproveita o mesmo envio ao tentar novamente", async () => {
+  mockRoutineApi();
+  const { unmount } = await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Adicionar série a Supino reto" }));
+
+  const add = mockAdd;
+  add.mockRejectedValueOnce(new Error("fila indisponível"));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+
+  expect(await screen.findByText("Não foi possível finalizar o treino. Tente novamente.")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Adicionar exercício" })).toBeNull();
+  const saved = JSON.parse(mockStorage.get(draftKey)!).draft;
+  const payload = {
+    client_id: clientId, routine_id: 7, name: "Treino A",
+    start_time: saved.start_time, end_time: saved.finalized_at,
+    exercises: [{
+      exercise_id: 10, load_mode: "total", rest_seconds: 90, superset_id: null,
+      sets: [{ set_type: "normal", weight_kg: 27.5, reps: 8, rpe: 7.5 }],
+    }],
+  };
+  expect(add).toHaveBeenLastCalledWith(payload, 4);
+
+  await unmount();
+  await render(<WorkoutScreen />);
+  const retry = await screen.findByRole("button", { name: "Tentar finalizar novamente" });
+  await fireEvent.press(retry);
+  expect(await screen.findByText("Treino salvo na fila de envio.")).toBeOnTheScreen();
+  expect(add).toHaveBeenCalledTimes(2);
+  expect(add).toHaveBeenLastCalledWith(payload, 4);
+  expect(mockStorage.has(draftKey)).toBe(false);
 });

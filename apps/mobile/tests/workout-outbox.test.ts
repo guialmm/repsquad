@@ -363,6 +363,16 @@ describe("sendWorkout", () => {
     await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({ kind: "sent" });
   });
 
+  test.each(["Rotina não encontrada.", "Exercício não encontrado."])(
+    "preserva o motivo da referência recusada: %s",
+    async (detail) => {
+      mockApi({ "POST /workouts": { status: 404, body: { detail } } });
+      await expect(sendWorkout(workout("a"), GUI.token)).resolves.toEqual({
+        kind: "rejected", status: 404, detail,
+      });
+    },
+  );
+
   test.each([400, 404, 422])("API respondeu %i: recusado", async (status) => {
     mockApi({ "POST /workouts": { status, body: { detail: "erro" } } });
 
