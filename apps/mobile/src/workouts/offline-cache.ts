@@ -5,8 +5,7 @@
  * Com internet, busca na API e atualiza o cache. Sem internet (ou com a API fora), usa
  * a última cópia gravada. Se não houver cópia, o erro da API segue para a tela.
  *
- * Os valores "anterior" de cada série ainda não estão aqui: eles dependem da tela do
- * treino ao vivo (#12) e do histórico por exercício na API.
+ * As séries da última sessão são buscadas por exercício em use-previous-sets.ts.
  */
 import { ApiRequestError, requestJson as request } from "@/api/client";
 import type { components } from "@/api/schema";

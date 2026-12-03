@@ -9,17 +9,21 @@ import { SetFields } from "@/routines/targets";
 import { RoutineButton, RoutineCard, RoutineText, routineStyles } from "@/routines/ui";
 
 import { DEFAULT_REST_SECONDS } from "./rest-timer";
+import { usePreviousSets, type PreviousSet } from "./use-previous-sets";
 import { orderedExercises, pickWorkoutExercise, type WorkoutDraft } from "./workout-draft";
 
 type LiveSet = WorkoutDraft["exercises"][number]["sets"][number];
 
-export function LiveSets({ draft, disabled, onChange }: {
+export function LiveSets({ draft, ownerId, token, disabled, onChange }: {
   draft: WorkoutDraft;
+  ownerId: number;
+  token: string;
   disabled: boolean;
   onChange: (draft: WorkoutDraft, rest?: { exercise: string; seconds: number }) => void;
 }) {
   const [picking, setPicking] = useState<"add" | number | null>(null);
   const entries = orderedExercises(draft);
+  const previous = usePreviousSets(draft, ownerId, token);
   const locked = disabled || picking !== null;
 
   function saveOrder(order: typeof entries) {
@@ -69,6 +73,7 @@ export function LiveSets({ draft, disabled, onChange }: {
           )}
           {exercise.sets.map((set, index) => (
             <LiveSetRow key={index} set={set} index={index} name={exercise.name} disabled={locked}
+              previous={previous?.[position]?.[index]}
               onSave={(next) => changeSets(position, (sets) =>
                 sets.map((item, i) => i === index ? next : item), next.completed && !set.completed)} />
           ))}
@@ -90,8 +95,9 @@ export function LiveSets({ draft, disabled, onChange }: {
 }
 
 
-function LiveSetRow({ set, index, name, disabled, onSave }: {
+function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
   set: LiveSet;
+  previous?: PreviousSet;
   index: number;
   name: string;
   disabled: boolean;
@@ -117,6 +123,17 @@ function LiveSetRow({ set, index, name, disabled, onSave }: {
   return (
     <View style={routineStyles.section}>
       <RoutineText>{`Série ${index + 1}${set.completed ? " · Feita" : ""}`}</RoutineText>
+      {previous && (previous.weight_kg !== null || previous.reps !== null) ? (
+        <RoutineButton
+          label={formatPrevious(previous)}
+          accessibilityLabel={formatPrevious(previous) + " · Usar valores da " + reference}
+          disabled={disabled}
+          onPress={() => setFields((current) => ({
+            ...current,
+            weight: previous.weight_kg ?? "",
+            reps: String(previous.reps ?? ""),
+          }))} />
+      ) : <RoutineText>Anterior —</RoutineText>}
       <SetFields set={fields} index={index} name={name} disabled={disabled}
         onChange={(patch) => setFields((current) => ({ ...current, ...patch }))} />
       {error && <RoutineText alert>{error}</RoutineText>}
@@ -129,4 +146,11 @@ function LiveSetRow({ set, index, name, disabled, onSave }: {
       </View>
     </View>
   );
+}
+
+function formatPrevious({ weight_kg, reps }: PreviousSet) {
+  const weight = weight_kg === null ? "—" : Number(weight_kg).toLocaleString("pt-BR", {
+    maximumFractionDigits: 3, useGrouping: false,
+  });
+  return "Anterior: " + weight + " kg × " + (reps ?? "—");
 }
