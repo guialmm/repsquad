@@ -1,4 +1,4 @@
-# 0016. Versão mínima do app com o cabeçalho X-App-Version e o 426
+# 0018. Versão mínima do app com o cabeçalho X-App-Version e o 426
 
 - **Data:** 2026-12-02
 - **Status:** aceito

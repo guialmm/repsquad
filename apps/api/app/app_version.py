@@ -2,7 +2,7 @@
 
 O app manda a própria versão em todo pedido. Se ela estiver abaixo do MIN_APP_VERSION,
 a API responde 426 e o app mostra a tela "Atualize o app".
-Por quê: docs/adr/0016-versao-minima-do-app.md.
+Por quê: docs/adr/0018-versao-minima-do-app.md.
 """
 
 import re
