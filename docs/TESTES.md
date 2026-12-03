@@ -26,6 +26,7 @@ A dificuldade é para quem nunca escreveu aquele tipo de teste. Com a infraestru
 |---|---|---|---|---|
 | **Unitário** | API e app | Uma função dá o resultado certo, sem banco nem rede | `pytest` / `jest-expo` | 🟢 fácil |
 | **Propriedades** | API | Uma regra vale para **qualquer** entrada, não só os exemplos (ex.: 1RM nunca é menor que a carga; o parser nunca quebra) | `hypothesis` | 🟡 média |
+| **Mutação** | API | Os testes dos cálculos pegam de verdade um erro no código: o mutmut muda o código (troca `>` por `>=`, `+` por `-`) e algum teste precisa falhar | `mutmut` | 🔴 difícil |
 | **Integração** | API | O endpoint funciona de ponta a ponta com o **Postgres de verdade**: resposta, banco, erros | `pytest` + `httpx` + Postgres | 🟡 média |
 | **Migração** | API | As migrações sobem, descem e batem com os models | `alembic` no CI | 🟡 média |
 | **Segurança** | API | Ninguém acessa sem login, nem vê os dados de outro usuário; sem dependência vulnerável | `pytest`, `ruff` (regras S), `pip-audit`, `npm audit` | 🟡 média |
@@ -153,13 +154,34 @@ Regras da Testing Library v14 (a versão do projeto):
 - **Toque com `userEvent`**, que simula o toque completo (`fireEvent` só se o `userEvent` não tiver o evento).
 - Se aparecer o aviso `not configured to support act(...)`, falta um `await` ou um `findBy...` esperando a tela atualizar. Não esconda o aviso.
 
+## Teste de mutação (mutmut)
+
+A cobertura diz que uma linha **rodou** num teste, não que um teste **conferiu** o resultado dela. O mutmut faz centenas de cópias dos cálculos, cada uma com um pequeno erro (o "mutante"): troca `>` por `>=`, `ROUND_HALF_UP` por nada, `continue` por `break`. Depois, roda os testes de cada cópia:
+- **morto:** algum teste falhou. Ótimo, os testes pegaram o erro;
+- **sobrevivente:** todos passaram. Falta um teste que confira aquilo.
+
+A nota é `mortos / (mortos + sobreviventes)` e precisa passar de **85%**. Hoje ele olha os três módulos de cálculo: recordes (`app/workouts/records.py`), estatísticas (`app/workouts/stats.py`) e parser da ficha (`app/routines/sheet_parser.py`). A lista fica no `[tool.mutmut]` do `pyproject.toml`.
+
+Rodar na máquina (só testes unitários, sem banco; leva uns 10 minutos):
+
+```
+cd apps/api
+uv run mutmut run
+uv run mutmut results                 # lista os sobreviventes
+uv run mutmut show <nome-do-mutante>  # mostra o que ele mudou no código
+```
+
+No GitHub, ele roda toda segunda-feira e quando alguém pede: Actions → **Teste de mutação** → Run workflow. A nota aparece no resumo da execução, e o passo falha abaixo de 85%.
+
+Achou um sobrevivente? Escreva um teste que falharia com aquela mudança. Alguns mutantes não mudam o comportamento: por exemplo, trocar um `or` por `and` numa conferência que a linha seguinte repete. Esses podem ficar, desde que a nota continue acima do mínimo.
+
 ## Quando cada coisa roda
 
 | Momento | O que roda |
 |---|---|
 | Cada push em PR | lint, tipos, unitários, propriedades, integração, componentes, migração, segurança estática, cobertura |
 | Cada merge na `main` | tudo acima + deploy no Render + smoke pós-deploy |
-| Toda semana (agendado) e antes de cada APK | contrato (Schemathesis), E2E (Maestro), auditoria de dependências |
+| Toda semana (agendado) e antes de cada APK | contrato (Schemathesis), mutação (mutmut), E2E (Maestro), auditoria de dependências |
 | Sob demanda | carga (Locust), roteiro manual offline com modo avião |
 
 ## Quem cuida de quê

@@ -27,3 +27,6 @@ htmlcov/
 .DS_Store
 Thumbs.db
 .superpowers/
+
+# Cópia de trabalho do mutmut (teste de mutação, #54)
+apps/api/mutants/

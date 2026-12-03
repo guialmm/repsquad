@@ -31,3 +31,4 @@ como é, sem precisar perguntar.
 | [0013](0013-backup-semanal-criptografado.md) | Backup semanal criptografado no GitHub Actions | aceito |
 | [0014](0014-ranking-do-modo-turma.md) | Ranking do modo turma calculado a partir das séries | aceito |
 | [0015](0015-recuperacao-de-senha.md) | Recuperação de senha por código enviado por e-mail | aceito |
+| [0017](0017-teste-de-mutacao-com-mutmut.md) | Teste de mutação nos cálculos com mutmut | aceito |

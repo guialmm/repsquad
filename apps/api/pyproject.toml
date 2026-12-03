@@ -19,6 +19,7 @@ dependencies = [
 dev = [
     "httpx>=0.28.1",
     "hypothesis>=6.170.17",
+    "mutmut>=3.10.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
@@ -57,3 +58,24 @@ select = ["E", "F", "I", "UP", "B", "S"]
 [tool.ruff.lint.per-file-ignores]
 # Nos testes, `assert` é o jeito normal de conferir (S101) e as senhas são de mentira (S105/S106).
 "tests/**" = ["S101", "S105", "S106"]
+
+# Teste de mutação (#54): o mutmut muda o código dos cálculos (troca > por >=, + por -...)
+# e confere se algum teste falha. Como rodar: docs/TESTES.md.
+[tool.mutmut]
+source_paths = ["app/"]
+only_mutate = [
+    "app/workouts/records.py",
+    "app/workouts/stats.py",
+    "app/routines/sheet_parser.py",
+]
+# A biblioteca de exercícios em pt-BR, que um teste do parser lê.
+also_copy = ["data/"]
+# Só os testes desses cálculos: são unitários e de propriedades, sem banco.
+pytest_add_cli_args_test_selection = [
+    "tests/test_workout_records.py",
+    "tests/test_workout_records_properties.py",
+    "tests/test_workout_stats.py",
+    "tests/test_workout_stats_properties.py",
+    "tests/test_sheet_parser.py",
+    "tests/test_sheet_parser_properties.py",
+]

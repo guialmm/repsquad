@@ -1,0 +1,38 @@
+name: Teste de mutação
+
+# mutmut (#54): muda o código dos cálculos (recordes, estatísticas e parser da ficha) e
+# confere se algum teste falha. A nota precisa passar de 85%. É lento, então roda toda
+# semana e sob demanda. Na mão: Actions → Teste de mutação → Run workflow.
+# Como rodar local e o que fazer com um mutante que sobreviveu: docs/TESTES.md.
+on:
+  schedule:
+    - cron: "37 11 * * 1" # segunda-feira, ~8h no horário de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: mutmut
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/api
+        # shell: bash liga o pipefail: a nota abaixo do mínimo derruba o passo mesmo com o tee.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      # Só testes unitários e de propriedades: não precisa de Postgres.
+      - name: Teste de mutação (mutmut)
+        run: uv run mutmut run
+      - name: Nota no resumo da execução (falha abaixo de 85%)
+        run: uv run mutmut results --all true | uv run python scripts/mutation_score.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sobreviventes (o que falta testar)
+        if: always()
+        run: uv run mutmut results
