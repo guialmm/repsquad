@@ -1,5 +1,5 @@
-import { Redirect } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { Redirect, router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
@@ -7,7 +7,7 @@ import { AuthField } from "@/components/auth-field";
 import { FlyerHeading } from "@/components/flyer-heading";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 
-import { createGroup, joinGroup, listGroups, type GroupSummary } from "./api";
+import { createGroup, joinGroup, listGroups, type Group, type GroupSummary } from "./api";
 import {
   DEFAULT_WEEKLY_GOAL, GROUP_NAME_MAX_LENGTH, isValidInviteCode, normalizeInviteCode,
   parseWeeklyGoal,
@@ -50,23 +50,30 @@ function AccountGroups({ token }: { token: string }) {
 
   useEffect(() => () => mutation.current?.abort(), []);
 
+  // Ao voltar do detalhe (ex.: depois de sair do grupo), a lista pode ter mudado.
+  const focusedOnce = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (focusedOnce.current) setRevision((value) => value + 1);
+    focusedOnce.current = true;
+  }, []));
+
   function open(next: Form) {
     if (mutation.current) return;
     setError(null);
     setForm(next);
   }
 
-  async function submit(work: (signal: AbortSignal) => Promise<unknown>, message: (e: unknown) => string) {
+  async function submit(work: (signal: AbortSignal) => Promise<Group>, message: (e: unknown) => string) {
     if (mutation.current) return;
     const controller = new AbortController();
     mutation.current = controller;
     setError(null);
     setSaving(true);
     try {
-      await work(controller.signal);
+      const group = await work(controller.signal);
       if (!controller.signal.aborted) {
         setForm(null);
-        setRevision((value) => value + 1);
+        router.push(`/groups/${group.id}`);
       }
     } catch (failure) {
       if (!controller.signal.aborted) setError(message(failure));
@@ -97,6 +104,8 @@ function AccountGroups({ token }: { token: string }) {
               <RoutineText>
                 {`Meta: ${group.weekly_goal} treinos por semana · Convite: ${group.invite_code}`}
               </RoutineText>
+              <RoutineButton label="Ver grupo" accessibilityLabel={`Abrir grupo ${group.name}`}
+                onPress={() => router.push(`/groups/${group.id}`)} />
             </RoutineCard>
           ))}
           {form === "create" ? (

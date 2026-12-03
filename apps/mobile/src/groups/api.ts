@@ -1,9 +1,10 @@
-import { requestJson as request } from "@/api/client";
+import { requestEmpty, requestJson as request } from "@/api/client";
 import type { components } from "@/api/schema";
 
 type Schemas = components["schemas"];
 export type GroupSummary = Schemas["GroupSummary"];
 export type Group = Schemas["GroupOut"];
+export type GroupWeek = Schemas["WeekOut"];
 
 function post(body: object): RequestInit {
   return {
@@ -25,4 +26,16 @@ export function createGroup(
 
 export function joinGroup(inviteCode: string, token: string, signal: AbortSignal) {
   return request<Group>("/groups/join", token, signal, post({ invite_code: inviteCode }));
+}
+
+export function getGroup(id: number, token: string, signal: AbortSignal) {
+  return request<Group>(`/groups/${id}`, token, signal);
+}
+
+export function getGroupWeek(id: number, token: string, signal: AbortSignal) {
+  return request<GroupWeek>(`/groups/${id}/week`, token, signal);
+}
+
+export function leaveGroup(id: number, token: string, signal: AbortSignal) {
+  return requestEmpty(`/groups/${id}/members/me`, token, signal, { method: "DELETE" });
 }
