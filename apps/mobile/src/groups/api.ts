@@ -39,3 +39,9 @@ export function getGroupWeek(id: number, token: string, signal: AbortSignal) {
 export function leaveGroup(id: number, token: string, signal: AbortSignal) {
   return requestEmpty(`/groups/${id}/members/me`, token, signal, { method: "DELETE" });
 }
+
+export type GroupRanking = Schemas["RankingOut"];
+
+export function getGroupRanking(id: number, exerciseId: number, token: string, signal: AbortSignal) {
+  return request<GroupRanking>(`/groups/${id}/ranking?exercise_id=${exerciseId}`, token, signal);
+}

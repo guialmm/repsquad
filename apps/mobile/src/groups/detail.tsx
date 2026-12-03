@@ -9,6 +9,7 @@ import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines
 import { useTheme } from "@/theme";
 
 import { getGroup, getGroupWeek, leaveGroup, type Group, type GroupWeek } from "./api";
+import { GroupRanking } from "./ranking";
 import { goalProgress, streakText, weekRange, workoutsText } from "./week";
 
 type Loaded = { group: Group; week: GroupWeek };
@@ -85,6 +86,7 @@ function AccountGroup({ id, token }: { id: number; token: string }) {
     <RoutinePage>
       <FlyerHeading title={group.name} subtitle={`Semana de ${weekRange(week.week_start, week.week_end)}`} />
       <WeekCard week={week} />
+      <GroupRanking groupId={group.id} token={token} />
       <RoutineCard>
         <RoutineText heading>Convite</RoutineText>
         <RoutineText>{`Código: ${group.invite_code}`}</RoutineText>
