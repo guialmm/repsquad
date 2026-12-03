@@ -5,11 +5,12 @@ from decimal import Decimal
 from fastapi import APIRouter, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, JsonValue
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import select, union
+from sqlalchemy.orm import Session, selectinload
 
 from app.auth.dependencies import CurrentUser
 from app.db import Base
+from app.exercises.search import display_name, visible_exercises
 from app.models import (
     Exercise,
     ExerciseAlias,
@@ -44,6 +45,7 @@ class AccountExport(BaseModel):
     workout_exercises: list[Row]
     workout_sets: list[Row]
     personal_records: list[Row]
+    exercise_names: dict[int, str]
     exercises: list[Row]
     exercise_muscles: list[Row]
     exercise_aliases: list[Row]
@@ -75,6 +77,17 @@ def export_account(response: Response, db: Db, user: CurrentUser) -> AccountExpo
     workouts = select(Workout.id).where(Workout.owner_id == user.id)
     workout_entries = select(WorkoutExercise.id).where(WorkoutExercise.workout_id.in_(workouts))
     exercises = select(Exercise.id).where(Exercise.owner_id == user.id)
+    referenced_exercises = union(
+        select(RoutineExercise.exercise_id).where(RoutineExercise.routine_id.in_(routines)),
+        select(WorkoutExercise.exercise_id).where(WorkoutExercise.workout_id.in_(workouts)),
+        select(PersonalRecord.exercise_id).where(PersonalRecord.owner_id == user.id),
+    )
+    named_exercises = db.scalars(
+        select(Exercise)
+        .where(Exercise.id.in_(referenced_exercises), visible_exercises(user.id))
+        .options(selectinload(Exercise.translations))
+        .order_by(Exercise.id)
+    )
     memberships = (
         select(
             GroupMember.group_id,
@@ -139,6 +152,7 @@ def export_account(response: Response, db: Db, user: CurrentUser) -> AccountExpo
             "workout_id exercise_id kind reps value_kg previous_kg achieved_at",
             PersonalRecord.owner_id == user.id,
         ),
+        exercise_names={exercise.id: display_name(exercise) for exercise in named_exercises},
         exercises=_rows(
             db,
             Exercise,

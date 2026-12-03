@@ -3454,6 +3454,13 @@
             "type": "array",
             "title": "Personal Records"
           },
+          "exercise_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Exercise Names"
+          },
           "exercises": {
             "items": {
               "additionalProperties": {
@@ -3516,6 +3523,7 @@
           "workout_exercises",
           "workout_sets",
           "personal_records",
+          "exercise_names",
           "exercises",
           "exercise_muscles",
           "exercise_aliases",
