@@ -15,12 +15,14 @@ import {
 import { moveItem } from "./draft";
 import { RoutineEditor } from "./editor";
 import { ExistingRoutine } from "./existing-editor";
+import { ImportSheet } from "./import-sheet";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText, routineStyles } from "./ui";
 
 type Dialog =
   | { kind: "folder"; folder: Folder | null }
   | { kind: "routine"; routine: RoutineSummary | null; folderId: number | null }
-  | { kind: "delete"; resource: "routine-folders" | "routines"; id: number; name: string };
+  | { kind: "delete"; resource: "routine-folders" | "routines"; id: number; name: string }
+  | { kind: "import" };
 
 export function RoutineLibrary() {
   const { token, isLoading } = useAuth();
@@ -119,6 +121,8 @@ function AccountLibrary({ token }: { token: string }) {
           <>
             <RoutineButton label="Nova ficha" primary disabled={saving}
               onPress={() => show({ kind: "folder", folder: null })} />
+            <RoutineButton label="Importar ficha" disabled={saving}
+              onPress={() => show({ kind: "import" })} />
             {listError ? <RoutineText alert>{listError}</RoutineText> : null}
             {lists.length === 1 && lists[0].routines.length === 0 ? (
               <RoutineText>Você ainda não tem fichas nem rotinas.</RoutineText>
@@ -166,7 +170,10 @@ function AccountLibrary({ token }: { token: string }) {
       {dialog ? (
         <Modal animationType="slide" onRequestClose={() => show(null)}>
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-            {dialog.kind === "routine" ? (
+            {dialog.kind === "import" ? (
+              <ImportSheet token={token} onCancel={() => show(null)}
+                onSaved={() => { setDialog(null); setRevision((value) => value + 1); }} />
+            ) : dialog.kind === "routine" ? (
               dialog.routine ? (
                 <ExistingRoutine id={dialog.routine.id} token={token} folders={folders} saving={saving}
                   error={dialogError} onSave={save} onCancel={() => show(null)} />

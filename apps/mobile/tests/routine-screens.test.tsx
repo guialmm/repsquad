@@ -155,3 +155,29 @@ test.each([404, 422])("recarrega as fichas quando a ordem antiga é rejeitada (%
     { folder_id: 3, ids: status === 404 ? [4, 6] : [4, 6, 5] },
   ]);
 });
+
+test("importa uma ficha pelo texto e recarrega a lista", async () => {
+  const imported = {
+    folder: folder,
+    routines: [{
+      id: 4, name: "Treino A",
+      exercises: [{ exercise_id: 10, name: "Supino reto", text: "Supino reto 4x10", sets: [] }],
+    }],
+    unrecognized: [],
+  };
+  mockApi({
+    [folders]: { body: [] }, [unfiled]: { body: [] },
+    "POST /routines/import/preview": { body: { ...imported, folder: null } },
+    "POST /routines/import": { status: 201, body: imported },
+  });
+  await render(<RoutinesScreen />);
+  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+
+  await fireEvent.press(button("Importar ficha"));
+  await fireEvent.changeText(screen.getByLabelText("Texto da ficha"), "Treino A\nSupino reto 4x10");
+  await fireEvent.press(button("Revisar ficha"));
+  await fireEvent.press(await screen.findByRole("button", { name: "Salvar ficha" }));
+
+  await waitFor(() => expect(screen.queryByText("Revisar ficha")).toBeNull());
+  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+});

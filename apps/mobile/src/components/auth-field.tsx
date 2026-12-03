@@ -27,6 +27,7 @@ export function AuthField({ label, error, ...inputProps }: AuthFieldProps) {
             paddingHorizontal: spacing.md,
             paddingVertical: spacing.sm + 4,
           },
+          inputProps.style,
         ]}
       />
       {error ? (
