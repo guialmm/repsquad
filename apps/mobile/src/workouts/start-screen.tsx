@@ -10,6 +10,7 @@ import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines
 import { createDraftStore } from "./draft";
 import { LiveSets } from "./live-sets";
 import type { Routine } from "./offline-cache";
+import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload } from "./outbox";
 import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
 import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
@@ -29,14 +30,17 @@ export function WorkoutStartScreen() {
 
 function WorkoutStart({ ownerId }: { ownerId: number }) {
   const focused = useIsFocused();
-  const { add } = useOutbox();
+  const { add, pending, revision, retryWithoutRoutine } = useOutbox();
   const [store] = useState(() => createDraftStore<WorkoutDraft>(ownerId));
   const [draft, setDraft] = useState<WorkoutDraft | null>();
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState<string>();
+  const [rejected, setRejected] = useState<OutboxItem<OutboxPayload>[]>([]);
+  const [recoveryError, setRecoveryError] = useState<string>();
+  const [recovering, setRecovering] = useState(false);
   const writing = useRef(false);
   const [rest, setRest] = useState<ActiveRest | null>(null);
 
@@ -54,6 +58,28 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
     );
     return () => { active = false; };
   }, [attempt, store]);
+
+  useEffect(() => {
+    if (!focused) return;
+    let active = true;
+    void pending().then(
+      (items) => { if (active) setRejected(items.filter((item) => item.status === "rejected")); },
+      () => { if (active) setRecoveryError("Não foi possível ler a fila de treinos."); },
+    );
+    return () => { active = false; };
+  }, [focused, pending, revision]);
+
+  async function recover(clientId: string) {
+    setRecovering(true);
+    setRecoveryError(undefined);
+    try {
+      await retryWithoutRoutine(clientId, ownerId);
+    } catch {
+      setRecoveryError("Não foi possível colocar o treino na fila novamente.");
+    } finally {
+      setRecovering(false);
+    }
+  }
 
   async function write(
     makeDraft: () => WorkoutDraft | null | Promise<WorkoutDraft | null>,
@@ -96,7 +122,7 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
       await add(workoutToSend(current, endTime), ownerId);
       return null;
     }, "Não foi possível finalizar o treino. Tente novamente.").then((saved) => {
-      if (saved) setFinished(true);
+      if (saved) setFinished(current.client_id);
     });
   }
 
@@ -110,7 +136,21 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
           setAttempt((value) => value + 1);
         }} />
       ) : <RoutineText>Verificando treino salvo…</RoutineText>)}
-      {finished && draft === null && <RoutineText>Treino salvo na fila de envio.</RoutineText>}
+      {recoveryError && <RoutineText alert>{recoveryError}</RoutineText>}
+      {rejected.map((item) => (
+        <RoutineCard key={item.clientId}>
+          <RoutineText heading>{item.payload.name || "Treino finalizado"}</RoutineText>
+          <RoutineText alert>Treino recusado pela API. As séries estão guardadas neste aparelho.</RoutineText>
+          {item.lastError && <RoutineText>{item.lastError}</RoutineText>}
+          {canRetryWithoutRoutine(item) && (
+            <RoutineButton label="Reenviar sem rotina" disabled={recovering}
+              onPress={() => void recover(item.clientId)} />
+          )}
+        </RoutineCard>
+      ))}
+      {finished && draft === null && !rejected.some((item) => item.clientId === finished) && (
+        <RoutineText>Treino salvo na fila de envio.</RoutineText>
+      )}
       {draft === null && focused && (
         <StartChoices
           busy={busy}

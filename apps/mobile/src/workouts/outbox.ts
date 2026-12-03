@@ -10,7 +10,10 @@
  */
 
 /** Todo treino da fila tem um `client_id` gerado no celular: reenviar não duplica na API. */
-export type OutboxPayload = { client_id: string };
+export type OutboxPayload = { client_id: string; routine_id?: number | null; name?: string };
+
+export const MISSING_ROUTINE = "Rotina não encontrada.";
+export const MISSING_EXERCISE = "Exercício não encontrado.";
 
 export type OutboxItem<T extends OutboxPayload> = {
   clientId: string;
@@ -33,7 +36,7 @@ export type SendResult =
   /** Sem internet, servidor fora do ar ou login vencido: tenta de novo mais tarde. */
   | { kind: "retry"; reason: string }
   /** A API disse que o treino tem problema: tentar de novo daria o mesmo erro. */
-  | { kind: "rejected"; status: number };
+  | { kind: "rejected"; status: number; detail?: string };
 
 /** Envia um treino com o token recebido (nunca com o login "da vez" do app). */
 export type SendWorkout<T> = (payload: T, token: string) => Promise<SendResult>;
@@ -67,6 +70,12 @@ export function enqueue<T extends OutboxPayload>(
   ];
 }
 
+export function canRetryWithoutRoutine(item: OutboxItem<OutboxPayload>): boolean {
+  return item.status === "rejected" && typeof item.payload.routine_id === "number" &&
+    // Versões anteriores guardavam somente o status HTTP.
+    (item.lastError === MISSING_ROUTINE || item.lastError === "API respondeu 404");
+}
+
 /** O próximo treino da conta que pode ser enviado, na ordem em que entrou na fila. */
 function nextToSend<T extends OutboxPayload>(items: OutboxItem<T>[], ownerId: number) {
   return items.find((item) => item.status === "pending" && item.ownerId === ownerId);
@@ -85,7 +94,7 @@ function applyResult<T extends OutboxPayload>(
     if (item.clientId !== clientId) return item;
     const attempts = item.attempts + 1;
     return result.kind === "rejected"
-      ? { ...item, attempts, status: "rejected", lastError: `API respondeu ${result.status}` }
+      ? { ...item, attempts, status: "rejected", lastError: result.detail ?? `API respondeu ${result.status}` }
       : { ...item, attempts, lastError: result.reason };
   });
 }
@@ -127,6 +136,7 @@ export type Outbox<T extends OutboxPayload> = {
   /** Tenta enviar a fila da conta logada. Devolve os `client_id` que a API confirmou. */
   flush(): Promise<string[]>;
   pending(): Promise<OutboxItem<T>[]>;
+  retryWithoutRoutine(clientId: string, ownerId: number): Promise<void>;
 };
 
 function sameSession(a: OutboxSession | null, b: OutboxSession) {
@@ -201,6 +211,22 @@ export function createOutbox<T extends OutboxPayload>(
     },
     pending() {
       return exclusive(() => store.load());
+    },
+    retryWithoutRoutine(clientId, ownerId) {
+      return exclusive(async () => {
+        const items = await store.load();
+        if (getSession()?.userId !== ownerId) {
+          throw new Error("Entre na conta dona do treino para reenviá-lo.");
+        }
+        const item = items.find((entry) => entry.clientId === clientId && entry.ownerId === ownerId);
+        if (!item || !canRetryWithoutRoutine(item)) {
+          throw new Error("Este treino não está disponível para reenvio sem rotina.");
+        }
+        await store.save(items.map((entry) => entry === item ? {
+          ...entry, payload: { ...entry.payload, routine_id: null },
+          status: "pending", lastError: null,
+        } : entry));
+      });
     },
   };
 }
