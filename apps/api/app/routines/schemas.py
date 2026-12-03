@@ -11,9 +11,10 @@ from pydantic import (
     model_validator,
 )
 
-from app.routines.folders import FolderOut, Name, ResourceId, reject_nul
+from app.ids import MAX_INT, ResourceId
+from app.routines.folders import FolderOut, Name, reject_nul
 
-NonNegativeInt = Annotated[int, Field(ge=0, le=2147483647)]
+NonNegativeInt = Annotated[int, Field(ge=0, le=MAX_INT)]
 
 
 def valid_supersets(groups: list[int | None]) -> bool:

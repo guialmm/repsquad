@@ -13,9 +13,9 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.auth.dependencies import CurrentUser
+from app.db import Db
 from app.exercises.catalog import MUSCLE_LABELS
 from app.models import ExerciseMuscle, Workout, WorkoutExercise, WorkoutSet
-from app.routines.folders import Db
 from app.workouts.stats import StatSet, weekly_sets
 
 router = APIRouter(prefix="/stats", tags=["estatísticas"])
