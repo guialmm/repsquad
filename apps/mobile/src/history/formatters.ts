@@ -41,6 +41,10 @@ export function formatShortDate(isoDate: string): string {
   return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`;
 }
 
+export function workoutDuration(start: string, end: string) {
+  return Math.max(0, (Date.parse(end) - Date.parse(start)) / 1000);
+}
+
 export function formatDuration(seconds: number): string {
   const totalMinutes = Math.max(1, Math.round(seconds / 60));
   const hours = Math.floor(totalMinutes / 60);
@@ -51,12 +55,16 @@ export function formatDuration(seconds: number): string {
 
 type SetLoad = Pick<WorkoutSetItem, "weightKg" | "reps">;
 
-export function calculateVolumeLoadKg(sets: readonly SetLoad[]): number {
-  return sets.reduce((total, set) => total + set.weightKg * set.reps, 0);
+export function calculateVolumeLoadKg(sets: readonly SetLoad[], loadMultiplier = 1): number {
+  return sets.reduce((total, set) => total + (set.weightKg ?? 0) * (set.reps ?? 0), 0) * loadMultiplier;
 }
 
-export function calculateWorkoutVolumeKg(exercises: readonly { sets: readonly SetLoad[] }[]): number {
-  return exercises.reduce((total, exercise) => total + calculateVolumeLoadKg(exercise.sets), 0);
+export function calculateWorkoutVolumeKg(
+  exercises: readonly { sets: readonly SetLoad[]; loadMultiplier?: number }[],
+): number {
+  return exercises.reduce(
+    (total, exercise) => total + calculateVolumeLoadKg(exercise.sets, exercise.loadMultiplier), 0,
+  );
 }
 
 export function formatVolumeKg(volumeKg: number): string {
@@ -70,7 +78,7 @@ export function calculateEstimated1RM(weightKg: number, reps: number): number {
 }
 
 export function buildExerciseProgress(
-  workouts: WorkoutRecord[],
+  workouts: Pick<WorkoutRecord, "id" | "title" | "startedAt" | "exercises">[],
   exerciseId: string,
 ): {
   exerciseName: string | null;
@@ -98,6 +106,7 @@ export function buildExerciseProgress(
     let bestSetLabel = "";
 
     for (const set of match.sets) {
+      if (set.setType === "warmup" || !set.weightKg || !set.reps) continue;
       const est1RM = calculateEstimated1RM(set.weightKg, set.reps);
       if (est1RM > best1RM) {
         best1RM = est1RM;
@@ -114,12 +123,9 @@ export function buildExerciseProgress(
       }
     }
 
-    points.push({
-      workoutId: workout.id,
-      dateLabel,
-      estimated1RM: best1RM,
-      bestSetLabel,
-    });
+    if (best1RM > 0) {
+      points.push({ workoutId: workout.id, dateLabel, estimated1RM: best1RM, bestSetLabel });
+    }
 
     history.unshift({
       workoutId: workout.id,
@@ -144,8 +150,10 @@ export function formatExerciseStats(sets: readonly SetLoad[]) {
     return min === max ? start : `${start}–${max.toLocaleString("pt-BR")}`;
   }
 
+  const weights = sets.flatMap(({ weightKg }) => weightKg == null ? [] : [weightKg]);
+  const reps = sets.flatMap((set) => set.reps == null ? [] : [set.reps]);
   return {
-    load: `${formatRange(sets.map((set) => set.weightKg))} kg`,
-    setsAndReps: `${sets.length} × ${formatRange(sets.map((set) => set.reps))}`,
+    load: weights.length ? `${formatRange(weights)} kg` : "—",
+    setsAndReps: `${sets.length} × ${reps.length ? formatRange(reps) : "—"}`,
   };
 }

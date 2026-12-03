@@ -1,8 +1,9 @@
 export type WorkoutSetItem = {
   id: string;
   setNumber: number;
-  weightKg: number;
-  reps: number;
+  weightKg: number | null;
+  reps: number | null;
+  setType?: "normal" | "warmup" | "failure" | "drop";
   isPr?: boolean;
 };
 
@@ -10,6 +11,7 @@ export type WorkoutExerciseItem = {
   exerciseId: string;
   exerciseName: string;
   sets: WorkoutSetItem[];
+  loadMultiplier?: number;
 };
 
 export type WorkoutRecord = {
