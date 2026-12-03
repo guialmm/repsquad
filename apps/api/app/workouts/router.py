@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert
 
 from app.auth.dependencies import CurrentUser
 from app.exercises.search import visible_exercises
@@ -96,21 +96,12 @@ def previous_sets(
     return [PreviousExerciseOccurrence(sets=sets) for sets in occurrences.values()]
 
 
-# Nome que o Postgres deu ao UniqueConstraint("owner_id", "client_id") da migração.
-CLIENT_ID_CONSTRAINT = "workout_owner_id_client_id_key"
-
-
 def _saved_workout(db: Db, owner_id: int, client_id: UUID) -> Workout | None:
     """Inclui treino apagado: a trava do banco vale para ele também, e a fila só quer saber
     que o envio chegou."""
     return db.scalar(
         select(Workout).where(Workout.owner_id == owner_id, Workout.client_id == client_id)
     )
-
-
-def _is_client_id_conflict(error: IntegrityError) -> bool:
-    diag = getattr(error.orig, "diag", None)
-    return getattr(diag, "constraint_name", None) == CLIENT_ID_CONSTRAINT
 
 
 def _validate_references(db: Db, owner_id: int, data: WorkoutInput) -> None:
@@ -139,26 +130,33 @@ def _validate_references(db: Db, owner_id: int, data: WorkoutInput) -> None:
             raise HTTPException(404, "Exercício não encontrado.")
 
 
-def workout_details(db: Db, workout: Workout) -> WorkoutOut:
-    """Lê de volta o que foi gravado (carga com 3 casas, horários em UTC)."""
-    db.refresh(workout)
-    entries = db.scalars(
-        select(WorkoutExercise)
-        .where(WorkoutExercise.workout_id == workout.id, WorkoutExercise.deleted_at.is_(None))
-        .order_by(WorkoutExercise.position, WorkoutExercise.id)
-    ).all()
-    sets = db.scalars(
-        select(WorkoutSet)
-        .where(
-            WorkoutSet.workout_exercise_id.in_([entry.id for entry in entries]),
-            WorkoutSet.deleted_at.is_(None),
+def workout_details(db: Db, workout: Workout, *, refresh: bool = True) -> WorkoutOut:
+    """Lê de volta o que foi gravado (carga com 3 casas, horários em UTC).
+
+    `refresh=False` só para o treino que acabou de vir do banco (o RETURNING do INSERT).
+    """
+    if refresh:
+        db.refresh(workout)
+    # Exercícios e séries numa consulta só; o LEFT JOIN mantém exercício sem série.
+    rows = db.execute(
+        select(WorkoutExercise, WorkoutSet)
+        .outerjoin(
+            WorkoutSet,
+            and_(
+                WorkoutSet.workout_exercise_id == WorkoutExercise.id,
+                WorkoutSet.deleted_at.is_(None),
+            ),
         )
-        .order_by(WorkoutSet.position, WorkoutSet.id)
+        .where(WorkoutExercise.workout_id == workout.id, WorkoutExercise.deleted_at.is_(None))
+        .order_by(WorkoutExercise.position, WorkoutExercise.id, WorkoutSet.position, WorkoutSet.id)
         .execution_options(populate_existing=True)
     ).all()
-    exercises = {entry.id: WorkoutExerciseInput.model_validate(entry) for entry in entries}
-    for item in sets:
-        exercises[item.workout_exercise_id].sets.append(SetInput.model_validate(item))
+    exercises: dict[int, WorkoutExerciseInput] = {}
+    for entry, item in rows:
+        if entry.id not in exercises:
+            exercises[entry.id] = WorkoutExerciseInput.model_validate(entry)
+        if item is not None:
+            exercises[entry.id].sets.append(SetInput.model_validate(item))
     records = db.scalars(
         select(PersonalRecord)
         .where(PersonalRecord.workout_id == workout.id, PersonalRecord.deleted_at.is_(None))
@@ -286,15 +284,16 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
     # gravar o treino: o INSERT segura um KEY SHARE na conta (pela FK), que não convive com
     # o FOR UPDATE, e dois envios que já tivessem gravado esperariam um pelo outro (deadlock).
     lock_owner(db, user.id)
-    workout = Workout(owner_id=user.id, **data.model_dump(exclude={"exercises"}))
-    try:
-        with db.begin_nested():
-            db.add(workout)
-            db.flush()
-    except IntegrityError as error:  # dois envios do mesmo treino ao mesmo tempo
+    # Uma ida ao banco só: o RETURNING já traz a linha como ficou gravada, e o client_id
+    # repetido (dois envios do mesmo treino ao mesmo tempo) não grava nada, sem savepoint.
+    workout = db.scalar(
+        insert(Workout)
+        .values(owner_id=user.id, **data.model_dump(exclude={"exercises"}))
+        .on_conflict_do_nothing(index_elements=["owner_id", "client_id"])
+        .returning(Workout)
+    )
+    if workout is None:
         saved = _saved_workout(db, user.id, data.client_id)
-        if not _is_client_id_conflict(error) or saved is None:
-            raise
         response.status_code = status.HTTP_200_OK
         return workout_details(db, saved)
     entries = [
@@ -314,7 +313,7 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
     )
     db.flush()
     _save_records(db, workout, data)
-    result = workout_details(db, workout)
+    result = workout_details(db, workout, refresh=False)
     db.commit()
     return result
 
