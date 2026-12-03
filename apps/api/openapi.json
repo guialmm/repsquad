@@ -212,6 +212,76 @@
         ]
       }
     },
+    "/me/preferences": {
+      "get": {
+        "tags": [
+          "preferências"
+        ],
+        "summary": "Read Preferences",
+        "operationId": "read_preferences_me_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "preferências"
+        ],
+        "summary": "Update Preferences",
+        "operationId": "update_preferences_me_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/exercises": {
       "get": {
         "tags": [
@@ -2499,6 +2569,69 @@
           "ids"
         ],
         "title": "OrderInput"
+      },
+      "PreferencesOut": {
+        "properties": {
+          "weight_unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ],
+            "title": "Weight Unit",
+            "description": "Como o app mostra a carga; o banco é em kg."
+          },
+          "default_rest_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Default Rest Seconds",
+            "description": "De 0 a 3600 (1 hora)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "weight_unit",
+          "default_rest_seconds"
+        ],
+        "title": "PreferencesOut"
+      },
+      "PreferencesUpdate": {
+        "properties": {
+          "weight_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kg",
+                  "lb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Unit"
+          },
+          "default_rest_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600.0,
+                "minimum": 0.0,
+                "description": "De 0 a 3600 (1 hora)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Rest Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PreferencesUpdate",
+        "description": "Só os campos enviados mudam. Campo desconhecido ou nulo é recusado (422)."
       },
       "RankingEntryOut": {
         "properties": {

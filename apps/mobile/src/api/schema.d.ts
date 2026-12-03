@@ -104,6 +104,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Preferences */
+        get: operations["read_preferences_me_preferences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Preferences */
+        patch: operations["update_preferences_me_preferences_patch"];
+        trace?: never;
+    };
     "/exercises": {
         parameters: {
             query?: never;
@@ -838,6 +856,30 @@ export interface components {
             /** Ids */
             ids: number[];
         };
+        /** PreferencesOut */
+        PreferencesOut: {
+            /**
+             * Weight Unit
+             * @description Como o app mostra a carga; o banco é em kg.
+             * @enum {string}
+             */
+            weight_unit: "kg" | "lb";
+            /**
+             * Default Rest Seconds
+             * @description De 0 a 3600 (1 hora).
+             */
+            default_rest_seconds: number;
+        };
+        /**
+         * PreferencesUpdate
+         * @description Só os campos enviados mudam. Campo desconhecido ou nulo é recusado (422).
+         */
+        PreferencesUpdate: {
+            /** Weight Unit */
+            weight_unit?: ("kg" | "lb") | null;
+            /** Default Rest Seconds */
+            default_rest_seconds?: number | null;
+        };
         /** RankingEntryOut */
         RankingEntryOut: {
             /** User Id */
@@ -1407,6 +1449,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    read_preferences_me_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+        };
+    };
+    update_preferences_me_preferences_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
