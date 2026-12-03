@@ -3158,7 +3158,7 @@
           },
           "sets": {
             "items": {
-              "$ref": "#/components/schemas/SetInput-Output"
+              "$ref": "#/components/schemas/ExerciseHistorySet"
             },
             "type": "array",
             "title": "Sets"
@@ -3172,6 +3172,69 @@
           "sets"
         ],
         "title": "ExerciseHistorySession"
+      },
+      "ExerciseHistorySet": {
+        "properties": {
+          "set_type": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "warmup",
+              "failure",
+              "drop"
+            ],
+            "title": "Set Type",
+            "default": "normal"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "load_mode": {
+            "type": "string",
+            "enum": [
+              "total",
+              "per_side"
+            ],
+            "title": "Load Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "load_mode"
+        ],
+        "title": "ExerciseHistorySet"
       },
       "ExerciseInput-Input": {
         "properties": {
