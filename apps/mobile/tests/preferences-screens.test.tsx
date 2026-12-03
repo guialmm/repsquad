@@ -2,7 +2,7 @@
  * Preferências (#66): ler e mudar no Perfil, unidade escolhida no cadastro e cópia offline.
  */
 import { fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { Pressable, Text } from "react-native";
 
 import { API_URL } from "@/api/client";
 import RegisterScreen from "@/app/(auth)/register";
@@ -34,10 +34,23 @@ function renderProfile() {
   return renderScreen(<PreferencesProvider><ProfileScreen /></PreferencesProvider>, { user: GUI });
 }
 
+function preferenceCalls(api: jest.SpyInstance, method: string) {
+  return api.mock.calls.filter(
+    ([url, init]) => url === `${API_URL}/me/preferences` && (init?.method ?? "GET") === method,
+  );
+}
+
 function patchBodies(api: jest.SpyInstance) {
-  return api.mock.calls
-    .filter(([url, init]) => url === `${API_URL}/me/preferences` && init?.method === "PATCH")
-    .map(([, init]) => JSON.parse(String(init?.body)));
+  return preferenceCalls(api, "PATCH").map(([, init]) => JSON.parse(String(init?.body)));
+}
+
+/** Tokens de quem mandou cada PATCH, para saber em qual conta a unidade foi gravada. */
+function patchTokens(api: jest.SpyInstance) {
+  return preferenceCalls(api, "PATCH").map(([, init]) => (init?.headers as Headers).get("Authorization"));
+}
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
 const selected = (name: string) => screen.getByRole("button", { name }).props.accessibilityState?.selected;
@@ -73,6 +86,26 @@ test("se a API recusar, avisa e mantém a preferência anterior", async () => {
   expect(selected("Descanso padrão de 1 min 30 s")).toBe(true);
 });
 
+test("uma leitura antiga que chega depois não desfaz a gravação", async () => {
+  let answerGet: (response: Response) => void = () => {};
+  const api = mockApi({
+    ...base,
+    "GET /me/preferences": () => new Promise((resolve) => { answerGet = resolve; }),
+    "PATCH /me/preferences": { body: LB },
+  });
+  await renderProfile();
+  await waitFor(() => expect(preferenceCalls(api, "GET")).toHaveLength(1));
+
+  await userEvent.setup().press(screen.getByRole("button", { name: "Libras (lb)" }));
+  await waitFor(() => expect(selected("Libras (lb)")).toBe(true));
+  answerGet(json(KG));
+
+  await waitFor(() => expect(JSON.parse(mockStorage.get("preferences:1")!)).toEqual(LB));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(selected("Libras (lb)")).toBe(true);
+  expect(JSON.parse(mockStorage.get("preferences:1")!)).toEqual(LB);
+});
+
 test("sem internet, usa a última cópia guardada no celular", async () => {
   mockStorage.set("preferences:1", JSON.stringify(LB));
   mockApiOffline();
@@ -82,11 +115,33 @@ test("sem internet, usa a última cópia guardada no celular", async () => {
   await waitFor(() => expect(selected("Libras (lb)")).toBe(true));
 });
 
+const ANA = { id: 2, name: "Ana", email: "ana@exemplo.com" };
+
 function SignUpView() {
-  const { token, user } = useAuth();
+  const { token, user, signIn, signOut } = useAuth();
   const { preferences } = usePreferences();
-  if (token && user) return <Text>{`${user.name} em ${preferences.weight_unit}`}</Text>;
-  return <RegisterScreen />;
+  if (token && user) {
+    return (
+      <>
+        <Text>{`${user.name} em ${preferences.weight_unit}`}</Text>
+        <Pressable accessibilityRole="button" onPress={() => void signOut()}><Text>Sair</Text></Pressable>
+      </>
+    );
+  }
+  return (
+    <>
+      <RegisterScreen />
+      <Pressable accessibilityRole="button" onPress={() => void signIn("x@exemplo.com", "senha-de-teste")}>
+        <Text>Entrar</Text>
+      </Pressable>
+    </>
+  );
+}
+
+async function fillRegister() {
+  await fireEvent.changeText(await screen.findByPlaceholderText("Como quer ser chamado"), "Gui");
+  await fireEvent.changeText(screen.getByPlaceholderText("voce@exemplo.com"), "gui@exemplo.com");
+  await fireEvent.changeText(screen.getByPlaceholderText("Mínimo 8 caracteres"), "senha-de-teste");
 }
 
 test("a unidade escolhida no cadastro é enviada para a API", async () => {
@@ -98,12 +153,48 @@ test("a unidade escolhida no cadastro é enviada para a API", async () => {
   });
   await renderScreen(<PreferencesProvider><SignUpView /></PreferencesProvider>);
 
-  await fireEvent.changeText(await screen.findByPlaceholderText("Como quer ser chamado"), "Gui");
-  await fireEvent.changeText(screen.getByPlaceholderText("voce@exemplo.com"), "gui@exemplo.com");
-  await fireEvent.changeText(screen.getByPlaceholderText("Mínimo 8 caracteres"), "senha-de-teste");
+  await fillRegister();
   await user.press(screen.getByRole("button", { name: "Carga em libras" }));
   await user.press(screen.getByRole("button", { name: "Criar conta" }));
 
   expect(await screen.findByText("Gui em lb")).toBeOnTheScreen();
   expect(patchBodies(api)).toEqual([{ weight_unit: "lb" }]);
+});
+
+test("a unidade do cadastro fica só com a conta criada e é reenviada se o PATCH falhar", async () => {
+  const user = userEvent.setup();
+  let patchFails = true;
+  let nextLogin = { access_token: "da-ana", token_type: "bearer", user: ANA };
+  const api = mockApi({
+    "GET /health": { body: { status: "ok" } },
+    "POST /auth/register": { status: 201, body: { access_token: "do-gui", token_type: "bearer", user: GUI } },
+    "POST /auth/login": async () => json(nextLogin),
+    "GET /me/preferences": { body: KG },
+    "PATCH /me/preferences": async () => (patchFails ? json({ detail: "erro" }, 500) : json(LB)),
+  });
+  await renderScreen(<PreferencesProvider><SignUpView /></PreferencesProvider>);
+
+  // Cadastro em lb, mas a API falha: a unidade fica pendente para a conta 1.
+  await fillRegister();
+  await user.press(screen.getByRole("button", { name: "Carga em libras" }));
+  await user.press(screen.getByRole("button", { name: "Criar conta" }));
+  expect(await screen.findByText("Gui em kg")).toBeOnTheScreen();
+  await waitFor(() => expect(patchTokens(api)).toEqual(["Bearer do-gui"]));
+  expect(mockStorage.get("preferences-pending:1")).toBe("lb");
+
+  // Outra conta entra no mesmo app: a unidade pendente não vai para ela.
+  await user.press(screen.getByRole("button", { name: "Sair" }));
+  await user.press(await screen.findByRole("button", { name: "Entrar" }));
+  expect(await screen.findByText("Ana em kg")).toBeOnTheScreen();
+  await waitFor(() => expect(preferenceCalls(api, "GET")).toHaveLength(1));
+  expect(patchTokens(api)).toEqual(["Bearer do-gui"]);
+
+  // A conta criada volta com a API no ar: a unidade é reenviada e deixa de ficar pendente.
+  patchFails = false;
+  nextLogin = { access_token: "do-gui-2", token_type: "bearer", user: GUI };
+  await user.press(screen.getByRole("button", { name: "Sair" }));
+  await user.press(await screen.findByRole("button", { name: "Entrar" }));
+  expect(await screen.findByText("Gui em lb")).toBeOnTheScreen();
+  expect(patchTokens(api)).toEqual(["Bearer do-gui", "Bearer do-gui-2"]);
+  await waitFor(() => expect(mockStorage.has("preferences-pending:1")).toBe(false));
 });
