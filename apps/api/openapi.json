@@ -1208,7 +1208,7 @@
           "treinos"
         ],
         "summary": "Finish Workout",
-        "description": "Salva o treino terminado, com os exercícios e as séries feitas.\n\nReenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.\nRecordes e devolver o treino já salvo no reenvio entram na #14.",
+        "description": "Salva o treino terminado, com os exercícios, as séries feitas e os recordes batidos.\n\nReenviar o mesmo `client_id` não duplica nada: volta 200 com o treino e os recordes\ngravados no primeiro envio (a resposta dele pode ter se perdido no caminho).",
         "operationId": "finish_workout_workouts_post",
         "requestBody": {
           "content": {
@@ -1231,11 +1231,18 @@
               }
             }
           },
+          "200": {
+            "description": "Treino já salvo antes (mesmo `client_id`): volta o que foi gravado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutOut"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Rotina ou exercício não encontrado."
-          },
-          "409": {
-            "description": "Este treino já foi salvo. Mesmo `client_id` de um treino já enviado."
           },
           "422": {
             "description": "Validation Error",
@@ -3363,7 +3370,7 @@
             "type": "string",
             "format": "uuid",
             "title": "Client Id",
-            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14)."
+            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica."
           },
           "routine_id": {
             "anyOf": [
@@ -3419,7 +3426,7 @@
             "type": "string",
             "format": "uuid",
             "title": "Client Id",
-            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14)."
+            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica."
           },
           "routine_id": {
             "anyOf": [
@@ -3468,7 +3475,7 @@
             },
             "type": "array",
             "title": "Records",
-            "description": "Recordes batidos neste treino. Sempre vazio até a #14 entrar."
+            "description": "Recordes batidos neste treino; vazio se nenhum."
           }
         },
         "type": "object",
