@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 
 import { API_URL } from "@/api/client";
 import GroupsScreen from "@/app/groups/index";
@@ -11,6 +11,7 @@ jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
 // O foco roda uma vez, como ao abrir a tela.
 jest.mock("expo-router", () => ({
   router: { push: jest.fn() },
+  Redirect: jest.fn(() => null),
   Stack: { Screen: () => null },
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
@@ -35,6 +36,15 @@ function sent(fetch: ReturnType<typeof mockApi>, path: string) {
   const call = fetch.mock.calls.find(([url, init]) => url === `${API_URL}${path}` && init?.method === "POST");
   return JSON.parse(String(call?.[1]?.body));
 }
+
+test("sem login, manda para a tela de login", async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    token: null, user: null, isLoading: false,
+    signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
+  });
+  await render(<GroupsScreen />);
+  expect(jest.mocked(Redirect).mock.calls[0][0]).toEqual({ href: "/login" });
+});
 
 test("mostra o carregamento enquanto os grupos não chegam", async () => {
   mockApiHanging();
