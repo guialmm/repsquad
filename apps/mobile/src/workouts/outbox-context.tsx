@@ -33,7 +33,7 @@ import { createOutboxStore } from "./storage";
 
 type OutboxContextValue = {
   /** Grava o treino finalizado na fila da conta logada e já tenta enviar. */
-  add(payload: OutboxPayload): Promise<void>;
+  add(payload: OutboxPayload, expectedOwnerId?: number): Promise<void>;
   /** Tenta enviar agora. Nunca dá erro: o que não foi fica na fila para a próxima vez. */
   flush(): Promise<string[]>;
   /** Os treinos da conta logada que ainda estão na fila (vazio sem login). */
@@ -136,9 +136,12 @@ export function OutboxProvider({
   useEffect(() => startOutboxSync(() => void flush(), triggers), [flush, triggers]);
 
   const add = useCallback(
-    async (payload: OutboxPayload) => {
+    async (payload: OutboxPayload, expectedOwnerId?: number) => {
       const current = session.get();
       if (!current) throw new Error("Entre na sua conta para salvar o treino.");
+      if (expectedOwnerId !== undefined && expectedOwnerId !== current.userId) {
+        throw new Error("Entre na conta dona do treino para salvá-lo.");
+      }
       await outbox.add(payload, current.userId);
       void flush();
     },

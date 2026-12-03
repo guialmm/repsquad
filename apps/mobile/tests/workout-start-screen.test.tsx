@@ -8,6 +8,8 @@ import { buildWorkoutDraft } from "@/workouts/workout-draft";
 
 import { mockApi, mockApiOffline } from "./helpers/mock-api";
 
+const mockAdd = jest.fn(async () => {});
+jest.mock("@/workouts/outbox-context", () => ({ useOutbox: () => ({ add: mockAdd }) }));
 jest.mock("@/workouts/rest-notification", () => ({ syncRestNotification: jest.fn() }));
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
@@ -55,6 +57,7 @@ function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1) {
 }
 
 beforeEach(() => {
+  mockAdd.mockClear();
   mockStorage.clear();
   mockRead.mockClear();
   mockWrite.mockClear();
@@ -273,4 +276,38 @@ test("troca o exercício e mantém as séries concluídas no original", async ()
     { exercise_id: 14, sets: [{ completed: false, weight_kg: null, rpe: null }] },
     { exercise_id: 12, sets: [] },
   ]);
+});
+
+test("finaliza apenas as séries feitas e reaproveita o mesmo envio ao tentar novamente", async () => {
+  mockRoutineApi();
+  const { unmount } = await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Adicionar série a Supino reto" }));
+
+  const add = mockAdd;
+  add.mockRejectedValueOnce(new Error("fila indisponível"));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+
+  expect(await screen.findByText("Não foi possível finalizar o treino. Tente novamente.")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Adicionar exercício" })).toBeNull();
+  const saved = JSON.parse(mockStorage.get(draftKey)!).draft;
+  const payload = {
+    client_id: clientId, routine_id: 7, name: "Treino A",
+    start_time: saved.start_time, end_time: saved.finalized_at,
+    exercises: [{
+      exercise_id: 10, load_mode: "total", rest_seconds: 90, superset_id: null,
+      sets: [{ set_type: "normal", weight_kg: 27.5, reps: 8, rpe: 7.5 }],
+    }],
+  };
+  expect(add).toHaveBeenLastCalledWith(payload, 4);
+
+  await unmount();
+  await render(<WorkoutScreen />);
+  const retry = await screen.findByRole("button", { name: "Tentar finalizar novamente" });
+  await fireEvent.press(retry);
+  expect(await screen.findByText("Treino salvo na fila de envio.")).toBeOnTheScreen();
+  expect(add).toHaveBeenCalledTimes(2);
+  expect(add).toHaveBeenLastCalledWith(payload, 4);
+  expect(mockStorage.has(draftKey)).toBe(false);
 });
