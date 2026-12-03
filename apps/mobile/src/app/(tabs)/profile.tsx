@@ -6,6 +6,7 @@ import { API_URL } from "@/api/client";
 import { useApiHealth, type ApiStatus } from "@/api/health-context";
 import { useAuth } from "@/auth/auth-context";
 import { FlyerHeading } from "@/components/flyer-heading";
+import { PreferencesCard } from "@/preferences/preferences-card";
 import { useTheme } from "@/theme";
 
 function statusColor(status: ApiStatus, colors: ReturnType<typeof useTheme>["colors"]) {
@@ -40,6 +41,8 @@ export default function ProfileScreen() {
       contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
     >
       <FlyerHeading title={user?.name ?? "Perfil"} subtitle={user?.email} />
+
+      <PreferencesCard />
 
       <View
         style={[

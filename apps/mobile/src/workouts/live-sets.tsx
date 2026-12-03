@@ -5,10 +5,10 @@ import {
   canGroupWithNext, groupWithNext, moveExercise, setInput, ungroup, type DraftSet,
 } from "@/routines/draft";
 import { ExercisePicker } from "@/routines/exercise-picker";
+import { usePreferences } from "@/preferences/preferences-context";
 import { SetFields } from "@/routines/targets";
 import { RoutineButton, RoutineCard, RoutineText, routineStyles } from "@/routines/ui";
 
-import { DEFAULT_REST_SECONDS } from "./rest-timer";
 import { usePreviousSets, type PreviousSet } from "./use-previous-sets";
 import { orderedExercises, pickWorkoutExercise, type WorkoutDraft } from "./workout-draft";
 
@@ -22,6 +22,7 @@ export function LiveSets({ draft, ownerId, token, disabled, onChange }: {
   onChange: (draft: WorkoutDraft, rest?: { exercise: string; seconds: number }) => void;
 }) {
   const [picking, setPicking] = useState<"add" | number | null>(null);
+  const { preferences } = usePreferences();
   const entries = orderedExercises(draft);
   const previous = usePreviousSets(draft, ownerId, token);
   const locked = disabled || picking !== null;
@@ -40,7 +41,7 @@ export function LiveSets({ draft, ownerId, token, disabled, onChange }: {
       exercises: draft.exercises.map((entry, index) =>
         index === position ? { ...entry, sets: change(entry.sets) } : entry,
       ),
-    }, startRest ? { exercise: exercise.name, seconds: exercise.rest_seconds ?? DEFAULT_REST_SECONDS } : undefined);
+    }, startRest ? { exercise: exercise.name, seconds: exercise.rest_seconds ?? preferences.default_rest_seconds } : undefined);
   }
 
   return (

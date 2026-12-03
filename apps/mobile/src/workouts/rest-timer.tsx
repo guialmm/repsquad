@@ -3,7 +3,6 @@ import { AppState, View } from "react-native";
 
 import { RoutineButton, RoutineCard, RoutineText, routineStyles } from "@/routines/ui";
 
-export const DEFAULT_REST_SECONDS = 90;
 const STEP_SECONDS = 15;
 
 export type ActiveRest = { exercise: string; endsAt: number };

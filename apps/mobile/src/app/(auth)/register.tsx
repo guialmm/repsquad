@@ -18,10 +18,14 @@ import {
 } from "@/auth/validation";
 import { AuthField } from "@/components/auth-field";
 import { AuthPoster } from "@/components/auth-poster";
+import { usePreferences } from "@/preferences/preferences-context";
+import type { WeightUnit } from "@/preferences/units";
+import { RoutineButton, routineStyles } from "@/routines/ui";
 import { useTheme } from "@/theme";
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
+  const { rememberInitialUnit } = usePreferences();
   const { colors, spacing, fontSize, radius } = useTheme();
 
   const [name, setName] = useState("");
@@ -32,6 +36,7 @@ export default function RegisterScreen() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [unit, setUnit] = useState<WeightUnit>("kg");
 
   async function handleSubmit() {
     const nextNameError = validateName(name);
@@ -46,7 +51,9 @@ export default function RegisterScreen() {
 
     setSubmitting(true);
     try {
-      await signUp(name, email, password);
+      const created = await signUp(name, email, password);
+      // Fica pendente só para a conta criada até a API aceitar (PreferencesProvider).
+      await rememberInitialUnit(created.id, unit);
     } catch (error) {
       setSubmitError(translateAuthError(error));
     } finally {
@@ -83,6 +90,18 @@ export default function RegisterScreen() {
           placeholder={"Mínimo " + MIN_PASSWORD_LENGTH + " caracteres"}
           secureTextEntry
         />
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>
+            Unidade de carga
+          </Text>
+          <View style={routineStyles.row}>
+            {(["kg", "lb"] as const).map((value) => (
+              <RoutineButton key={value} label={value} selected={unit === value}
+                accessibilityLabel={`Carga em ${value === "kg" ? "quilos" : "libras"}`}
+                onPress={() => setUnit(value)} />
+            ))}
+          </View>
+        </View>
       </View>
 
       {submitError ? (

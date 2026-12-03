@@ -24,7 +24,8 @@ type AuthContextValue = {
   user: AuthUser | null;
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (name: string, email: string, password: string) => Promise<void>;
+  /** Devolve a conta criada, para o que depende dela (ex.: unidade escolhida no cadastro). */
+  signUp: (name: string, email: string, password: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
 };
 
@@ -33,7 +34,9 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   isLoading: true,
   signIn: async () => {},
-  signUp: async () => {},
+  signUp: async () => {
+    throw new Error("Cadastro indisponível.");
+  },
   signOut: async () => {},
 });
 
@@ -92,13 +95,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next = { token, user };
       await saveSession(next);
       activate(next);
+      return user;
     } finally {
       signingIn.current = false;
     }
   }, [activate]);
 
   const signIn = useCallback(
-    (email: string, password: string) => authenticate(() => login({ email: email.trim(), password })),
+    async (email: string, password: string) => {
+      await authenticate(() => login({ email: email.trim(), password }));
+    },
     [authenticate],
   );
 

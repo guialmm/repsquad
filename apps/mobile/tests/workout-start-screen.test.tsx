@@ -3,6 +3,7 @@ import { randomUUID } from "expo-crypto";
 
 import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
+import { PreferencesProvider } from "@/preferences/preferences-context";
 import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { buildWorkoutDraft } from "@/workouts/workout-draft";
@@ -36,8 +37,9 @@ const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
 const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 
-function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1, { previous = [], send, secondExercise = 12 }: { previous?: unknown[]; send?: () => Promise<Response>; secondExercise?: number } = {}) {
+function mockRoutineApi(restSeconds: number | null = 90, supersetId: number | null = 1, { previous = [], send, secondExercise = 12, preferences }: { previous?: unknown[]; send?: () => Promise<Response>; secondExercise?: number; preferences?: unknown } = {}) {
   return mockApi({
+    ...(preferences ? { "GET /me/preferences": { body: preferences } } : {}),
     ...(send ? { "POST /workouts": send } : {}),
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
     "GET /exercises?page=1&limit=100": {
@@ -391,4 +393,18 @@ test("cada ocorrência do exercício copia as próprias séries anteriores", asy
   await fireEvent.press(await screen.findByRole("button", { name: /Anterior: 50 kg × 6/ }));
   expect(screen.getAllByLabelText("Carga (kg) da série 1 de Supino reto").map((input) => input.props.value))
     .toEqual(["27.50", "50.000"]);
+});
+
+test("usa o descanso padrão das preferências quando a rotina não define um", async () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  jest.spyOn(Date, "now").mockReturnValue(now);
+  const preferences = { weight_unit: "kg", default_rest_seconds: 120 };
+  mockRoutineApi(null, null, { preferences });
+  await render(<PreferencesProvider><WorkoutScreen /></PreferencesProvider>);
+  await waitFor(() => expect(mockStorage.get("preferences:4")).toBe(JSON.stringify(preferences)));
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Salvar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  expect(await screen.findByText("2:00")).toBeOnTheScreen();
+  expect(syncRestNotification).toHaveBeenLastCalledWith(now + 120_000);
 });
