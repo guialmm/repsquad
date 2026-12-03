@@ -9,12 +9,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
 from app.db import Db
+from app.exercises.access import usable_exercises
 from app.groups.ranking import Contender, rank
 from app.groups.schemas import (
     CODE_ALPHABET,
@@ -268,7 +269,7 @@ def group_ranking(
         select(Exercise.id).where(
             Exercise.id == exercise_id,
             Exercise.deleted_at.is_(None),
-            or_(Exercise.source_id.is_not(None), Exercise.owner_id == user.id),
+            usable_exercises(user.id),
         )
     )
     if exercise is None:
