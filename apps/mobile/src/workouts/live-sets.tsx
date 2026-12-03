@@ -6,6 +6,7 @@ import { ExercisePicker } from "@/routines/exercise-picker";
 import { SetFields } from "@/routines/targets";
 import { RoutineButton, RoutineCard, RoutineText, routineStyles } from "@/routines/ui";
 
+import { DEFAULT_REST_SECONDS } from "./rest-timer";
 import type { WorkoutDraft } from "./workout-draft";
 
 type LiveSet = WorkoutDraft["exercises"][number]["sets"][number];
@@ -13,17 +14,18 @@ type LiveSet = WorkoutDraft["exercises"][number]["sets"][number];
 export function LiveSets({ draft, disabled, onChange }: {
   draft: WorkoutDraft;
   disabled: boolean;
-  onChange: (draft: WorkoutDraft) => void;
+  onChange: (draft: WorkoutDraft, rest?: { exercise: string; seconds: number }) => void;
 }) {
   const [picking, setPicking] = useState(false);
 
-  function changeExercise(position: number, change: (sets: LiveSet[]) => LiveSet[]) {
+  function changeExercise(position: number, change: (sets: LiveSet[]) => LiveSet[], startRest = false) {
+    const exercise = draft.exercises[position];
     onChange({
       ...draft,
       exercises: draft.exercises.map((entry, index) =>
         index === position ? { ...entry, sets: change(entry.sets) } : entry,
       ),
-    });
+    }, startRest ? { exercise: exercise.name, seconds: exercise.rest_seconds ?? DEFAULT_REST_SECONDS } : undefined);
   }
 
   return (
@@ -35,7 +37,7 @@ export function LiveSets({ draft, disabled, onChange }: {
           {exercise.sets.map((set, index) => (
             <LiveSetRow key={index} set={set} index={index} name={exercise.name} disabled={disabled}
               onSave={(next) => changeExercise(position, (sets) =>
-                sets.map((item, i) => i === index ? next : item))} />
+                sets.map((item, i) => i === index ? next : item), next.completed && !set.completed)} />
           ))}
           <RoutineButton label="Adicionar série" accessibilityLabel={`Adicionar série a ${exercise.name}`}
             disabled={disabled} onPress={() => changeExercise(position, (sets) =>
