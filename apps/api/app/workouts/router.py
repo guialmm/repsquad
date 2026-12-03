@@ -136,7 +136,7 @@ def _validate_references(db: Db, owner_id: int, data: WorkoutInput) -> None:
             raise HTTPException(404, "Exercício não encontrado.")
 
 
-def _details(db: Db, workout: Workout) -> WorkoutOut:
+def workout_details(db: Db, workout: Workout) -> WorkoutOut:
     """Lê de volta o que foi gravado (carga com 3 casas, horários em UTC)."""
     db.refresh(workout)
     entries = db.scalars(
@@ -241,7 +241,7 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
     saved = _saved_workout(db, user.id, data.client_id)
     if saved is not None:
         response.status_code = status.HTTP_200_OK
-        return _details(db, saved)
+        return workout_details(db, saved)
     _validate_references(db, user.id, data)
     # Trava a conta até o commit: dois treinos diferentes enviados juntos comparam os recordes
     # um depois do outro, e o segundo já enxerga as séries do primeiro. Tem de vir antes de
@@ -258,7 +258,7 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
         if not _is_client_id_conflict(error) or saved is None:
             raise
         response.status_code = status.HTTP_200_OK
-        return _details(db, saved)
+        return workout_details(db, saved)
     entries = [
         WorkoutExercise(
             workout_id=workout.id, position=position, **entry.model_dump(exclude={"sets"})
@@ -276,6 +276,6 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
     )
     db.flush()
     _save_records(db, workout, data)
-    result = _details(db, workout)
+    result = workout_details(db, workout)
     db.commit()
     return result

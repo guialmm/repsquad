@@ -393,7 +393,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Workout History
+         * @description Lista os treinos mais recentes da conta, com volume e número de exercícios.
+         */
+        get: operations["workout_history_workouts_get"];
         put?: never;
         /**
          * Finish Workout
@@ -403,6 +407,40 @@ export interface paths {
          *     gravados no primeiro envio (a resposta dele pode ter se perdido no caminho).
          */
         post: operations["finish_workout_workouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts/{workout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Workout */
+        get: operations["read_workout_workouts__workout_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts/exercises/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exercise History */
+        get: operations["exercise_history_workouts_exercises__exercise_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -632,6 +670,49 @@ export interface components {
             muscles: components["schemas"]["FilterOption"][];
             /** Equipment */
             equipment: components["schemas"]["FilterOption"][];
+        };
+        /** ExerciseHistoryPage */
+        ExerciseHistoryPage: {
+            /** Exercise Name */
+            exercise_name: string;
+            /** Items */
+            items: components["schemas"]["ExerciseHistorySession"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /** ExerciseHistorySession */
+        ExerciseHistorySession: {
+            /** Workout Id */
+            workout_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Sets */
+            sets: components["schemas"]["ExerciseHistorySet"][];
+        };
+        /** ExerciseHistorySet */
+        ExerciseHistorySet: {
+            /**
+             * Set Type
+             * @default normal
+             * @enum {string}
+             */
+            set_type: "normal" | "warmup" | "failure" | "drop";
+            /** Weight Kg */
+            weight_kg?: string | null;
+            /** Reps */
+            reps?: number | null;
+            /** Rpe */
+            rpe?: string | null;
+            /**
+             * Load Mode
+             * @enum {string}
+             */
+            load_mode: "total" | "per_side";
         };
         /** ExerciseInput */
         "ExerciseInput-Input": {
@@ -1232,6 +1313,45 @@ export interface components {
              */
             sets: components["schemas"]["SetInput-Output"][];
         };
+        /** WorkoutHistoryDetail */
+        WorkoutHistoryDetail: {
+            /**
+             * Client Id
+             * Format: uuid
+             * @description Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica.
+             */
+            client_id: string;
+            /**
+             * Routine Id
+             * @description Rotina de origem; nulo se vazio.
+             */
+            routine_id: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Exercises */
+            exercises: components["schemas"]["WorkoutExerciseInput-Output"][];
+            /** Id */
+            id: number;
+            /**
+             * Records
+             * @description Recordes batidos neste treino; vazio se nenhum.
+             */
+            records: components["schemas"]["RecordOut"][];
+            /** Exercise Names */
+            exercise_names: {
+                [key: string]: string;
+            };
+        };
         /** WorkoutInput */
         WorkoutInput: {
             /**
@@ -1295,6 +1415,34 @@ export interface components {
              * @description Recordes batidos neste treino; vazio se nenhum.
              */
             records: components["schemas"]["RecordOut"][];
+        };
+        /** WorkoutPage */
+        WorkoutPage: {
+            /** Items */
+            items: components["schemas"]["WorkoutSummary"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /** WorkoutSummary */
+        WorkoutSummary: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Exercise Count */
+            exercise_count: number;
+            /** Volume Kg */
+            volume_kg: string;
         };
         /**
          * UpdateRequired
@@ -2915,6 +3063,56 @@ export interface operations {
             };
         };
     };
+    workout_history_workouts_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutPage"];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
     finish_workout_workouts_post: {
         parameters: {
             query?: never;
@@ -2965,6 +3163,125 @@ export interface operations {
                 };
             };
             /** @description Rotina ou exercício não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
+    read_workout_workouts__workout_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutHistoryDetail"];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Treino não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
+    exercise_history_workouts_exercises__exercise_id__get: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseHistoryPage"];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Exercício não encontrado. */
             404: {
                 headers: {
                     [name: string]: unknown;
