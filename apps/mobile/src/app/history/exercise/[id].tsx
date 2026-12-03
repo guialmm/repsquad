@@ -1,34 +1,43 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Redirect, Stack, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { FlyerHeading } from "@/components/flyer-heading";
-import { buildExerciseProgress } from "@/history/formatters";
-import { SAMPLE_WORKOUTS } from "@/history/sample-data";
+import { historyPath, useHistoryRequest } from "@/history/api";
+import { loadProgress } from "@/history/progress-api";
+import { formatVolumeKg } from "@/history/formatters";
+import { HistoryStatus } from "@/history/status";
+import type { LoadMode } from "@/history/types";
+import { RoutineButton } from "@/routines/ui";
 import { useTheme } from "@/theme";
 
 const CHART_MAX_HEIGHT = 120;
+const LOAD_LABELS: Record<LoadMode, string> = { total: "Carga total", per_side: "Carga por lado" };
 
 export default function ExerciseProgressScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
+  const [selectedMode, selectMode] = useState<LoadMode>("total");
 
-  const { exerciseName, points, repRecords, history } = buildExerciseProgress(
-    SAMPLE_WORKOUTS,
-    id ?? "",
+  const { data, error, retry, signedOut } = useHistoryRequest(
+    historyPath("/workouts/exercises", id), loadProgress,
   );
-
-  if (!exerciseName) {
+  if (signedOut) return <Redirect href="/login" />;
+  if (!data?.exerciseName) {
+    const message = error === "failed" ? "Não foi possível carregar a evolução." :
+      error === "missing" || data ? "Nenhum registro encontrado para este exercício." : undefined;
     return (
-      <View style={[styles.empty, { backgroundColor: colors.background, padding: spacing.lg }]}>
+      <>
         <Stack.Screen options={{ title: "Evolução" }} />
-        <Text style={{ color: colors.textMuted, fontSize: fontSize.md }}>
-          Nenhum registro encontrado para este exercício.
-        </Text>
-      </View>
+        <HistoryStatus message={message} retry={error === "failed" ? retry : undefined} />
+      </>
     );
   }
 
-  const max1RM = Math.max(...points.map((p) => p.estimated1RM), 1);
+  const { exerciseName, history, modes, byMode } = data;
+  const mode = modes.includes(selectedMode) ? selectedMode : modes[0] ?? "total";
+  const { points, repRecords } = byMode[mode];
+  const max1RM = points.reduce((max, point) => Math.max(max, point.estimated1RM), 1);
 
   return (
     <ScrollView
@@ -37,6 +46,14 @@ export default function ExerciseProgressScreen() {
     >
       <Stack.Screen options={{ title: "Evolução" }} />
       <FlyerHeading title={exerciseName} compact />
+      {modes.length > 1 ? (
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          {modes.map((option) => (
+            <RoutineButton key={option} label={LOAD_LABELS[option]}
+              selected={mode === option} onPress={() => selectMode(option)} />
+          ))}
+        </View>
+      ) : <Text style={{ color: colors.textMuted }}>{LOAD_LABELS[mode]}</Text>}
 
       <View
         style={[
@@ -59,31 +76,35 @@ export default function ExerciseProgressScreen() {
           </Text>
         </View>
 
-        <View style={styles.chartArea}>
-          {points.map((point) => {
-            const barHeight = Math.max(20, Math.round((point.estimated1RM / max1RM) * CHART_MAX_HEIGHT));
-            return (
-              <View key={point.workoutId} style={styles.barColumn}>
-                <Text style={{ color: colors.text, fontSize: fontSize.xs, fontWeight: "700" }}>
-                  {point.estimated1RM} kg
-                </Text>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      height: barHeight,
-                      backgroundColor: colors.accent,
-                      borderRadius: radius.sm,
-                    },
-                  ]}
-                />
-                <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
-                  {point.dateLabel}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+        {points.length === 0 ? (
+          <Text style={{ color: colors.textMuted }}>Sem séries com carga e repetições para o gráfico.</Text>
+        ) : (
+          <ScrollView horizontal contentContainerStyle={styles.chartArea}>
+            {points.map((point) => {
+              const barHeight = Math.max(20, Math.round((point.estimated1RM / max1RM) * CHART_MAX_HEIGHT));
+              return (
+                <View key={point.workoutId} testID="history-chart-point" style={styles.barColumn}>
+                  <Text style={{ color: colors.text, fontSize: fontSize.xs, fontWeight: "700" }}>
+                    {point.estimated1RM} kg
+                  </Text>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: barHeight,
+                        backgroundColor: colors.accent,
+                        borderRadius: radius.sm,
+                      },
+                    ]}
+                  />
+                  <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
+                    {point.dateLabel}
+                  </Text>
+                </View>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       <View
@@ -142,7 +163,8 @@ export default function ExerciseProgressScreen() {
             </Text>
             {entry.sets.map((set) => (
               <Text key={set.id} style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
-                Série {set.setNumber}: {set.weightKg} kg × {set.reps} reps
+                Série {set.setNumber}: {set.weightKg == null ? "—" : formatVolumeKg(set.weightKg)} × {set.reps ?? "—"} {set.reps === 1 ? "rep" : "reps"}
+                {set.loadMode === "per_side" ? " · Por lado" : " · Total"}
               </Text>
             ))}
           </View>
@@ -153,11 +175,6 @@ export default function ExerciseProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  empty: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   container: {
     paddingBottom: 32,
   },
@@ -165,6 +182,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chartArea: {
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-around",
@@ -174,7 +192,8 @@ const styles = StyleSheet.create({
   barColumn: {
     alignItems: "center",
     gap: 6,
-    flex: 1,
+    minWidth: 64,
+    paddingHorizontal: 6,
   },
   bar: {
     width: 28,
