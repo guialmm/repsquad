@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser
+from app.db import Db
 from app.groups.ranking import Contender, rank
 from app.groups.schemas import (
     CODE_ALPHABET,
@@ -30,8 +31,8 @@ from app.groups.schemas import (
     WeekOut,
 )
 from app.groups.week import streak, week_bounds, workouts_per_week
+from app.ids import MAX_INT, ResourceId
 from app.models import Exercise, Group, GroupMember, User, Workout, WorkoutExercise, WorkoutSet
-from app.routines.folders import Db, ResourceId
 from app.workouts.records import SetLog, best_by_exercise
 from app.workouts.stats import week_start
 
@@ -253,7 +254,7 @@ def group_ranking(
     group_id: ResourceId,
     db: Db,
     user: CurrentUser,
-    exercise_id: Annotated[int, Query(gt=0, le=2147483647)],
+    exercise_id: Annotated[int, Query(gt=0, le=MAX_INT)],
 ):
     """Ranking do grupo num exercício, pelo melhor 1RM estimado de cada membro.
 

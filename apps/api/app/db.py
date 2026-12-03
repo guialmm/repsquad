@@ -1,5 +1,7 @@
 from collections.abc import Iterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -36,3 +38,7 @@ def get_session() -> Iterator[Session]:
     """Dependência do FastAPI: abre uma sessão por request e fecha no final."""
     with SessionLocal() as session:
         yield session
+
+
+Db = Annotated[Session, Depends(get_session)]
+"""Sessão do banco como parâmetro de rota: `def rota(db: Db): ...`."""

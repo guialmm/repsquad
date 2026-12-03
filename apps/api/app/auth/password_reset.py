@@ -3,24 +3,22 @@ import json
 import logging
 import secrets
 from datetime import datetime, timedelta
-from typing import Annotated
 from urllib.request import Request as OutboundRequest
 from urllib.request import urlopen
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import rate_limit
 from app.auth.schemas import ForgotPasswordRequest, ResetPasswordRequest, canonical_email
 from app.config import settings
-from app.db import get_session
+from app.db import Db
 from app.models import PasswordReset, User
 from app.security import hash_password
 
 router = APIRouter(prefix="/auth", tags=["autenticação"])
 logger = logging.getLogger(__name__)
-Db = Annotated[Session, Depends(get_session)]
 INVALID_CODE = "Código inválido ou expirado."
 CODE_LIFETIME = timedelta(minutes=15)
 

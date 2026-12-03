@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.json_schema import JsonDict, SkipJsonSchema
 
 from app.auth.dependencies import CurrentUser
-from app.routines.folders import Db
+from app.db import Db
 
 router = APIRouter(prefix="/me", tags=["preferências"])
 

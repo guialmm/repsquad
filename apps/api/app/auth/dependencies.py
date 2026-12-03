@@ -8,9 +8,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.db import Db
 from app.models import User
 from app.security import InvalidTokenError, decode_access_session
 
@@ -23,7 +22,7 @@ _bearer = HTTPBearer(auto_error=False, description="Token do /auth/login ou /aut
 
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Db,
 ) -> User:
     """Usuário dono do token. Token ausente, inválido, vencido ou de conta apagada: 401."""
     unauthorized = HTTPException(
@@ -47,7 +46,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 def get_optional_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Db,
 ) -> User | None:
     if credentials is None:
         return None

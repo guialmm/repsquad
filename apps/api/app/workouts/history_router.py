@@ -10,15 +10,16 @@ from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import selectinload
 
 from app.auth.dependencies import CurrentUser
+from app.db import Db
 from app.exercises.search import display_name, visible_exercises
+from app.ids import MAX_INT, ResourceId
 from app.models import Exercise, Workout, WorkoutExercise, WorkoutSet
-from app.routines.folders import Db, ResourceId
 from app.routines.schemas import SetInput
 from app.workouts.router import workout_details
 from app.workouts.schemas import WorkoutOut
 
 router = APIRouter(prefix="/workouts", tags=["treinos"])
-Page = Annotated[int, Query(ge=1, le=2147483647)]
+Page = Annotated[int, Query(ge=1, le=MAX_INT)]
 Limit = Annotated[int, Query(ge=1, le=100)]
 NOT_FOUND = "Treino não encontrado."
 EXERCISE_NOT_FOUND = "Exercício não encontrado."

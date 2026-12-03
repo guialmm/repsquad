@@ -8,9 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.auth.dependencies import CurrentUser
+from app.db import Db
 from app.exercises.search import display_name
 from app.models import Exercise, Routine, RoutineFolder
-from app.routines.folders import Db, FolderOut, lock_owner
+from app.routines.folders import FolderOut, lock_owner
 from app.routines.ordering import ordered_folders
 from app.routines.router import _add_children
 from app.routines.schemas import ExerciseInput, RoutineSummary, SetInput

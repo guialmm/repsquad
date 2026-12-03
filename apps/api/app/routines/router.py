@@ -5,13 +5,13 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import and_, or_, select
 
 from app.auth.dependencies import CurrentUser
+from app.db import Db
+from app.ids import ResourceId
 from app.models import Exercise, Routine, RoutineExercise, RoutineFolder, RoutineSet
 from app.routines.folders import (
     FOLDER_NOT_FOUND,
-    Db,
     FolderOut,
     OrderInput,
-    ResourceId,
     find_folder,
     lock_owner,
 )

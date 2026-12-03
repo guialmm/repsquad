@@ -1,11 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import selectinload
 
 from app.auth.dependencies import CurrentUser, OptionalUser
-from app.db import get_session
+from app.db import Db
 from app.exercises.catalog import EQUIPMENT_LABELS, IMAGE_BASE_URL, MUSCLE_LABELS, Equipment, Muscle
 from app.exercises.schemas import (
     ExerciseCreate,
@@ -15,6 +15,7 @@ from app.exercises.schemas import (
     FilterOption,
 )
 from app.exercises.search import display_name, search_exercises, visible_exercises
+from app.ids import MAX_INT
 from app.models import Exercise, ExerciseMuscle
 
 router = APIRouter(prefix="/exercises", tags=["exercícios"])
@@ -40,7 +41,7 @@ def _summary(exercise: Exercise) -> ExerciseSummary:
 
 @router.get("", response_model=ExercisePage, openapi_extra={"security": [{}]})
 def list_exercises(
-    session: Annotated[Session, Depends(get_session)],
+    session: Db,
     user: OptionalUser,
     q: Annotated[
         str | None,
@@ -80,7 +81,7 @@ def list_filters() -> ExerciseFilters:
 @router.post("", status_code=201, response_model=ExerciseSummary)
 def create_exercise(
     data: ExerciseCreate,
-    session: Annotated[Session, Depends(get_session)],
+    session: Db,
     user: CurrentUser,
 ) -> ExerciseSummary:
     exercise = Exercise(
@@ -110,8 +111,8 @@ def create_exercise(
     responses={404: {"description": EXERCISE_NOT_FOUND}},
 )
 def read_exercise(
-    exercise_id: Annotated[int, Path(gt=0, le=2147483647)],
-    session: Annotated[Session, Depends(get_session)],
+    exercise_id: Annotated[int, Path(gt=0, le=MAX_INT)],
+    session: Db,
     user: OptionalUser,
 ) -> ExerciseSummary:
     exercise = session.scalar(
