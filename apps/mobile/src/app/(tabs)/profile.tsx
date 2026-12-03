@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -82,6 +83,19 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/groups")}
+        style={[
+          styles.groupsButton,
+          { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.sm + 4 },
+        ]}
+      >
+        <Text style={[styles.logoutText, { color: colors.accentText, fontSize: fontSize.md }]}>
+          Modo turma
+        </Text>
+      </Pressable>
+
       {signOutError ? (
         <Text accessibilityRole="alert" style={{ color: colors.danger, textAlign: "center" }}>
           Não foi possível sair da conta. Tente novamente.
@@ -135,6 +149,9 @@ const styles = StyleSheet.create({
   },
   retryText: {
     fontWeight: "600",
+  },
+  groupsButton: {
+    alignItems: "center",
   },
   logoutButton: {
     borderWidth: 1,
