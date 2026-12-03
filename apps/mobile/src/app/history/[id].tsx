@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { Redirect, router, Stack, useLocalSearchParams } from "expo-router";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { FlyerHeading } from "@/components/flyer-heading";
@@ -12,7 +12,8 @@ import {
   formatVolumeKg,
   formatWorkoutDate,
 } from "@/history/formatters";
-import { SAMPLE_WORKOUTS } from "@/history/sample-data";
+import { historyPath, loadWorkout, useHistoryRequest } from "@/history/api";
+import { HistoryStatus } from "@/history/status";
 import type { WorkoutExerciseItem } from "@/history/types";
 import { useTheme } from "@/theme";
 import { darkColors, lightColors } from "@/theme-colors";
@@ -23,16 +24,18 @@ export default function WorkoutDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, spacing, fontSize, radius } = useTheme();
 
-  const workout = SAMPLE_WORKOUTS.find((item) => item.id === id);
-
+  const { data: workout, error, retry, signedOut } = useHistoryRequest(
+    historyPath("/workouts", id), loadWorkout,
+  );
+  if (signedOut) return <Redirect href="/login" />;
   if (!workout) {
+    const message = error === "missing" ? "Treino não encontrado." :
+      error === "failed" ? "Não foi possível carregar o treino." : undefined;
     return (
-      <View style={[styles.notFound, { backgroundColor: colors.background, padding: spacing.lg }]}>
+      <>
         <Stack.Screen options={{ title: "Treino" }} />
-        <Text style={{ color: colors.textMuted, fontSize: fontSize.md }}>
-          Treino não encontrado.
-        </Text>
-      </View>
+        <HistoryStatus message={message} retry={error === "failed" ? retry : undefined} />
+      </>
     );
   }
 
@@ -80,8 +83,8 @@ export default function WorkoutDetailScreen() {
         </View>
       </View>
 
-      {workout.exercises.map((exercise) => (
-        <ExerciseCard key={exercise.exerciseId} exercise={exercise} />
+      {workout.exercises.map((exercise, index) => (
+        <ExerciseCard key={exercise.exerciseId + ":" + index} exercise={exercise} />
       ))}
     </ScrollView>
   );
@@ -90,7 +93,7 @@ export default function WorkoutDetailScreen() {
 function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
   const { load, setsAndReps } = formatExerciseStats(exercise.sets);
-  const volumeKg = calculateVolumeLoadKg(exercise.sets);
+  const volumeKg = calculateVolumeLoadKg(exercise.sets, exercise.loadMultiplier);
   const { surface, text, textMuted, border } = lightColors;
   const hasRecord = exercise.sets.some((set) => set.isPr);
 
@@ -155,11 +158,11 @@ function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
               ) : null}
             </View>
             <Text style={[styles.colVal, { color: text, fontSize: fontSize.sm }]}>
-              {set.weightKg.toLocaleString("pt-BR")} kg
+              {set.weightKg == null ? "—" : formatVolumeKg(set.weightKg)}
             </Text>
-            <Text style={[styles.colVal, { color: text, fontSize: fontSize.sm }]}>{set.reps}</Text>
+            <Text style={[styles.colVal, { color: text, fontSize: fontSize.sm }]}>{set.reps ?? "—"}</Text>
             <Text style={[styles.colVal, { color: textMuted, fontSize: fontSize.sm }]}>
-              {calculateEstimated1RM(set.weightKg, set.reps).toLocaleString("pt-BR")} kg
+              {set.weightKg && set.reps ? formatVolumeKg(calculateEstimated1RM(set.weightKg, set.reps)) : "—"}
             </Text>
           </View>
         ))}
@@ -181,11 +184,6 @@ function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
 }
 
 const styles = StyleSheet.create({
-  notFound: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   container: {
     paddingBottom: 32,
   },

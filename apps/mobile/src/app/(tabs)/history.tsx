@@ -1,26 +1,28 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { FlyerHeading } from "@/components/flyer-heading";
 import {
-  calculateWorkoutVolumeKg,
   formatDuration,
   formatVolumeKg,
   formatWorkoutDate,
+  workoutDuration,
 } from "@/history/formatters";
-import { SAMPLE_WORKOUTS } from "@/history/sample-data";
+import { loadWorkouts, useHistoryRequest } from "@/history/api";
+import { HistoryStatus } from "@/history/status";
 import { useTheme } from "@/theme";
 
 export default function HistoryScreen() {
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
-  const workouts = SAMPLE_WORKOUTS;
+  const { data, error, retry, signedOut } = useHistoryRequest("/workouts", loadWorkouts);
+  if (signedOut) return <Redirect href="/login" />;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
-        data={workouts}
-        keyExtractor={(item) => item.id}
+        data={data?.items}
+        keyExtractor={(item) => String(item.id)}
         contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
         ListHeaderComponent={
           <View style={{ gap: spacing.sm }}>
@@ -38,7 +40,9 @@ export default function HistoryScreen() {
             </Pressable>
           </View>
         }
-        ListEmptyComponent={
+        ListEmptyComponent={error ? (
+          <HistoryStatus message="Não foi possível carregar os treinos." retry={retry} />
+        ) : !data ? <HistoryStatus /> : (
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="time-outline" size={32} color={colors.textMuted} />
             <Text style={[styles.emptyTitle, { color: colors.text, fontSize: fontSize.md }]}>
@@ -48,7 +52,7 @@ export default function HistoryScreen() {
               Seus treinos finalizados aparecerão aqui.
             </Text>
           </View>
-        }
+        )}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push(`/history/${item.id}`)}
@@ -67,10 +71,10 @@ export default function HistoryScreen() {
             <View style={styles.cardHeader}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
-                  {item.title}
+                  {item.name}
                 </Text>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
-                  {formatWorkoutDate(item.startedAt)}
+                  {formatWorkoutDate(item.start_time)}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
@@ -80,19 +84,19 @@ export default function HistoryScreen() {
               <View style={styles.stat}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Duração</Text>
                 <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
-                  {formatDuration(item.durationSeconds)}
+                  {formatDuration(workoutDuration(item.start_time, item.end_time))}
                 </Text>
               </View>
               <View style={styles.stat}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Volume</Text>
                 <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
-                  {formatVolumeKg(calculateWorkoutVolumeKg(item.exercises))}
+                  {formatVolumeKg(Number(item.volume_kg))}
                 </Text>
               </View>
               <View style={styles.stat}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Exercícios</Text>
                 <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
-                  {item.exercises.length}
+                  {item.exercise_count}
                 </Text>
               </View>
             </View>

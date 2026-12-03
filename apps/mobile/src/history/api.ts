@@ -1,0 +1,109 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+
+import { ApiRequestError, requestJson } from "@/api/client";
+import type { components } from "@/api/schema";
+import { useAuth } from "@/auth/auth-context";
+
+import { workoutDuration } from "./formatters";
+import type { WorkoutRecord, WorkoutSetItem } from "./types";
+
+type Schemas = components["schemas"];
+type SetData = Schemas["SetInput-Output"];
+type Loader<T> = (path: string, token: string, signal: AbortSignal) => Promise<T>;
+
+export async function readPages<T, P extends { items: T[]; has_more: boolean }>(
+  path: string, token: string, signal: AbortSignal,
+) {
+  const first = await requestJson<P>(path + "?limit=100", token, signal);
+  const items = [...first.items];
+  let next = first;
+  for (let page = 2; next.has_more; page++) {
+    next = await requestJson<P>(path + "?limit=100&page=" + page, token, signal);
+    items.push(...next.items);
+  }
+  return { ...first, items };
+}
+
+export const loadWorkouts = readPages<Schemas["WorkoutSummary"], Schemas["WorkoutPage"]>;
+
+export function toSet(set: SetData, index: number): WorkoutSetItem {
+  return {
+    id: String(index),
+    setNumber: index + 1,
+    weightKg: set.weight_kg == null ? null : Number(set.weight_kg),
+    reps: set.reps ?? null,
+    setType: set.set_type,
+  };
+}
+
+export const loadWorkout: Loader<WorkoutRecord> = async (path, token, signal) => {
+  const workout = await requestJson<Schemas["WorkoutHistoryDetail"]>(path, token, signal);
+  return {
+    id: String(workout.id),
+    title: workout.name,
+    startedAt: workout.start_time,
+    durationSeconds: workoutDuration(workout.start_time, workout.end_time),
+    exercises: workout.exercises.map((exercise) => ({
+      exerciseId: String(exercise.exercise_id),
+      exerciseName: workout.exercise_names[exercise.exercise_id] ?? "Exercício",
+      sets: exercise.sets.map((series, index) => {
+        const set = toSet(series, index);
+        const { weightKg, reps } = set;
+        const isPr = weightKg != null && weightKg > 0 && reps != null && reps > 0 &&
+          set.setType !== "warmup" && workout.records.some((record) => {
+            if (record.exercise_id !== exercise.exercise_id) return false;
+            const recordKg = Number(record.value_kg);
+            if (record.kind === "estimated_1rm") {
+              const estimate = reps === 1 ? weightKg : weightKg * (1 + reps / 30);
+              return Math.abs(estimate - recordKg) <= 0.000501;
+            }
+            return weightKg === recordKg && (record.kind === "max_weight" || reps === record.reps);
+          });
+        return { ...set, isPr };
+      }),
+      loadMultiplier: exercise.load_mode === "per_side" ? 2 : 1,
+    })),
+  };
+};
+
+export function historyPath(base: string, id: string | undefined) {
+  return typeof id === "string" && /^[1-9][0-9]{0,9}$/.test(id) && Number(id) <= 2147483647
+    ? base + "/" + id
+    : null;
+}
+
+type Result<T> = { data: T } | { error: "missing" | "failed" };
+
+export function useHistoryRequest<T>(path: string | null, load: Loader<T>) {
+  const { token, isLoading } = useAuth();
+  const [attempt, setAttempt] = useState(0);
+  const [request, setRequest] = useState<{
+    path: string; token: string; attempt: number; result: Result<T>;
+  }>();
+  const retry = () => setAttempt((value) => value + 1);
+
+  useFocusEffect(useCallback(() => {
+    if (!path || !token) return;
+    const controller = new AbortController();
+    const finish = (result: Result<T>) => {
+      if (!controller.signal.aborted) setRequest({ path, token, attempt, result });
+    };
+    void load(path, token, controller.signal).then(
+      (data) => finish({ data }),
+      (error: unknown) => finish({
+        error: error instanceof ApiRequestError && error.status === 404 ? "missing" : "failed",
+      }),
+    );
+    return () => controller.abort();
+  }, [path, token, attempt, load]));
+
+  const result = request && request.token === token && request.path === path &&
+    request.attempt === attempt ? request.result : undefined;
+  return {
+    data: result && "data" in result ? result.data : undefined,
+    error: path === null ? "missing" : result && "error" in result ? result.error : undefined,
+    signedOut: !isLoading && !token,
+    retry,
+  };
+}

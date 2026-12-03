@@ -2,11 +2,62 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import HistoryScreen from "@/app/(tabs)/history";
+import WorkoutDetailScreen from "@/app/history/[id]";
+import { useAuth } from "@/auth/auth-context";
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+import { mockApi } from "./helpers/mock-api";
 
-test("o botão do Histórico abre as séries por grupo muscular", async () => {
+jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn() },
+  Stack: { Screen: () => null },
+  useLocalSearchParams: () => ({ id: "7" }),
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+}));
+
+const LIST = "GET /workouts?limit=100";
+const workout = {
+  id: 7, name: "Peito", start_time: "2026-10-02T12:00:00Z", end_time: "2026-10-02T12:45:00Z",
+};
+
+beforeEach(() => {
+  jest.mocked(useAuth).mockReturnValue({
+    token: "token", user: null, isLoading: false,
+    signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
+  });
+});
+
+test("histórico vazio mantém o atalho de séries por grupo muscular", async () => {
+  mockApi({ [LIST]: { body: { items: [], has_more: false } } });
   await render(<HistoryScreen />);
+  expect(await screen.findByText("Nenhum treino registrado ainda")).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole("button", { name: "Séries por grupo muscular" }));
   expect(router.push).toHaveBeenCalledWith("/stats");
+});
+
+test("lista os treinos de todas as páginas e abre o detalhe", async () => {
+  const summary = { ...workout, exercise_count: 1, volume_kg: "360" };
+  mockApi({
+    [LIST]: { body: { items: [summary], has_more: true } },
+    [LIST + "&page=2"]: { body: { items: [{ ...summary, id: 8, name: "Costas" }], has_more: false } },
+  });
+  await render(<HistoryScreen />);
+  expect(await screen.findByText("Costas")).toBeOnTheScreen();
+  expect(screen.getAllByText("45 min")).toHaveLength(2);
+  expect(screen.getAllByText("360 kg")).toHaveLength(2);
+  await fireEvent.press(screen.getByText("Peito"));
+  expect(router.push).toHaveBeenCalledWith("/history/7");
+});
+
+test("detalhe usa nome, volume bilateral e recorde gravados", async () => {
+  mockApi({ "GET /workouts/7": { body: {
+    ...workout, exercise_names: { 42: "Supino" },
+    exercises: [{ exercise_id: 42, load_mode: "per_side",
+      sets: [{ weight_kg: "22.5", reps: 8, set_type: "normal" }] }],
+    records: [{ exercise_id: 42, kind: "max_weight", value_kg: "22.5" }],
+  } } });
+  await render(<WorkoutDetailScreen />);
+  expect(await screen.findByText("Supino")).toBeOnTheScreen();
+  expect(screen.getAllByText("360 kg").length).toBeGreaterThan(0);
+  expect(screen.getByText("Novo recorde")).toBeOnTheScreen();
 });
