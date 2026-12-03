@@ -84,10 +84,21 @@ def alembic_config(url: URL, monkeypatch: pytest.MonkeyPatch) -> Config:
     return Config(os.path.join(API_DIR, "alembic.ini"))
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--contract",
+        action="store_true",
+        help="Roda também o teste de contrato (Schemathesis), que é lento.",
+    )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    skip_contract = pytest.mark.skip(reason="teste de contrato: rode com --contract")
     for item in items:
         if DB_FIXTURES & set(getattr(item, "fixturenames", ())):
             item.add_marker(pytest.mark.integration)
+        if "contract" in item.keywords and not config.getoption("--contract"):
+            item.add_marker(skip_contract)
 
 
 @pytest.fixture(scope="session")

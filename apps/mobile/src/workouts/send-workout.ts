@@ -1,6 +1,6 @@
 import { apiFetch } from "@/api/client";
 
-import type { OutboxPayload, SendResult } from "./outbox";
+import { MISSING_EXERCISE, MISSING_ROUTINE, type OutboxPayload, type SendResult } from "./outbox";
 
 /**
  * O Render grátis dorme sem uso e leva cerca de 1 minuto para acordar (ADR 0008). O envio
@@ -40,6 +40,12 @@ export async function sendWorkout(payload: OutboxPayload, token: string): Promis
     if (response.ok || response.status === 409) return { kind: "sent" };
     if (isRetryable(response.status)) {
       return { kind: "retry", reason: `API respondeu ${response.status}` };
+    }
+    if (response.status === 404) {
+      const body = await response.json().catch(() => null);
+      if (body?.detail === MISSING_ROUTINE || body?.detail === MISSING_EXERCISE) {
+        return { kind: "rejected", status: 404, detail: body.detail };
+      }
     }
     return { kind: "rejected", status: response.status };
   } catch (error) {

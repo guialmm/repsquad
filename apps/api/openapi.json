@@ -35,7 +35,14 @@
             }
           },
           "409": {
-            "description": "Já existe uma conta com este e-mail."
+            "description": "Já existe uma conta com este e-mail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -43,6 +50,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -80,10 +107,24 @@
             }
           },
           "401": {
-            "description": "E-mail ou senha incorretos."
+            "description": "E-mail ou senha incorretos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Muitas tentativas. Tente de novo em alguns minutos."
+            "description": "Muitas tentativas. Tente de novo em alguns minutos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -91,6 +132,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -140,6 +201,26 @@
                 }
               }
             }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -167,7 +248,14 @@
             "description": "Successful Response"
           },
           "400": {
-            "description": "Código inválido ou expirado."
+            "description": "Código inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -175,6 +263,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
                 }
               }
             }
@@ -202,7 +300,24 @@
             }
           },
           "401": {
-            "description": "Sem login"
+            "description": "Sem login",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -235,7 +350,8 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "maxLength": 100
+                  "maxLength": 100,
+                  "pattern": "^[^\u0000]*$"
                 },
                 {
                   "type": "null"
@@ -294,6 +410,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 10000,
               "minimum": 1,
               "default": 1,
               "title": "Page"
@@ -329,6 +446,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -376,6 +513,36 @@
                 }
               }
             }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -395,6 +562,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExerciseFilters"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
                 }
               }
             }
@@ -439,12 +616,42 @@
               }
             }
           },
+          "404": {
+            "description": "Exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -470,6 +677,26 @@
                   },
                   "type": "array",
                   "title": "Response List Folders Routine Folders Get"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -517,6 +744,36 @@
                 }
               }
             }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -558,12 +815,52 @@
               }
             }
           },
+          "404": {
+            "description": "Item não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -612,12 +909,42 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -669,12 +996,52 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -709,12 +1076,42 @@
           "204": {
             "description": "Successful Response"
           },
+          "404": {
+            "description": "Pasta não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -769,12 +1166,42 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -813,12 +1240,52 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada. Ou: Exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -861,6 +1328,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -911,6 +1408,36 @@
                 }
               }
             }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -952,12 +1479,52 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada. Ou: Item não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1006,12 +1573,42 @@
               }
             }
           },
+          "404": {
+            "description": "Rotina não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1063,12 +1660,52 @@
               }
             }
           },
+          "404": {
+            "description": "Rotina não encontrada. Ou: Pasta não encontrada. Ou: Exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1103,12 +1740,42 @@
           "204": {
             "description": "Successful Response"
           },
+          "404": {
+            "description": "Rotina não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1134,6 +1801,26 @@
                   },
                   "type": "array",
                   "title": "Response List Templates Routine Templates Get"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1184,10 +1871,24 @@
             }
           },
           "404": {
-            "description": "Rotina pronta não encontrada."
+            "description": "Rotina pronta não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "503": {
-            "description": "A biblioteca de exercícios ainda não foi carregada no servidor."
+            "description": "A biblioteca de exercícios ainda não foi carregada no servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1195,6 +1896,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1208,7 +1929,7 @@
           "treinos"
         ],
         "summary": "Finish Workout",
-        "description": "Salva o treino terminado, com os exercícios e as séries feitas.\n\nReenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.\nRecordes e devolver o treino já salvo no reenvio entram na #14.",
+        "description": "Salva o treino terminado, com os exercícios, as séries feitas e os recordes batidos.\n\nReenviar o mesmo `client_id` não duplica nada: volta 200 com o treino e os recordes\ngravados no primeiro envio (a resposta dele pode ter se perdido no caminho).",
         "operationId": "finish_workout_workouts_post",
         "requestBody": {
           "content": {
@@ -1231,11 +1952,25 @@
               }
             }
           },
-          "404": {
-            "description": "Rotina ou exercício não encontrado."
+          "200": {
+            "description": "Treino já salvo antes (mesmo `client_id`): volta o que foi gravado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutOut"
+                }
+              }
+            }
           },
-          "409": {
-            "description": "Este treino já foi salvo. Mesmo `client_id` de um treino já enviado."
+          "404": {
+            "description": "Rotina ou exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1243,6 +1978,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1274,6 +2039,26 @@
                   },
                   "type": "array",
                   "title": "Response List Groups Groups Get"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1322,6 +2107,36 @@
                 }
               }
             }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1361,10 +2176,24 @@
             }
           },
           "404": {
-            "description": "Código de convite não encontrado."
+            "description": "Código de convite não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "409": {
-            "description": "O grupo está cheio. Até 50 pessoas por grupo."
+            "description": "O grupo está cheio. Até 50 pessoas por grupo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1372,6 +2201,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1421,7 +2280,14 @@
             }
           },
           "404": {
-            "description": "Grupo não encontrado."
+            "description": "Grupo não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1429,6 +2295,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1482,7 +2368,14 @@
             }
           },
           "404": {
-            "description": "Grupo não encontrado."
+            "description": "Grupo não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1490,6 +2383,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1535,7 +2458,14 @@
             }
           },
           "404": {
-            "description": "Grupo não encontrado."
+            "description": "Grupo não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1543,6 +2473,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1599,7 +2549,14 @@
             }
           },
           "404": {
-            "description": "Grupo não encontrado. Ou: Exercício não encontrado."
+            "description": "Grupo não encontrado. Ou: Exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1607,6 +2564,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1645,7 +2622,14 @@
             "description": "Successful Response"
           },
           "404": {
-            "description": "Grupo não encontrado."
+            "description": "Grupo não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1653,6 +2637,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1679,6 +2683,26 @@
                   },
                   "type": "array",
                   "title": "Response Weekly Sets By Group Stats Weekly Sets Get"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -1727,7 +2751,14 @@
             }
           },
           "503": {
-            "description": "Banco de dados indisponível."
+            "description": "Banco de dados indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -2615,6 +3646,7 @@
             "type": "string",
             "maxLength": 100,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Name"
           },
           "email": {
@@ -3363,7 +4395,7 @@
             "type": "string",
             "format": "uuid",
             "title": "Client Id",
-            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14)."
+            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica."
           },
           "routine_id": {
             "anyOf": [
@@ -3419,7 +4451,7 @@
             "type": "string",
             "format": "uuid",
             "title": "Client Id",
-            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14)."
+            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica."
           },
           "routine_id": {
             "anyOf": [
@@ -3468,7 +4500,7 @@
             },
             "type": "array",
             "title": "Records",
-            "description": "Recordes batidos neste treino. Sempre vazio até a #14 entrar."
+            "description": "Recordes batidos neste treino; vazio se nenhum."
           }
         },
         "type": "object",
@@ -3483,6 +4515,45 @@
           "records"
         ],
         "title": "WorkoutOut"
+      },
+      "UpdateRequired": {
+        "description": "Corpo do 426: o app mostra a tela \"Atualize o app\".",
+        "properties": {
+          "detail": {
+            "examples": [
+              "Esta versão do app não funciona mais. Atualize o app para continuar."
+            ],
+            "title": "Detail",
+            "type": "string"
+          },
+          "min_version": {
+            "description": "Menor versão aceita.",
+            "examples": [
+              "1.2.0"
+            ],
+            "title": "Min Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "min_version"
+        ],
+        "title": "UpdateRequired",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "title": "ErrorDetail",
+        "type": "object",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ]
       }
     },
     "securitySchemes": {

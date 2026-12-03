@@ -48,6 +48,9 @@ function AppNavigator() {
               <Stack.Screen name="exercises/new" options={{ headerShown: true }} />
               <Stack.Screen name="history/[id]" options={{ headerShown: true }} />
               <Stack.Screen name="history/exercise/[id]" options={{ headerShown: true }} />
+              <Stack.Screen name="groups/index" options={{ headerShown: true }} />
+              <Stack.Screen name="groups/[id]" options={{ headerShown: true }} />
+              <Stack.Screen name="stats" options={{ headerShown: true }} />
             </Stack>
           </ExercisesProvider>
         </ApiHealthProvider>

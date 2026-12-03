@@ -22,7 +22,22 @@ export default function HistoryScreen() {
         data={workouts}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
-        ListHeaderComponent={<FlyerHeading title="Histórico" />}
+        ListHeaderComponent={
+          <View style={{ gap: spacing.sm }}>
+            <FlyerHeading title="Histórico" />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Séries por grupo muscular"
+              onPress={() => router.push("/stats")}
+              style={[styles.statsButton, { backgroundColor: colors.accent, borderRadius: radius.md }]}
+            >
+              <Ionicons name="bar-chart" size={18} color={colors.accentText} />
+              <Text style={[headingStyle, { color: colors.accentText, fontSize: fontSize.sm }]}>
+                Séries por grupo muscular
+              </Text>
+            </Pressable>
+          </View>
+        }
         ListEmptyComponent={
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="time-outline" size={32} color={colors.textMuted} />
@@ -89,6 +104,13 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  statsButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
   container: {
     flex: 1,
   },

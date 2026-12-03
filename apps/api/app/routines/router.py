@@ -6,9 +6,18 @@ from sqlalchemy import and_, or_, select
 
 from app.auth.dependencies import CurrentUser
 from app.models import Exercise, Routine, RoutineExercise, RoutineFolder, RoutineSet
-from app.routines.folders import Db, FolderOut, OrderInput, ResourceId, find_folder, lock_owner
+from app.routines.folders import (
+    FOLDER_NOT_FOUND,
+    Db,
+    FolderOut,
+    OrderInput,
+    ResourceId,
+    find_folder,
+    lock_owner,
+)
 from app.routines.importer import read_sheet
 from app.routines.ordering import (
+    ITEM_NOT_FOUND,
     assign_positions,
     ordered_folders,
     ordered_routines,
@@ -26,6 +35,17 @@ from app.routines.schemas import (
 
 router = APIRouter(prefix="/routines", tags=["rotinas"])
 
+ROUTINE_NOT_FOUND = "Rotina não encontrada."
+EXERCISE_NOT_FOUND = "Exercício não encontrado."
+# O 404 de cada rota, como aparece no OpenAPI (a pasta e os exercícios vêm do corpo).
+FOLDER_404 = {404: {"description": FOLDER_NOT_FOUND}}
+REFERENCES_404 = {404: {"description": f"{FOLDER_NOT_FOUND} Ou: {EXERCISE_NOT_FOUND}"}}
+ROUTINE_404 = {404: {"description": ROUTINE_NOT_FOUND}}
+UPDATE_404 = {
+    404: {"description": f"{ROUTINE_NOT_FOUND} Ou: {FOLDER_NOT_FOUND} Ou: {EXERCISE_NOT_FOUND}"}
+}
+ORDER_404 = {404: {"description": f"{FOLDER_NOT_FOUND} Ou: {ITEM_NOT_FOUND}"}}
+
 
 class RoutineOrder(OrderInput):
     folder_id: ResourceId | None = None
@@ -38,7 +58,7 @@ def _find(db: Db, owner_id: int, routine_id: int) -> Routine:
         )
     )
     if routine is None:
-        raise HTTPException(404, "Rotina n?o encontrada.")
+        raise HTTPException(404, ROUTINE_NOT_FOUND)
     return routine
 
 
@@ -64,7 +84,7 @@ def _children(db: Db, routine_id: int) -> tuple[list[RoutineExercise], list[Rout
 
 
 def _details(db: Db, owner_id: int, routine_id: int) -> RoutineOut:
-    # Uma consulta mant?m a rotina, os exerc?cios e as s?ries no mesmo snapshot.
+    # Uma consulta mantém a rotina, os exercícios e as séries no mesmo snapshot.
     rows = db.execute(
         select(Routine, RoutineExercise, RoutineSet)
         .outerjoin(
@@ -82,7 +102,7 @@ def _details(db: Db, owner_id: int, routine_id: int) -> RoutineOut:
         .order_by(RoutineExercise.position, RoutineExercise.id, RoutineSet.position, RoutineSet.id)
     ).all()
     if not rows:
-        raise HTTPException(404, "Rotina n?o encontrada.")
+        raise HTTPException(404, ROUTINE_NOT_FOUND)
     exercises: dict[int, ExerciseInput] = {}
     for _, entry, item in rows:
         if entry is None:
@@ -116,7 +136,7 @@ def _validate_references(db: Db, owner_id: int, data: RoutineInput) -> None:
             )
         )
         if visible != ids:
-            raise HTTPException(404, "Exerc?cio n?o encontrado.")
+            raise HTTPException(404, EXERCISE_NOT_FOUND)
 
 
 def _remove_children(db: Db, routine_id: int, now: datetime) -> None:
@@ -143,14 +163,14 @@ def _add_children(db: Db, routine_id: int, entries: list[ExerciseInput]) -> None
     )
 
 
-@router.get("", response_model=list[RoutineSummary])
+@router.get("", response_model=list[RoutineSummary], responses=FOLDER_404)
 def list_routines(db: Db, user: CurrentUser, folder_id: ResourceId | None = None):
     if folder_id is not None:
         find_folder(db, user.id, folder_id)
     return ordered_routines(db, user.id, folder_id)
 
 
-@router.post("", status_code=201, response_model=RoutineOut)
+@router.post("", status_code=201, response_model=RoutineOut, responses=REFERENCES_404)
 def create_routine(data: RoutineInput, db: Db, user: CurrentUser):
     lock_owner(db, user.id)
     _validate_references(db, user.id, data)
@@ -212,7 +232,7 @@ def import_sheet(data: ImportInput, db: Db, user: CurrentUser):
     return result
 
 
-@router.put("/order", response_model=list[RoutineSummary])
+@router.put("/order", response_model=list[RoutineSummary], responses=ORDER_404)
 def order_routines(data: RoutineOrder, db: Db, user: CurrentUser):
     lock_owner(db, user.id)
     if data.folder_id is not None:
@@ -222,12 +242,12 @@ def order_routines(data: RoutineOrder, db: Db, user: CurrentUser):
     return routines
 
 
-@router.get("/{routine_id}", response_model=RoutineOut)
+@router.get("/{routine_id}", response_model=RoutineOut, responses=ROUTINE_404)
 def read_routine(routine_id: ResourceId, db: Db, user: CurrentUser):
     return _details(db, user.id, routine_id)
 
 
-@router.put("/{routine_id}", response_model=RoutineOut)
+@router.put("/{routine_id}", response_model=RoutineOut, responses=UPDATE_404)
 def update_routine(routine_id: ResourceId, data: RoutineInput, db: Db, user: CurrentUser):
     lock_owner(db, user.id)
     routine = _find(db, user.id, routine_id)
@@ -246,7 +266,7 @@ def update_routine(routine_id: ResourceId, data: RoutineInput, db: Db, user: Cur
     return result
 
 
-@router.delete("/{routine_id}", status_code=204)
+@router.delete("/{routine_id}", status_code=204, responses=ROUTINE_404)
 def delete_routine(routine_id: ResourceId, db: Db, user: CurrentUser) -> Response:
     lock_owner(db, user.id)
     routine = _find(db, user.id, routine_id)
