@@ -24,6 +24,7 @@ from app.observability import (
 from app.routines.folders import router as routine_folders_router
 from app.routines.router import router as routines_router
 from app.routines.templates_router import router as routine_templates_router
+from app.workouts.history_router import router as history_router
 from app.workouts.router import router as workouts_router
 from app.workouts.stats_router import router as stats_router
 
@@ -69,6 +70,7 @@ app.include_router(routine_folders_router)
 app.include_router(routines_router)
 app.include_router(routine_templates_router)
 app.include_router(workouts_router)
+app.include_router(history_router)
 app.include_router(groups_router)
 app.include_router(stats_router)
 # 401 e 400 que valem para muitas rotas entram no OpenAPI num lugar só.

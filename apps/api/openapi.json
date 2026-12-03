@@ -1931,15 +1931,20 @@
         "summary": "Finish Workout",
         "description": "Salva o treino terminado, com os exercícios, as séries feitas e os recordes batidos.\n\nReenviar o mesmo `client_id` não duplica nada: volta 200 com o treino e os recordes\ngravados no primeiro envio (a resposta dele pode ter se perdido no caminho).",
         "operationId": "finish_workout_workouts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/WorkoutInput"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -2012,12 +2017,270 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "treinos"
+        ],
+        "summary": "Workout History",
+        "description": "Lista os treinos mais recentes da conta, com volume e número de exercícios.",
+        "operationId": "workout_history_workouts_get",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workouts/{workout_id}": {
+      "get": {
+        "tags": [
+          "treinos"
+        ],
+        "summary": "Read Workout",
+        "operationId": "read_workout_workouts__workout_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutHistoryDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Treino não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workouts/exercises/{exercise_id}": {
+      "get": {
+        "tags": [
+          "treinos"
+        ],
+        "summary": "Exercise History",
+        "operationId": "exercise_history_workouts_exercises__exercise_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Exercise Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseHistoryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/groups": {
@@ -2851,6 +3114,64 @@
           "equipment"
         ],
         "title": "ExerciseFilters"
+      },
+      "ExerciseHistoryPage": {
+        "properties": {
+          "exercise_name": {
+            "type": "string",
+            "title": "Exercise Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseHistorySession"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_name",
+          "items",
+          "has_more"
+        ],
+        "title": "ExerciseHistoryPage"
+      },
+      "ExerciseHistorySession": {
+        "properties": {
+          "workout_id": {
+            "type": "integer",
+            "title": "Workout Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetInput-Output"
+            },
+            "type": "array",
+            "title": "Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout_id",
+          "name",
+          "start_time",
+          "sets"
+        ],
+        "title": "ExerciseHistorySession"
       },
       "ExerciseInput-Input": {
         "properties": {
@@ -4389,6 +4710,85 @@
         ],
         "title": "WorkoutExerciseInput"
       },
+      "WorkoutHistoryDetail": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Id",
+            "description": "Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica."
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routine Id",
+            "description": "Rotina de origem; nulo se vazio."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutExerciseInput-Output"
+            },
+            "type": "array",
+            "title": "Exercises"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordOut"
+            },
+            "type": "array",
+            "title": "Records",
+            "description": "Recordes batidos neste treino; vazio se nenhum."
+          },
+          "exercise_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Exercise Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "routine_id",
+          "name",
+          "start_time",
+          "end_time",
+          "exercises",
+          "id",
+          "records",
+          "exercise_names"
+        ],
+        "title": "WorkoutHistoryDetail"
+      },
       "WorkoutInput": {
         "properties": {
           "client_id": {
@@ -4515,6 +4915,67 @@
           "records"
         ],
         "title": "WorkoutOut"
+      },
+      "WorkoutPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "title": "WorkoutPage"
+      },
+      "WorkoutSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "title": "Exercise Count"
+          },
+          "volume_kg": {
+            "type": "string",
+            "title": "Volume Kg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "start_time",
+          "end_time",
+          "exercise_count",
+          "volume_kg"
+        ],
+        "title": "WorkoutSummary"
       },
       "UpdateRequired": {
         "description": "Corpo do 426: o app mostra a tela \"Atualize o app\".",
