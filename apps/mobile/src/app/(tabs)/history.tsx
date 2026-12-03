@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router } from "expo-router";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import {
   formatDuration,
   formatVolumeKg,
@@ -27,7 +27,7 @@ export default function HistoryScreen() {
         contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
         ListHeaderComponent={
           <View style={{ gap: spacing.sm }}>
-            <FlyerHeading title="Histórico" />
+            <ScreenHeader title="Histórico" />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Séries por grupo muscular"

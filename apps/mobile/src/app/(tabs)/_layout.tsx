@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
 import { BrandLoading } from "@/components/brand-loading";
@@ -14,7 +15,7 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
     return (
       <Ionicons
         name={focused ? focusedName : unfocusedName}
-        size={22}
+        size={24}
         color={typeof color === "string" ? color : undefined}
       />
     );
@@ -23,7 +24,8 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
 
 export default function TabsLayout() {
   const { token, isLoading } = useAuth();
-  const { colors, fontSize, headingStyle } = useTheme();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   if (isLoading) return <BrandLoading />;
 
@@ -34,26 +36,18 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.accentText,
-        tabBarActiveBackgroundColor: colors.accent,
-        tabBarInactiveTintColor: "#F3F1EB",
+        // Sem barra de título: cada aba mostra o próprio título grande, no topo da tela.
+        headerShown: false,
+        sceneStyle: { backgroundColor: colors.background, paddingTop: insets.top },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: "#171717",
-          borderTopColor: colors.accent,
-          borderTopWidth: 2,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          elevation: 0,
         },
-        tabBarLabelStyle: {
-          fontSize: fontSize.xs,
-          ...headingStyle,
-        },
-        headerStyle: {
-          backgroundColor: "#171717",
-        },
-        headerTintColor: "#FBF8F1",
-        headerTitle: "RepSquad",
-        headerTitleAlign: "left",
-        headerTitleStyle: { ...headingStyle, fontSize: 23 },
-        headerShadowVisible: false,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
       <Tabs.Screen

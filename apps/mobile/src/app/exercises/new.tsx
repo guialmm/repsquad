@@ -1,17 +1,18 @@
 import { router, Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiRequestError } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useAuth } from "@/auth/auth-context";
 import { AuthField } from "@/components/auth-field";
 import { FilterChips } from "@/components/filter-chips";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { createExercise } from "@/exercises/api";
 import { useExercises } from "@/exercises/exercises-context";
 import { useExerciseCatalog } from "@/exercises/use-exercise-catalog";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 type ExerciseCreate = components["schemas"]["ExerciseCreate"];
 
@@ -108,7 +109,7 @@ export default function NewExerciseScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <Stack.Screen options={{ title: "Exercícios" }} />
-      <FlyerHeading title="Novo exercício" compact />
+      <ScreenHeader title="Novo exercício" compact />
 
       <AuthField
         label="Nome do exercício"
@@ -177,14 +178,14 @@ export default function NewExerciseScreen() {
         style={[
           styles.saveButton,
           {
-            backgroundColor: colors.accent,
+            backgroundColor: colors.primary,
             borderRadius: radius.md,
             paddingVertical: spacing.md,
             opacity: saveDisabled ? 0.6 : 1,
           },
         ]}
       >
-        <Text style={[styles.saveButtonText, { color: colors.accentText, fontSize: fontSize.md }]}>
+        <Text style={[styles.saveButtonText, { color: colors.primaryText, fontSize: fontSize.md }]}>
           {saving ? "Salvando…" : "Salvar exercício"}
         </Text>
       </Pressable>

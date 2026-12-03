@@ -42,6 +42,7 @@ test("preserva os campos da API ao editar e aceita vírgula decimal nas séries"
       sets: [{ set_type: "failure", weight_kg: "42.500", reps: 8, rpe: "9.5" }],
     }],
   }, new Map([[10, "Supino"]]), () => 1);
+  expect(exercise.sets[0].weight).toBe("42,5");
   const input = routineInput(" A ", 2, [{
     ...exercise, sets: [{ ...exercise.sets[0], weight: "47,5" }, emptySet(2)],
   }]);

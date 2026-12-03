@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AuthField } from "@/components/auth-field";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import type { Exercise } from "@/exercises/types";
 
 import type { Folder, Routine, RoutineInput } from "./api";
@@ -63,7 +63,7 @@ export function RoutineEditor({
 
   return (
     <RoutinePage>
-      <FlyerHeading compact title={initial ? "Editar rotina" : "Nova rotina"} />
+      <ScreenHeader compact title={initial ? "Editar rotina" : "Nova rotina"} />
       <AuthField label="Nome da rotina" accessibilityLabel="Nome da rotina" value={name}
         maxLength={100} onChangeText={setName} editable={!saving} />
       <RoutineText heading>Ficha</RoutineText>

@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTheme } from "@/theme";
 
-import { FlyerHeading } from "./flyer-heading";
+import { ScreenHeader } from "./screen-header";
 
 export function AuthPoster({
   title,
@@ -18,28 +18,15 @@ export function AuthPoster({
   const { colors, spacing } = useTheme();
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
         <ScrollView
-          style={{ backgroundColor: colors.background }}
-          contentContainerStyle={[styles.content, { padding: spacing.md }]}
+          contentContainerStyle={[styles.content, { padding: spacing.lg }]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.sheet}>
-            <FlyerHeading title={title} subtitle={subtitle} brand />
-            <View
-              style={[
-                styles.form,
-                {
-                  padding: spacing.md,
-                  gap: spacing.lg,
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              {children}
-            </View>
+          <View style={[styles.sheet, { gap: spacing.xl }]}>
+            <ScreenHeader title={title} subtitle={subtitle} brand />
+            <View style={{ gap: spacing.lg }}>{children}</View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -49,8 +36,6 @@ export function AuthPoster({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  safeArea: { flex: 1, backgroundColor: "#171717" },
   content: { flexGrow: 1, justifyContent: "center" },
-  sheet: { width: "100%", maxWidth: 460, alignSelf: "center" },
-  form: { borderWidth: 1, borderTopWidth: 0 },
+  sheet: { width: "100%", maxWidth: 420, alignSelf: "center" },
 });

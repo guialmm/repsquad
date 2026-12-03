@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { requestJson } from "@/api/client";
 import type { components } from "@/api/schema";
 import { AuthField } from "@/components/auth-field";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "./ui";
 
@@ -75,7 +75,7 @@ export function ImportSheet({ token, onSaved, onCancel, onBusyChange }: {
     const recognized = review.routines.some((routine) => routine.exercises.length > 0);
     return (
       <RoutinePage>
-        <FlyerHeading compact title="Revisar ficha" subtitle={data.folder_name} />
+        <ScreenHeader compact title="Revisar ficha" subtitle={data.folder_name} />
         {review.routines.map((routine, index) => (
           <RoutineCard key={`${routine.name}-${index}`}>
             <RoutineText heading>{routine.name}</RoutineText>
@@ -110,7 +110,7 @@ export function ImportSheet({ token, onSaved, onCancel, onBusyChange }: {
 
   return (
     <RoutinePage>
-      <FlyerHeading compact title="Importar ficha" subtitle="Cole o texto da ficha, como veio do professor." />
+      <ScreenHeader compact title="Importar ficha" subtitle="Cole o texto da ficha, como veio do professor." />
       <AuthField label="Nome da ficha" accessibilityLabel="Nome da ficha" value={folderName}
         maxLength={100} editable={!busy} onChangeText={setFolderName} />
       <AuthField label="Texto da ficha" accessibilityLabel="Texto da ficha" value={text}

@@ -1,14 +1,15 @@
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import { requestJson } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText, routineStyles } from "@/routines/ui";
 import { useTheme } from "@/theme";
 
 import { barFraction, formatSets, sortWeeksNewestFirst, weekLabel, type WeekSets } from "./format";
+import { Text } from "@/components/text";
 
 export function WeeklySets() {
   const { token, isLoading } = useAuth();
@@ -42,7 +43,7 @@ function AccountStats({ token }: { token: string }) {
   const week = weeks?.[index];
   return (
     <RoutinePage>
-      <FlyerHeading title="Séries por grupo" subtitle="Músculo principal vale 1 série; o secundário, meia." />
+      <ScreenHeader title="Séries por grupo" subtitle="Músculo principal vale 1 série; o secundário, meia." />
       {weeks === undefined ? <RoutineText>Carregando estatísticas…</RoutineText> : null}
       {weeks === null ? (
         <>

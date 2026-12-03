@@ -1,18 +1,13 @@
 import { Link } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import { MIN_PASSWORD_LENGTH, translateAuthError, validateEmail, validatePassword } from "@/auth/validation";
 import { AuthField } from "@/components/auth-field";
 import { AuthPoster } from "@/components/auth-poster";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -82,17 +77,18 @@ export default function LoginScreen() {
         style={[
           styles.button,
           {
-            backgroundColor: colors.accent,
+            backgroundColor: colors.primary,
             borderRadius: radius.md,
             paddingVertical: spacing.md,
+            minHeight: 54,
             opacity: submitting ? 0.7 : 1,
           },
         ]}
       >
         {submitting ? (
-          <ActivityIndicator color={colors.accentText} />
+          <ActivityIndicator color={colors.primaryText} />
         ) : (
-          <Text style={[styles.buttonText, { color: colors.accentText, fontSize: fontSize.md }]}>
+          <Text style={[styles.buttonText, { color: colors.primaryText, fontSize: fontSize.md }]}>
             Entrar
           </Text>
         )}
@@ -100,7 +96,7 @@ export default function LoginScreen() {
 
       <View style={styles.footer}>
         <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>Ainda não tem conta?</Text>
-        <Link href="/register" style={[styles.link, { color: colors.primary, fontSize: fontSize.sm }]}>
+        <Link href="/register" style={[styles.link, { color: colors.accent, fontSize: fontSize.sm }]}>
           Criar conta
         </Link>
       </View>
