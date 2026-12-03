@@ -4,6 +4,9 @@ O teste de contrato (Schemathesis) confere que todo status que a API devolve est
 OpenAPI. Estes dois saem de peças comuns, e não do código de cada rota:
 - 401: toda rota que aceita o token (CurrentUser ou OptionalUser) recusa token inválido;
 - 400: o FastAPI recusa um corpo que nem dá para ler como JSON.
+
+Toda resposta de erro (menos o 422, que tem formato próprio) vem do `HTTPException` e
+tem o corpo `{"detail": "mensagem"}`: o `ErrorDetail` descreve isso no OpenAPI.
 """
 
 from typing import Any
@@ -14,6 +17,14 @@ from app.auth.dependencies import NOT_AUTHENTICATED
 
 UNREADABLE_BODY = "O corpo da requisição não pôde ser lido como JSON."
 
+ERROR_SCHEMA = {
+    "title": "ErrorDetail",
+    "type": "object",
+    "properties": {"detail": {"title": "Detail", "type": "string"}},
+    "required": ["detail"],
+}
+ERROR_CONTENT = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorDetail"}}}
+
 
 def add_common_responses(schema: dict[str, Any]) -> dict[str, Any]:
     for path_item in schema["paths"].values():
@@ -23,6 +34,10 @@ def add_common_responses(schema: dict[str, Any]) -> dict[str, Any]:
                 responses.setdefault("401", {"description": NOT_AUTHENTICATED})
             if "requestBody" in operation:
                 responses.setdefault("400", {"description": UNREADABLE_BODY})
+            for status, response in responses.items():
+                if status != "422" and int(status) >= 400 and "content" not in response:
+                    response["content"] = ERROR_CONTENT
+    schema.setdefault("components", {}).setdefault("schemas", {})["ErrorDetail"] = ERROR_SCHEMA
     return schema
 
 
