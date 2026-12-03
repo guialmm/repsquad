@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { router } from "expo-router";
 
 import { API_URL } from "@/api/client";
 import GroupsScreen from "@/app/groups/index";
@@ -7,13 +8,19 @@ import { useAuth } from "@/auth/auth-context";
 import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
-jest.mock("expo-router", () => ({ Stack: { Screen: () => null } }));
+// O foco roda uma vez, como ao abrir a tela.
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn() },
+  Stack: { Screen: () => null },
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+}));
 
 const group = { id: 7, name: "Os três", invite_code: "ABCD2345", weekly_goal: 6 };
 const created = { ...group, members: [{ user_id: 1, name: "Gui" }] };
 const LIST = "GET /groups";
 
 beforeEach(() => {
+  jest.mocked(router.push).mockClear();
   jest.mocked(useAuth).mockReturnValue({
     token: "token-da-conta", user: null, isLoading: false,
     signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
@@ -61,23 +68,25 @@ test("lista os grupos com a meta e o código de convite", async () => {
   expect(screen.getByText("Meta: 6 treinos por semana · Convite: ABCD2345")).toBeOnTheScreen();
 });
 
-test("cria um grupo com nome e meta e recarrega a lista", async () => {
-  let groups: object[] = [];
-  const fetch = mockApi({
-    [LIST]: () => Promise.resolve(new Response(JSON.stringify(groups), { status: 200 })),
-    "POST /groups": { status: 201, body: created },
-  });
+test("cria um grupo com nome e meta e abre o grupo criado", async () => {
+  const fetch = mockApi({ [LIST]: { body: [] }, "POST /groups": { status: 201, body: created } });
   await render(<GroupsScreen />);
   await screen.findByText("Você ainda não está em nenhum grupo.");
 
   await fireEvent.press(button("Criar grupo"));
   await fireEvent.changeText(screen.getByLabelText("Nome do grupo"), "  Os três ");
   await fireEvent.changeText(screen.getByLabelText("Meta de treinos por semana"), "8");
-  groups = [group];
   await fireEvent.press(button("Salvar grupo"));
 
-  expect(await screen.findByText("Os três")).toBeOnTheScreen();
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/groups/7"));
   expect(sent(fetch, "/groups")).toEqual({ name: "Os três", weekly_goal: 8 });
+});
+
+test("tocar no grupo abre o detalhe", async () => {
+  mockApi({ [LIST]: { body: [group] } });
+  await render(<GroupsScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Abrir grupo Os três" }));
+  expect(router.push).toHaveBeenCalledWith("/groups/7");
 });
 
 test("não deixa salvar com meta fora de 1 a 100", async () => {
@@ -101,7 +110,8 @@ test("entra num grupo pelo código, mesmo digitado em minúsculas", async () => 
   await fireEvent.changeText(screen.getByLabelText("Código de convite"), "abcd-2345");
   await fireEvent.press(button("Entrar no grupo"));
 
-  await waitFor(() => expect(sent(fetch, "/groups/join")).toEqual({ invite_code: "ABCD2345" }));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/groups/7"));
+  expect(sent(fetch, "/groups/join")).toEqual({ invite_code: "ABCD2345" });
 });
 
 test.each([
