@@ -160,7 +160,7 @@ A cobertura diz que uma linha **rodou** num teste, não que um teste **conferiu*
 - **morto:** algum teste falhou. Ótimo, os testes pegaram o erro;
 - **sobrevivente:** todos passaram. Falta um teste que confira aquilo.
 
-A nota é `mortos / (mortos + sobreviventes)` e precisa passar de **85%**. Hoje ele olha os três módulos de cálculo: recordes (`app/workouts/records.py`), estatísticas (`app/workouts/stats.py`) e parser da ficha (`app/routines/sheet_parser.py`). A lista fica no `[tool.mutmut]` do `pyproject.toml`.
+A nota é `mortos / (mortos + sobreviventes)` e precisa passar de **85% em cada módulo**: um módulo bem testado não esconde outro fraco, e um módulo sem resultado avaliado também falha. Hoje ele olha os três módulos de cálculo: recordes (`app/workouts/records.py`), estatísticas (`app/workouts/stats.py`) e parser da ficha (`app/routines/sheet_parser.py`). A lista fica no `[tool.mutmut]` do `pyproject.toml`.
 
 Rodar na máquina (só testes unitários, sem banco; leva uns 10 minutos):
 
@@ -171,7 +171,7 @@ uv run mutmut results                 # lista os sobreviventes
 uv run mutmut show <nome-do-mutante>  # mostra o que ele mudou no código
 ```
 
-No GitHub, ele roda toda segunda-feira e quando alguém pede: Actions → **Teste de mutação** → Run workflow. A nota aparece no resumo da execução, e o passo falha abaixo de 85%.
+No GitHub, ele roda toda segunda-feira e quando alguém pede: Actions → **Teste de mutação** → Run workflow. A nota de cada módulo aparece no resumo da execução, e o passo falha se algum ficar abaixo de 85%.
 
 Achou um sobrevivente? Escreva um teste que falharia com aquela mudança. Alguns mutantes não mudam o comportamento: por exemplo, trocar um `or` por `and` numa conferência que a linha seguinte repete. Esses podem ficar, desde que a nota continue acima do mínimo.
 

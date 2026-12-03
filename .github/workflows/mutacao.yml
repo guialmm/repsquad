@@ -1,7 +1,7 @@
 name: Teste de mutação
 
 # mutmut (#54): muda o código dos cálculos (recordes, estatísticas e parser da ficha) e
-# confere se algum teste falha. A nota precisa passar de 85%. É lento, então roda toda
+# confere se algum teste falha. A nota de cada módulo precisa passar de 85%. É lento, então roda toda
 # semana e sob demanda. Na mão: Actions → Teste de mutação → Run workflow.
 # Como rodar local e o que fazer com um mutante que sobreviveu: docs/TESTES.md.
 on:
@@ -31,7 +31,7 @@ jobs:
       # Só testes unitários e de propriedades: não precisa de Postgres.
       - name: Teste de mutação (mutmut)
         run: uv run mutmut run
-      - name: Nota no resumo da execução (falha abaixo de 85%)
+      - name: Nota no resumo da execução (falha se algum módulo ficar abaixo de 85%)
         run: uv run mutmut results --all true | uv run python scripts/mutation_score.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Sobreviventes (o que falta testar)
         if: always()

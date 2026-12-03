@@ -14,10 +14,10 @@ O teste de mutação responde a essa pergunta: ele muda o código de propósito 
 
 ## Decisão
 
-Usar o **mutmut** (só como dependência de desenvolvimento) nos três módulos de cálculo, com nota mínima de **85%**. Ele roda toda semana e sob demanda no GitHub Actions, com a nota no resumo da execução.
+Usar o **mutmut** (só como dependência de desenvolvimento) nos três módulos de cálculo, com nota mínima de **85% em cada módulo**. Ele roda toda semana e sob demanda no GitHub Actions, com a nota no resumo da execução.
 
 - **Módulos e testes:** ficam no `[tool.mutmut]` do `pyproject.toml`. Só entram os testes unitários e de propriedades desses módulos, sem banco, para a rodada caber em poucos minutos.
-- **A nota:** é `mortos / (mortos + sobreviventes)`. Mutantes "suspeitos" ou que estouram o tempo não contam a favor nem contra. Quem calcula é o `scripts/mutation_score.py`.
+- **A nota:** é `mortos / (mortos + sobreviventes)`. Mutantes "suspeitos" ou que estouram o tempo não contam a favor nem contra. A nota é calculada por módulo, e todos precisam passar do mínimo (um módulo sem resultado avaliado também falha). Quem calcula é o `scripts/mutation_score.py`.
 
 ## Consequências
 
