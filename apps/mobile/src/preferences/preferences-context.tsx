@@ -108,6 +108,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const pending = useRef(new Map<number, WeightUnit>());
   // Conta as gravações: uma leitura iniciada antes de uma gravação é descartada.
   const writes = useRef(0);
+  // Escolhas de unidade feitas no Perfil: valem mais que a unidade pendente do cadastro.
+  const unitChoices = useRef(0);
+  // Reenvio da unidade pendente em andamento: uma escolha no Perfil espera ele terminar.
+  const resending = useRef<Promise<unknown> | null>(null);
   const [retry, setRetry] = useState(0);
 
   const apply = useCallback((owner: number, preferences: Preferences) => {
@@ -122,15 +126,20 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
     async function load(owner: number, authToken: string) {
       const version = writes.current;
+      const choices = unitChoices.current;
       const cached = await readCache(owner);
       if (cached && !signal.aborted && writes.current === version) {
         setLoaded({ ownerId: owner, preferences: cached });
       }
       const unit = pending.current.get(owner) ?? (await readPending(owner));
       try {
-        if (unit) {
+        if (unit && unitChoices.current === choices) {
           const mine = ++writes.current;
-          const saved = await patchPreferences(authToken, { weight_unit: unit }, signal);
+          const request = patchPreferences(authToken, { weight_unit: unit }, signal);
+          resending.current = request;
+          const saved = await request.finally(() => {
+            if (resending.current === request) resending.current = null;
+          });
           pending.current.delete(owner);
           await writePending(owner, null);
           if (!signal.aborted && writes.current === mine) apply(owner, saved);
@@ -151,7 +160,18 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const save = useCallback(async (patch: PreferencesPatch) => {
     if (!token || ownerId === null) throw new Error("Faça login para continuar.");
     writes.current += 1;
-    apply(ownerId, await patchPreferences(token, patch, new AbortController().signal));
+    const choosingUnit = patch.weight_unit !== undefined;
+    if (choosingUnit) {
+      unitChoices.current += 1;
+      // Garante que um reenvio antigo não chegue à API depois desta escolha.
+      await resending.current?.catch(() => {});
+    }
+    const saved = await patchPreferences(token, patch, new AbortController().signal);
+    if (choosingUnit) {
+      pending.current.delete(ownerId);
+      await writePending(ownerId, null);
+    }
+    apply(ownerId, saved);
   }, [token, ownerId, apply]);
 
   const rememberInitialUnit = useCallback(async (owner: number, unit: WeightUnit) => {

@@ -8,6 +8,7 @@ import { API_URL } from "@/api/client";
 import RegisterScreen from "@/app/(auth)/register";
 import ProfileScreen from "@/app/(tabs)/profile";
 import { useAuth } from "@/auth/auth-context";
+import { PreferencesCard } from "@/preferences/preferences-card";
 import { PreferencesProvider, usePreferences } from "@/preferences/preferences-context";
 
 import { mockApi, mockApiOffline } from "./helpers/mock-api";
@@ -124,6 +125,7 @@ function SignUpView() {
     return (
       <>
         <Text>{`${user.name} em ${preferences.weight_unit}`}</Text>
+        <PreferencesCard />
         <Pressable accessibilityRole="button" onPress={() => void signOut()}><Text>Sair</Text></Pressable>
       </>
     );
@@ -197,4 +199,44 @@ test("a unidade do cadastro fica só com a conta criada e é reenviada se o PATC
   expect(await screen.findByText("Gui em lb")).toBeOnTheScreen();
   expect(patchTokens(api)).toEqual(["Bearer do-gui", "Bearer do-gui-2"]);
   await waitFor(() => expect(mockStorage.has("preferences-pending:1")).toBe(false));
+});
+
+test("a escolha no Perfil substitui a unidade pendente do cadastro", async () => {
+  const user = userEvent.setup();
+  let patchFails = true;
+  let server = { ...KG };
+  const api: jest.SpyInstance = mockApi({
+    "GET /health": { body: { status: "ok" } },
+    "POST /auth/register": { status: 201, body: { access_token: "do-gui", token_type: "bearer", user: GUI } },
+    "POST /auth/login": { body: { access_token: "do-gui-2", token_type: "bearer", user: GUI } },
+    "GET /me/preferences": async () => json(server),
+    "PATCH /me/preferences": async () => {
+      if (patchFails) return json({ detail: "erro" }, 500);
+      server = { ...server, ...JSON.parse(String(api.mock.calls.at(-1)?.[1]?.body)) };
+      return json(server);
+    },
+  });
+  await renderScreen(<PreferencesProvider><SignUpView /></PreferencesProvider>);
+
+  await fillRegister();
+  await user.press(screen.getByRole("button", { name: "Carga em libras" }));
+  await user.press(screen.getByRole("button", { name: "Criar conta" }));
+  expect(await screen.findByText("Gui em kg")).toBeOnTheScreen();
+  await waitFor(() => expect(mockStorage.get("preferences-pending:1")).toBe("lb"));
+
+  // Com a API de volta, a pessoa escolhe lb e depois volta para kg no Perfil.
+  patchFails = false;
+  await user.press(screen.getByRole("button", { name: "Libras (lb)" }));
+  expect(await screen.findByText("Gui em lb")).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Quilos (kg)" }));
+  expect(await screen.findByText("Gui em kg")).toBeOnTheScreen();
+  expect(mockStorage.has("preferences-pending:1")).toBe(false);
+
+  // Ao entrar de novo, a unidade do cadastro não é reenviada e kg continua valendo.
+  await user.press(screen.getByRole("button", { name: "Sair" }));
+  await user.press(await screen.findByRole("button", { name: "Entrar" }));
+  await waitFor(() => expect(preferenceCalls(api, "GET")).toHaveLength(1));
+  expect(await screen.findByText("Gui em kg")).toBeOnTheScreen();
+  expect(patchBodies(api)).toEqual([{ weight_unit: "lb" }, { weight_unit: "lb" }, { weight_unit: "kg" }]);
+  expect(server.weight_unit).toBe("kg");
 });
