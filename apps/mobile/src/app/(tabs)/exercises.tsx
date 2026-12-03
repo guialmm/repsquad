@@ -8,6 +8,7 @@ import { ScreenHeader } from "@/components/screen-header";
 import { filterExercises, getFilterGroups } from "@/exercises/filters";
 import { SAMPLE_EXERCISES } from "@/exercises/sample-data";
 import { EQUIPMENT_LIST, MUSCLE_GROUPS } from "@/exercises/types";
+import { countLabel } from "@/format";
 import { useExerciseLibrary } from "@/exercises/use-exercise-library";
 import { useTheme } from "@/theme";
 import { Text } from "@/components/text";
@@ -119,7 +120,7 @@ export default function ExercisesScreen() {
             {hasActiveFilters ? (
               <View style={styles.filterStatusRow}>
                 <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
-                  {library.loading ? "Buscando…" : `${total} ${total === 1 ? "exercício" : "exercícios"}`}
+                  {library.loading ? "Buscando…" : countLabel(total, "exercício", "exercícios")}
                 </Text>
                 <Pressable onPress={clearFilters} hitSlop={8}>
                   <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontWeight: "700" }}>

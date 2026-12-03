@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { countLabel } from "@/format";
 import { historyPath, useHistoryRequest } from "@/history/api";
 import { loadProgress } from "@/history/progress-api";
 import { formatVolumeKg } from "@/history/formatters";
@@ -126,7 +127,7 @@ export default function ExerciseProgressScreen() {
         {repRecords.map((record) => (
           <View key={record.reps} style={styles.recordRow}>
             <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>
-              {record.reps} {record.reps === 1 ? "rep" : "reps"}
+              {countLabel(record.reps, "rep", "reps")}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>{record.dateLabel}</Text>
             <Text style={{ color: colors.primary, fontSize: fontSize.sm, fontWeight: "700" }}>

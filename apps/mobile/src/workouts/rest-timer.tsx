@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
+import { formatClock } from "@/format";
 import { useTheme } from "@/theme";
 
 const STEP_SECONDS = 15;
@@ -39,7 +40,7 @@ export function RestTimer({ rest, onAdjust, onSkip }: {
 
   // Com o descanso anterior já concluído, o relógio parou num instante antigo: nunca contamos antes do início.
   const remaining = secondsLeft(rest.endsAt, Math.max(now, rest.startedAt));
-  const time = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
+  const time = formatClock(remaining);
   const { colors, radius } = useTheme();
   // Referência da barra: a duração do descanso atual (fim − início). O +15 s só aumenta a referência.
   const duration = Math.max(1, secondsLeft(rest.endsAt, rest.startedAt));
