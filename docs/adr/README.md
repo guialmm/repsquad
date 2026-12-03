@@ -32,3 +32,4 @@ como é, sem precisar perguntar.
 | [0014](0014-ranking-do-modo-turma.md) | Ranking do modo turma calculado a partir das séries | aceito |
 | [0015](0015-recuperacao-de-senha.md) | Recuperação de senha por código enviado por e-mail | aceito |
 | [0018](0018-versao-minima-do-app.md) | Versão mínima do app com o cabeçalho X-App-Version e o 426 | aceito |
+| [0019](0019-identidade-do-rascunho-de-treino.md) | Identidade do rascunho de treino | proposto |
