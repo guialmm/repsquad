@@ -61,6 +61,15 @@ test("mostra a posição, o nome e o 1RM de cada membro, com empate dividindo a 
   expect(screen.getByText("3º Pedro · 101,3 kg")).toBeOnTheScreen();
 });
 
+test("mostra o carregamento enquanto o ranking não chega", async () => {
+  mockApi({ ...library, [RANKING]: () => new Promise<Response>(() => {}) });
+  const { unmount } = await render(<GroupRanking groupId={7} token="token" />);
+  await pickBench();
+
+  expect(await screen.findByText("Carregando ranking…")).toBeOnTheScreen();
+  await unmount();
+});
+
 test("ninguém fez o exercício ainda", async () => {
   mockApi({ ...library, [RANKING]: { body: { exercise_id: 10, entries: [] } } });
   await render(<GroupRanking groupId={7} token="token" />);
