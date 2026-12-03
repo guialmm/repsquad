@@ -141,12 +141,13 @@ function ExerciseCard({ exercise }: { exercise: WorkoutExerciseItem }) {
               { paddingHorizontal: spacing.md, backgroundColor: index % 2 === 0 ? colors.surfaceAlt : "transparent" },
             ]}
           >
-            <View style={styles.colSetRow}>
-              {set.isPr ? (
-                <Ionicons name="trophy" size={14} color={colors.warning} accessibilityLabel="PR" />
-              ) : (
-                <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>{set.setNumber}</Text>
-              )}
+            <View
+              style={styles.colSetRow}
+              accessible
+              accessibilityLabel={`Série ${set.setNumber}${set.isPr ? ", recorde" : ""}`}
+            >
+              <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>{set.setNumber}</Text>
+              {set.isPr ? <Ionicons name="trophy" size={14} color={colors.warning} /> : null}
             </View>
             <Text style={[styles.colVal, { color: colors.text, fontSize: fontSize.sm }]}>
               {set.weightKg == null ? "—" : formatVolumeKg(set.weightKg)}
@@ -228,6 +229,9 @@ const styles = StyleSheet.create({
   },
   colSetRow: {
     width: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   colVal: {
     flex: 1,
