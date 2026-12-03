@@ -1,3 +1,8 @@
+/**
+ * Cores do RepSquad, no conceito "Anilha": a base é neutra (giz e ferro) e a cor
+ * só aparece com significado, como nas anilhas olímpicas da academia.
+ * Detalhes e regras de uso: docs/design-system.md.
+ */
 export type ThemeColors = {
   background: string;
   surface: string;
@@ -5,43 +10,63 @@ export type ThemeColors = {
   text: string;
   textMuted: string;
   border: string;
+  /** Botão principal: ferro no tema claro, giz no escuro. */
   primary: string;
+  primaryText: string;
+  /** Azul de anilha: links, aba ativa, foco e progresso. */
   accent: string;
   accentText: string;
-  primaryText: string;
+  /** Verde de anilha: série feita. `successSoft` é o fundo da linha marcada. */
   success: string;
+  successSoft: string;
+  /** Amarelo de anilha: recorde. `warning` é a versão legível como texto. */
   warning: string;
+  record: string;
+  recordText: string;
   danger: string;
 };
 
-const brandAccent = { accent: "#FF682E", accentText: "#171717" } as const;
+/** As três anilhas do logo, uma por amigo do time. Iguais nos dois temas. */
+export const plates = {
+  red: "#E0313F",
+  blue: "#2B54E0",
+  yellow: "#F6C21C",
+} as const;
 
 export const lightColors: ThemeColors = {
-  ...brandAccent,
-  background: "#F3F1EB",
-  surface: "#FFFCF7",
-  surfaceAlt: "#E8E5DD",
-  text: "#171717",
-  textMuted: "#595956",
-  border: "#D6D0C5",
-  primary: "#A63412",
+  background: "#F2F3F5",
+  surface: "#FFFFFF",
+  surfaceAlt: "#E9EBEF",
+  text: "#14161B",
+  textMuted: "#5B616E",
+  border: "#E0E3E8",
+  primary: "#14161B",
   primaryText: "#FFFFFF",
-  success: "#17643D",
-  warning: "#865000",
-  danger: "#A32C39",
+  accent: "#2747CC",
+  accentText: "#FFFFFF",
+  success: "#127A45",
+  successSoft: "#E3F4EA",
+  warning: "#855E00",
+  record: plates.yellow,
+  recordText: "#14161B",
+  danger: "#C42638",
 };
 
 export const darkColors: ThemeColors = {
-  ...brandAccent,
-  background: "#171717",
-  surface: "#202020",
-  surfaceAlt: "#2B2B2B",
-  text: "#FBF8F1",
-  textMuted: "#B9B2A8",
-  border: "#49474C",
-  primary: "#FF682E",
-  primaryText: "#171717",
-  success: "#79D7A1",
-  warning: "#FFC36F",
-  danger: "#FFA6AE",
+  background: "#0E0F12",
+  surface: "#17191E",
+  surfaceAlt: "#22252C",
+  text: "#F2F3F5",
+  textMuted: "#A0A5B1",
+  border: "#2A2E36",
+  primary: "#F2F3F5",
+  primaryText: "#0E0F12",
+  accent: "#8AA2FF",
+  accentText: "#0E0F12",
+  success: "#45D48A",
+  successSoft: "#15291F",
+  warning: "#F6C21C",
+  record: plates.yellow,
+  recordText: "#14161B",
+  danger: "#FF7D88",
 };

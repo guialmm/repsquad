@@ -1,3 +1,6 @@
+import {
+  Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
+} from "@expo-google-fonts/inter";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -8,7 +11,7 @@ import { BrandLoading } from "@/components/brand-loading";
 import { ExercisesProvider } from "@/exercises/exercises-context";
 import { initSentry } from "@/monitoring/sentry";
 import { PreferencesProvider } from "@/preferences/preferences-context";
-import { BrandFontContext, headingFontFamily, useTheme } from "@/theme";
+import { fonts, useTheme } from "@/theme";
 import { OutboxProvider } from "@/workouts/outbox-context";
 
 // Antes de tudo, para pegar também os erros da abertura. Sem EXPO_PUBLIC_SENTRY_DSN, não faz nada.
@@ -16,19 +19,15 @@ initSentry();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    [headingFontFamily]: require("../../assets/fonts/BarlowSemiCondensed-Bold.ttf"),
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
   });
+  // Sem as fontes, o Android avisa a cada texto. Se falharem, seguimos com a do sistema.
   if (!fontsLoaded && !fontError) return <BrandLoading />;
-
-  return (
-    <BrandFontContext value={fontsLoaded}>
-      <AppNavigator />
-    </BrandFontContext>
-  );
+  return <AppNavigator />;
 }
 
 function AppNavigator() {
-  const { headingStyle } = useTheme();
+  const { colors, isDark } = useTheme();
 
   return (
     <AuthProvider>
@@ -36,14 +35,16 @@ function AppNavigator() {
         <OutboxProvider>
           <ApiHealthProvider>
             <ExercisesProvider>
-              <StatusBar style="light" />
+              <StatusBar style={isDark ? "light" : "dark"} />
               <Stack
                 screenOptions={{
                   headerShown: false,
-                  headerStyle: { backgroundColor: "#171717" },
-                  headerTintColor: "#FBF8F1",
-                  headerTitleStyle: { ...headingStyle, fontSize: 20 },
+                  headerStyle: { backgroundColor: colors.background },
+                  headerTintColor: colors.text,
+                  headerTitleStyle: { fontSize: 16, fontFamily: fonts.bold },
                   headerShadowVisible: false,
+                  headerBackButtonDisplayMode: "minimal",
+                  contentStyle: { backgroundColor: colors.background },
                 }}
               >
                 <Stack.Screen name="exercises/[id]" options={{ headerShown: true }} />

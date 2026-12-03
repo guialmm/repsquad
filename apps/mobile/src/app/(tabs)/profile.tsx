@@ -5,7 +5,7 @@ import { ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
 import { API_URL } from "@/api/client";
 import { useApiHealth, type ApiStatus } from "@/api/health-context";
 import { useAuth } from "@/auth/auth-context";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { PreferencesCard } from "@/preferences/preferences-card";
 import { useTheme } from "@/theme";
 
@@ -40,7 +40,7 @@ export default function ProfileScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.container, { padding: spacing.md, gap: spacing.md }]}
     >
-      <FlyerHeading title={user?.name ?? "Perfil"} subtitle={user?.email} />
+      <ScreenHeader title={user?.name ?? "Perfil"} subtitle={user?.email} />
 
       <PreferencesCard />
 

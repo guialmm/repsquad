@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { FilterChips } from "@/components/filter-chips";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { filterExercises, getFilterGroups } from "@/exercises/filters";
 import { SAMPLE_EXERCISES } from "@/exercises/sample-data";
 import { EQUIPMENT_LIST, MUSCLE_GROUPS } from "@/exercises/types";
@@ -53,7 +53,7 @@ export default function ExercisesScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={[styles.controls, { gap: spacing.sm }]}>
-            <FlyerHeading title="Exercícios" />
+            <ScreenHeader title="Exercícios" />
             <View style={[styles.searchRow, { gap: spacing.sm }]}>
               <View
                 style={[

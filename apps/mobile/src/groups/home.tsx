@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { AuthField } from "@/components/auth-field";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 
 import { createGroup, joinGroup, listGroups, type Group, type GroupSummary } from "./api";
@@ -85,7 +85,7 @@ function AccountGroups({ token }: { token: string }) {
 
   return (
     <RoutinePage>
-      <FlyerHeading title="Modo turma" subtitle="Treine junto: meta da semana e ranking do grupo." />
+      <ScreenHeader title="Modo turma" subtitle="Treine junto: meta da semana e ranking do grupo." />
       {groups === undefined ? <RoutineText>Carregando grupos…</RoutineText> : null}
       {groups === null ? (
         <>

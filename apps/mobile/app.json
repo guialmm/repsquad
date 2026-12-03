@@ -13,7 +13,7 @@
     "android": {
       "package": "com.guialmm.repsquad",
       "adaptiveIcon": {
-        "backgroundColor": "#171717",
+        "backgroundColor": "#14161B",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -28,7 +28,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#171717",
+          "backgroundColor": "#14161B",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain"

@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/auth/auth-context";
 import { AuthField } from "@/components/auth-field";
-import { FlyerHeading } from "@/components/flyer-heading";
+import { ScreenHeader } from "@/components/screen-header";
 import { useTheme } from "@/theme";
 
 import {
@@ -112,7 +112,7 @@ function AccountLibrary({ token }: { token: string }) {
   return (
     <>
       <RoutinePage>
-        <FlyerHeading title="Fichas" subtitle="Organize suas rotinas de treino." />
+        <ScreenHeader title="Fichas" subtitle="Organize suas rotinas de treino." />
         {lists === undefined ? <RoutineText>Carregando fichas…</RoutineText> : null}
         {lists === null ? (
           <>
@@ -197,7 +197,7 @@ function AccountLibrary({ token }: { token: string }) {
                 )} />
             ) : (
               <RoutinePage>
-                <FlyerHeading compact title={`Excluir ${dialog.name}?`} />
+                <ScreenHeader compact title={`Excluir ${dialog.name}?`} />
                 {dialog.resource === "routine-folders" ? (
                   <RoutineText>As rotinas ficam em Rotinas avulsas.</RoutineText>
                 ) : null}
@@ -227,7 +227,7 @@ function FolderEditor({ initial, saving, error, onCancel, onSave }: {
   const [name, setName] = useState(initial?.name ?? "");
   return (
     <RoutinePage>
-      <FlyerHeading compact title={initial ? "Renomear ficha" : "Nova ficha"} />
+      <ScreenHeader compact title={initial ? "Renomear ficha" : "Nova ficha"} />
       <AuthField label="Nome da ficha" accessibilityLabel="Nome da ficha" value={name}
         maxLength={100} editable={!saving} onChangeText={setName} />
       {error ? <RoutineText alert>{error}</RoutineText> : null}
