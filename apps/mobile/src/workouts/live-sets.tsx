@@ -9,7 +9,7 @@ import {
 import { ExercisePicker } from "@/routines/exercise-picker";
 import { usePreferences } from "@/preferences/preferences-context";
 import { RoutineButton, RoutineCard, RoutineText, routineStyles } from "@/routines/ui";
-import { fonts, useTheme } from "@/theme";
+import { fontFor, useFontsReady, useTheme } from "@/theme";
 
 import { usePreviousSets, type PreviousSet } from "./use-previous-sets";
 import { orderedExercises, pickWorkoutExercise, type WorkoutDraft } from "./workout-draft";
@@ -179,6 +179,7 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
   onSave: (set: LiveSet) => void;
 }) {
   const { colors, radius } = useTheme();
+  const fontsReady = useFontsReady();
   const [fields, setFields] = useState<DraftSet>(() => ({
     key: index, type: set.set_type, weight: formatSetWeight(set.weight_kg),
     reps: String(set.reps ?? ""), rpe: String(set.rpe ?? ""),
@@ -199,11 +200,14 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
     }
   }
 
+  // Série aberta: campo com borda visível (3:1), para a carga vazia ser vista. Série feita: só o número.
   const inputStyle = [
     styles.input,
+    fontFor("600", fontsReady),
     {
       color: colors.text,
-      backgroundColor: set.completed ? "transparent" : colors.surfaceAlt,
+      backgroundColor: set.completed ? "transparent" : colors.surface,
+      borderColor: set.completed ? "transparent" : colors.controlBorder,
       borderRadius: radius.sm,
     },
   ];
@@ -305,7 +309,10 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
               placeholder="—"
               placeholderTextColor={colors.textMuted}
               onChangeText={(rpe) => setFields((current) => ({ ...current, rpe }))}
-              style={[styles.rpe, { color: colors.text, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm }]}
+              style={[styles.rpe, fontFor("600", fontsReady), {
+                color: colors.text, backgroundColor: colors.surface,
+                borderColor: colors.controlBorder, borderRadius: radius.sm,
+              }]}
             />
             <View style={{ flex: 1 }} />
             <RoutineButton compact primary label="Salvar série" accessibilityLabel={`Salvar ${reference}`}
@@ -343,9 +350,9 @@ const styles = StyleSheet.create({
   setBadge: { height: 36, alignItems: "center", justifyContent: "center" },
   setNumber: { fontSize: 15, fontWeight: "700" },
   previous: { fontSize: 14, fontVariant: ["tabular-nums"] },
-  input: { height: 36, fontSize: 16, fontFamily: fonts.semibold, paddingHorizontal: 4, fontVariant: ["tabular-nums"] },
+  input: { height: 36, fontSize: 16, borderWidth: 1, paddingHorizontal: 4, fontVariant: ["tabular-nums"] },
   check: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   options: { gap: 10, padding: 12, marginHorizontal: 12, marginVertical: 4 },
-  rpe: { width: 64, height: 36, textAlign: "center", fontSize: 15, fontFamily: fonts.semibold },
+  rpe: { width: 64, height: 36, textAlign: "center", fontSize: 15, borderWidth: 1 },
   addSet: { paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
 });
