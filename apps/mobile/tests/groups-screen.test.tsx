@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Redirect } from "expo-router";
 
 import { API_URL } from "@/api/client";
 import GroupsScreen from "@/app/groups/index";
@@ -7,7 +8,7 @@ import { useAuth } from "@/auth/auth-context";
 import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
-jest.mock("expo-router", () => ({ Stack: { Screen: () => null } }));
+jest.mock("expo-router", () => ({ Redirect: jest.fn(() => null), Stack: { Screen: () => null } }));
 
 const group = { id: 7, name: "Os três", invite_code: "ABCD2345", weekly_goal: 6 };
 const created = { ...group, members: [{ user_id: 1, name: "Gui" }] };
@@ -28,6 +29,15 @@ function sent(fetch: ReturnType<typeof mockApi>, path: string) {
   const call = fetch.mock.calls.find(([url, init]) => url === `${API_URL}${path}` && init?.method === "POST");
   return JSON.parse(String(call?.[1]?.body));
 }
+
+test("sem login, manda para a tela de login", async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    token: null, user: null, isLoading: false,
+    signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
+  });
+  await render(<GroupsScreen />);
+  expect(jest.mocked(Redirect).mock.calls[0][0]).toEqual({ href: "/login" });
+});
 
 test("mostra o carregamento enquanto os grupos não chegam", async () => {
   mockApiHanging();

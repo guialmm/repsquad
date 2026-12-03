@@ -1,3 +1,4 @@
+import { Redirect } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/api/client";
@@ -17,7 +18,8 @@ type Form = "create" | "join" | null;
 export function GroupsHome() {
   const { token, isLoading } = useAuth();
   if (isLoading) return <RoutinePage><RoutineText>Carregando grupos…</RoutineText></RoutinePage>;
-  return token ? <AccountGroups key={token} token={token} /> : null;
+  // A rota fica fora das abas: sem login, vai para o login como as abas fazem.
+  return token ? <AccountGroups key={token} token={token} /> : <Redirect href="/login" />;
 }
 
 function joinErrorMessage(error: unknown) {
