@@ -3,10 +3,12 @@ import { randomUUID } from "expo-crypto";
 
 import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
+import { syncRestNotification } from "@/workouts/rest-notification";
 import { buildWorkoutDraft } from "@/workouts/workout-draft";
 
 import { mockApi, mockApiOffline } from "./helpers/mock-api";
 
+jest.mock("@/workouts/rest-notification", () => ({ syncRestNotification: jest.fn() }));
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
@@ -28,7 +30,7 @@ const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
 const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 
-function mockRoutineApi() {
+function mockRoutineApi(restSeconds = 90) {
   return mockApi({
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
     "GET /exercises?page=1&limit=100": {
@@ -44,7 +46,7 @@ function mockRoutineApi() {
       body: {
         ...routine,
         exercises: [
-          { exercise_id: 10, superset_id: 1, rest_seconds: 90, sets: [target] },
+          { exercise_id: 10, superset_id: 1, rest_seconds: restSeconds, sets: [target] },
           { exercise_id: 12, superset_id: 1, rest_seconds: null },
         ],
       },
@@ -199,4 +201,28 @@ test("adiciona o primeiro exercício e uma série a um treino livre", async () =
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises).toEqual([
     { exercise_id: 10, name: "Supino reto", load_mode: "total", sets: [{ set_type: "normal", completed: false }] },
   ]);
+});
+
+test("inicia o descanso da série salva, ajusta o prazo e cancela ao pular", async () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  jest.spyOn(Date, "now").mockReturnValue(now);
+  mockRoutineApi(60);
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Salvar série 1 de Supino reto" }));
+  expect(screen.queryByText("Descanso")).toBeNull();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  expect(await screen.findByText("1:00")).toBeOnTheScreen();
+  expect(syncRestNotification).toHaveBeenLastCalledWith(now + 60_000);
+  await fireEvent.press(screen.getByRole("button", { name: "Aumentar descanso em 15 segundos" }));
+  expect(screen.getByText("1:15")).toBeOnTheScreen();
+  expect(syncRestNotification).toHaveBeenLastCalledWith(now + 75_000);
+  await fireEvent.press(screen.getByRole("button", { name: "Diminuir descanso em 15 segundos" }));
+  expect(screen.getByText("1:00")).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Pular descanso" }));
+  expect(screen.queryByText("Descanso")).toBeNull();
+  expect(syncRestNotification).toHaveBeenLastCalledWith(null);
+  expect(screen.getByText("Série 1 · Feita")).toBeOnTheScreen();
 });

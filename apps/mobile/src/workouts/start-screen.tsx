@@ -10,6 +10,8 @@ import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines
 import { createDraftStore } from "./draft";
 import { LiveSets } from "./live-sets";
 import type { Routine } from "./offline-cache";
+import { syncRestNotification } from "./rest-notification";
+import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
 import { useWorkoutStartData } from "./use-workout-start-data";
 import { buildWorkoutDraft, type WorkoutDraft } from "./workout-draft";
 
@@ -33,6 +35,13 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
   const [busy, setBusy] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const writing = useRef(false);
+  const [rest, setRest] = useState<ActiveRest | null>(null);
+
+  const deadline = rest?.endsAt ?? null;
+  useEffect(() => {
+    void syncRestNotification(deadline);
+    return () => { void syncRestNotification(null); };
+  }, [deadline]);
 
   useEffect(() => {
     let active = true;
@@ -43,7 +52,11 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
     return () => { active = false; };
   }, [attempt, store]);
 
-  async function write(makeDraft: () => WorkoutDraft | null, failure: string) {
+  async function write(
+    makeDraft: () => WorkoutDraft | null,
+    failure: string,
+    nextRest?: { exercise: string; seconds: number },
+  ) {
     if (writing.current) return;
     writing.current = true;
     setBusy(true);
@@ -52,6 +65,10 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
       const next = makeDraft();
       if (next) await store.save(next);
       else await store.clear();
+      if (!next) setRest(null);
+      if (nextRest) setRest(nextRest.seconds > 0
+        ? { exercise: nextRest.exercise, endsAt: Date.now() + nextRest.seconds * 1000 }
+        : null);
       setDraft(next);
       setConfirmDiscard(false);
     } catch {
@@ -84,8 +101,14 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
       {draft && (
         <>
           <RoutineText heading>{draft.name}</RoutineText>
-          <LiveSets draft={draft} disabled={busy} onChange={(next) => void write(
-            () => next, "Não foi possível salvar as alterações. Tente novamente.",
+          {rest && (
+            <RestTimer rest={rest} onSkip={() => setRest(null)}
+              onAdjust={(direction) => setRest({
+                ...rest, endsAt: adjustRestEnd(rest.endsAt, direction, Date.now()),
+              })} />
+          )}
+          <LiveSets draft={draft} disabled={busy} onChange={(next, nextRest) => void write(
+            () => next, "Não foi possível salvar as alterações. Tente novamente.", nextRest,
           )} />
           <RoutineCard>
             {confirmDiscard ? (
