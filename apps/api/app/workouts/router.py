@@ -1,11 +1,12 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from itertools import groupby
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.dependencies import CurrentUser
@@ -19,10 +20,12 @@ from app.workouts.records import (
     SetLog,
     best_by_exercise,
     broken_records,
+    replay_records,
 )
 from app.workouts.schemas import RecordOut, WorkoutExerciseInput, WorkoutInput, WorkoutOut
 
 router = APIRouter(prefix="/workouts", tags=["treinos"])
+WORKOUT_NOT_FOUND = "Treino não encontrado."
 
 
 class PreviousSet(BaseModel):
@@ -169,8 +172,27 @@ def workout_details(db: Db, workout: Workout) -> WorkoutOut:
     )
 
 
+def _before(workout: Workout):
+    """Treinos que vêm antes deste na ordem dos recordes: a data de início e, no empate, o id.
+
+    É a mesma ordem do `recalculate_records`: o recorde de um treino não depende de quando
+    ele chegou à API (a fila offline pode mandar um treino antigo depois de um mais novo).
+    """
+    return or_(
+        Workout.start_time < workout.start_time,
+        and_(Workout.start_time == workout.start_time, Workout.id < workout.id),
+    )
+
+
+def _after(workout: Workout):
+    return or_(
+        Workout.start_time > workout.start_time,
+        and_(Workout.start_time == workout.start_time, Workout.id > workout.id),
+    )
+
+
 def _previous_bests(db: Db, workout: Workout, exercise_ids: set[int]) -> dict[int, ExerciseBests]:
-    """As melhores marcas de antes deste treino, tiradas das séries já gravadas.
+    """As melhores marcas dos treinos de antes deste, tiradas das séries já gravadas.
 
     As séries são a fonte, e não a tabela personal_record: os treinos gravados antes da #14
     não têm linhas de recorde, e um treino apagado deixa de contar sozinho.
@@ -183,7 +205,7 @@ def _previous_bests(db: Db, workout: Workout, exercise_ids: set[int]) -> dict[in
         .join(Workout, Workout.id == WorkoutExercise.workout_id)
         .where(
             Workout.owner_id == workout.owner_id,
-            Workout.id != workout.id,
+            _before(workout),
             Workout.deleted_at.is_(None),
             WorkoutExercise.deleted_at.is_(None),
             WorkoutSet.deleted_at.is_(None),
@@ -201,6 +223,22 @@ def _save_records(db: Db, workout: Workout, data: WorkoutInput) -> None:
     ]
     current = best_by_exercise(logs)
     if not current:
+        return
+    later = db.scalar(
+        select(WorkoutExercise.id)
+        .join(Workout, Workout.id == WorkoutExercise.workout_id)
+        .where(
+            Workout.owner_id == workout.owner_id,
+            _after(workout),
+            Workout.deleted_at.is_(None),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutExercise.exercise_id.in_(set(current)),
+        )
+        .limit(1)
+    )
+    if later is not None:
+        # Chegou um treino de antes de outros já gravados: os recordes deles podem mudar.
+        recalculate_records(db, workout.owner_id, set(current))
         return
     previous = _previous_bests(db, workout, set(current))
     db.add_all(_record_row(workout, record) for record in broken_records(previous, current))
@@ -279,3 +317,89 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
     result = workout_details(db, workout)
     db.commit()
     return result
+
+
+def recalculate_records(db: Db, owner_id: int, exercise_ids: set[int]) -> None:
+    """Refaz os recordes da conta nesses exercícios, depois de editar ou apagar um treino.
+
+    Os recordes antigos saem (exclusão lógica) e o histórico é refeito em ordem: cada treino
+    contra os de antes dele. Quem chama já travou a conta com o `lock_owner`.
+    """
+    if not exercise_ids:
+        return
+    now = datetime.now(UTC)
+    for row in db.scalars(
+        select(PersonalRecord).where(
+            PersonalRecord.owner_id == owner_id,
+            PersonalRecord.exercise_id.in_(exercise_ids),
+            PersonalRecord.deleted_at.is_(None),
+        )
+    ):
+        row.deleted_at = now
+    rows = db.execute(
+        select(
+            Workout.id,
+            Workout.end_time,
+            WorkoutExercise.exercise_id,
+            WorkoutSet.weight_kg,
+            WorkoutSet.reps,
+            WorkoutSet.set_type,
+        )
+        .join(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
+        .join(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .where(
+            Workout.owner_id == owner_id,
+            Workout.deleted_at.is_(None),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutSet.deleted_at.is_(None),
+            WorkoutExercise.exercise_id.in_(exercise_ids),
+        )
+        .order_by(Workout.start_time, Workout.id)
+    ).all()
+    ended = {workout_id: end_time for workout_id, end_time, *_ in rows}
+    history = [
+        (workout_id, [SetLog(*row[2:]) for row in group])
+        for workout_id, group in groupby(rows, key=lambda row: row[0])
+    ]
+    db.add_all(
+        PersonalRecord(
+            owner_id=owner_id,
+            workout_id=workout_id,
+            exercise_id=record.exercise_id,
+            kind=record.kind,
+            reps=record.reps,
+            value_kg=record.value_kg,
+            previous_kg=record.previous_kg,
+            achieved_at=ended[workout_id],
+        )
+        for workout_id, record in replay_records(history)
+    )
+    db.flush()
+
+
+@router.delete(
+    "/{workout_id}", status_code=204, responses={404: {"description": WORKOUT_NOT_FOUND}}
+)
+def delete_workout(workout_id: ResourceId, db: Db, user: CurrentUser) -> Response:
+    """Apaga o treino (exclusão lógica). Some do histórico, das estatísticas e do ranking, e
+    os recordes dos exercícios dele são recalculados sem ele."""
+    lock_owner(db, user.id)
+    workout = db.scalar(
+        select(Workout).where(
+            Workout.id == workout_id, Workout.owner_id == user.id, Workout.deleted_at.is_(None)
+        )
+    )
+    if workout is None:
+        raise HTTPException(404, WORKOUT_NOT_FOUND)
+    workout.deleted_at = datetime.now(UTC)
+    exercise_ids = set(
+        db.scalars(
+            select(WorkoutExercise.exercise_id).where(
+                WorkoutExercise.workout_id == workout.id, WorkoutExercise.deleted_at.is_(None)
+            )
+        )
+    )
+    db.flush()
+    recalculate_records(db, user.id, exercise_ids)
+    db.commit()
+    return Response(status_code=204)

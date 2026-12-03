@@ -131,3 +131,35 @@ def broken_records(
             if old is None or value > old
         )
     return records
+
+
+def _keep_best(running: dict[int, ExerciseBests], today: Mapping[int, ExerciseBests]) -> None:
+    """Junta as marcas de hoje às acumuladas, ficando com a maior de cada uma."""
+    for exercise_id, bests in today.items():
+        current = running.get(exercise_id)
+        if current is None:
+            running[exercise_id] = ExerciseBests(
+                bests.max_weight_kg, bests.estimated_1rm_kg, dict(bests.weight_by_reps)
+            )
+            continue
+        current.max_weight_kg = max(current.max_weight_kg, bests.max_weight_kg)
+        current.estimated_1rm_kg = max(current.estimated_1rm_kg, bests.estimated_1rm_kg)
+        for reps, weight in bests.weight_by_reps.items():
+            current.weight_by_reps[reps] = max(current.weight_by_reps.get(reps, weight), weight)
+
+
+def replay_records(
+    workouts: Iterable[tuple[int, Iterable[SetLog]]],
+) -> list[tuple[int, BrokenRecord]]:
+    """Refaz os recordes de um histórico (#67): cada treino contra todos os de antes dele.
+
+    `workouts` vem em ordem cronológica, como (id do treino, séries). Serve para quando um
+    treino é editado ou apagado e os recordes dos treinos seguintes podem mudar.
+    """
+    running: dict[int, ExerciseBests] = {}
+    replayed: list[tuple[int, BrokenRecord]] = []
+    for workout_id, sets in workouts:
+        today = best_by_exercise(sets)
+        replayed.extend((workout_id, record) for record in broken_records(running, today))
+        _keep_best(running, today)
+    return replayed

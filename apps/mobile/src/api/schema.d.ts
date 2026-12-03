@@ -444,7 +444,12 @@ export interface paths {
         get: operations["read_workout_workouts__workout_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Workout
+         * @description Apaga o treino (exclusão lógica). Some do histórico, das estatísticas e do ranking, e
+         *     os recordes dos exercícios dele são recalculados sem ele.
+         */
+        delete: operations["delete_workout_workouts__workout_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3328,6 +3333,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkoutHistoryDetail"];
                 };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Treino não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
+    delete_workout_workouts__workout_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Faça login para continuar. */
             401: {
