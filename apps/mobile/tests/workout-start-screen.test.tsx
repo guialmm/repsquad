@@ -144,3 +144,59 @@ test("conserva o instante do início quando o horário vem com um fuso", () => {
   const input = new Date("2026-12-03T07:00:00-03:00");
   expect(buildWorkoutDraft(null, [], clientId, input).start_time).toBe("2026-12-03T10:00:00.000Z");
 });
+
+test("edita e marca uma série da rotina e recupera os dados ao reabrir", async () => {
+  mockRoutineApi();
+  const { unmount } = await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  const mark = await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" });
+  const weight = screen.getByLabelText("Carga (kg) da série 1 de Supino reto");
+  expect(weight.props.value).toBe("27.50");
+
+  await fireEvent.changeText(weight, "32,5");
+  await fireEvent.changeText(screen.getByLabelText("Repetições da série 1 de Supino reto"), "10");
+  const rpe = screen.getByLabelText("RPE da série 1 de Supino reto");
+  await fireEvent.changeText(rpe, "11");
+  await fireEvent.press(mark);
+  expect(screen.getByText("RPE da série 1 inválido. Informe um valor entre 1 e 10.")).toBeOnTheScreen();
+
+  await fireEvent.changeText(rpe, "8,5");
+  await fireEvent.press(screen.getByRole("button", { name: "Drop, série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Salvar série 1 de Supino reto" }));
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[0]).toEqual({
+    set_type: "drop", weight_kg: 32.5, reps: 10, rpe: 8.5, completed: false,
+  });
+  await fireEvent.press(mark);
+  await screen.findByText("Série 1 · Feita");
+  await fireEvent.press(screen.getByRole("button", { name: "Adicionar série a Supino reto" }));
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets).toMatchObject([
+    { set_type: "drop", completed: true }, { set_type: "normal", completed: false },
+  ]);
+
+  await unmount();
+  await render(<WorkoutScreen />);
+  const unmark = await screen.findByRole("button", { name: "Desmarcar série 1 de Supino reto" });
+  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("32.5");
+  await fireEvent.press(unmark);
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[0].completed).toBe(false);
+});
+
+test("adiciona o primeiro exercício e uma série a um treino livre", async () => {
+  mockApiOffline();
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar treino vazio" }));
+  const exercise = {
+    id: 10, name: "Supino reto", equipment: "barbell",
+    is_custom: false, primary_muscles: [], secondary_muscles: [],
+  };
+  mockApi({
+    "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
+    "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
+  });
+  await fireEvent.press(await screen.findByRole("button", { name: "Adicionar exercício" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Supino reto" }));
+  expect(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" })).toBeOnTheScreen();
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises).toEqual([
+    { exercise_id: 10, name: "Supino reto", load_mode: "total", sets: [{ set_type: "normal", completed: false }] },
+  ]);
+});
