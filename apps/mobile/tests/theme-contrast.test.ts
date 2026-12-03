@@ -1,4 +1,7 @@
-/** As cores de texto do tema passam no contraste mínimo AA (4,5:1), no claro e no escuro. */
+/**
+ * As cores de texto do tema passam no contraste mínimo AA (4,5:1), e a borda dos campos
+ * passa nos 3:1 de componentes de interface, no claro e no escuro.
+ */
 import { darkColors, lightColors, plates, type ThemeColors } from "@/theme-colors";
 
 type ColorName = keyof ThemeColors;
@@ -33,6 +36,10 @@ describe.each([
 ])("tema %s", (_name, colors) => {
   test.each(PAIRS)("%s sobre %s tem contraste AA", (foreground, background) => {
     expect(contrast(colors[foreground], colors[background])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test.each(BACKGROUNDS)("a borda dos campos tem contraste 3:1 sobre %s", (background) => {
+    expect(contrast(colors.controlBorder, colors[background])).toBeGreaterThanOrEqual(3);
   });
 
   test("usa o amarelo das anilhas para recordes", () => {

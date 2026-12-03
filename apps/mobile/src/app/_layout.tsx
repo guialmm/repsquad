@@ -11,7 +11,7 @@ import { BrandLoading } from "@/components/brand-loading";
 import { ExercisesProvider } from "@/exercises/exercises-context";
 import { initSentry } from "@/monitoring/sentry";
 import { PreferencesProvider } from "@/preferences/preferences-context";
-import { fonts, useTheme } from "@/theme";
+import { fontFor, FontsReadyContext, useFontsReady, useTheme } from "@/theme";
 import { OutboxProvider } from "@/workouts/outbox-context";
 
 // Antes de tudo, para pegar também os erros da abertura. Sem EXPO_PUBLIC_SENTRY_DSN, não faz nada.
@@ -21,13 +21,17 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
   });
-  // Sem as fontes, o Android avisa a cada texto. Se falharem, seguimos com a do sistema.
-  if (!fontsLoaded && !fontError) return <BrandLoading />;
-  return <AppNavigator />;
+  // Enquanto a Inter não chega (ou se falhar), o contexto fica desligado e tudo usa a fonte do sistema.
+  return (
+    <FontsReadyContext.Provider value={fontsLoaded}>
+      {!fontsLoaded && !fontError ? <BrandLoading /> : <AppNavigator />}
+    </FontsReadyContext.Provider>
+  );
 }
 
 function AppNavigator() {
   const { colors, isDark } = useTheme();
+  const fontsReady = useFontsReady();
 
   return (
     <AuthProvider>
@@ -41,7 +45,7 @@ function AppNavigator() {
                   headerShown: false,
                   headerStyle: { backgroundColor: colors.background },
                   headerTintColor: colors.text,
-                  headerTitleStyle: { fontSize: 16, fontFamily: fonts.bold },
+                  headerTitleStyle: { fontSize: 16, ...fontFor("700", fontsReady) },
                   headerShadowVisible: false,
                   headerBackButtonDisplayMode: "minimal",
                   contentStyle: { backgroundColor: colors.background },

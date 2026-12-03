@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import HistoryScreen from "@/app/(tabs)/history";
@@ -114,4 +114,21 @@ test("voltar do detalhe atualiza só a primeira página e mantém as páginas ca
   await fireEvent.press(screen.getByRole("button", { name: "Carregar mais treinos" }));
   expect(await screen.findByText("Ombros")).toBeOnTheScreen();
   expect(thirdPage).toHaveBeenCalledTimes(1);
+});
+
+test("detalhe mantém o número de cada série que bateu recorde", async () => {
+  mockApi({ "GET /workouts/7": { body: {
+    ...workout, exercise_names: { 42: "Supino" },
+    exercises: [{ exercise_id: 42, load_mode: "total", sets: [
+      { weight_kg: "100", reps: 5, set_type: "normal" },
+      { weight_kg: "90", reps: 5, set_type: "normal" },
+      { weight_kg: "100", reps: 5, set_type: "normal" },
+    ] }],
+    records: [{ exercise_id: 42, kind: "max_weight", value_kg: "100" }],
+  } } });
+  await render(<WorkoutDetailScreen />);
+  // O troféu fica ao lado do número, sem tomar o lugar dele.
+  expect(within(await screen.findByLabelText("Série 1, recorde")).getByText("1")).toBeOnTheScreen();
+  expect(within(screen.getByLabelText("Série 2")).getByText("2")).toBeOnTheScreen();
+  expect(within(screen.getByLabelText("Série 3, recorde")).getByText("3")).toBeOnTheScreen();
 });
