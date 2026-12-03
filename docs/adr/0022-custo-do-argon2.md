@@ -1,4 +1,4 @@
-# 0021. Custo do Argon2 no mínimo recomendado pela OWASP
+# 0022. Custo do Argon2 no mínimo recomendado pela OWASP
 
 - **Data:** 2026-12-03
 - **Status:** aceito
@@ -50,6 +50,12 @@ tentativa no IP e zera o e-mail, como antes.
 - **Segurança:** quem roubar o banco gasta menos para testar cada senha. O limite de
   tentativas por IP e por e-mail continua valendo para quem tenta pela API, e a
   configuração nova segue a recomendação da OWASP.
+- **Login certo também ocupa vaga no limite do IP:** a tentativa é contada antes de
+  conferir a senha e só é desfeita depois. Enquanto o Argon2 roda, um login certo ocupa
+  uma das 30 vagas do IP. Com mais de 30 logins ao mesmo tempo do mesmo IP, ou com o IP
+  já perto do limite, um login certo pode receber 429. Se o processo cair entre a
+  contagem e o desfazer, a tentativa fica contada até a janela vencer. Na prática a
+  janela é curta (dezenas de milissegundos por login) e o limite volta sozinho.
 - **Transição:** enquanto uma conta não fizer login, o hash dela segue com os
   parâmetros antigos. Nesse período, a senha errada dessa conta demora cerca de 20 ms
   a mais que a de um e-mail sem conta, que é conferida com um hash dos parâmetros novos.

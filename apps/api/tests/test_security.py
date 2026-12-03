@@ -36,12 +36,12 @@ def test_verify_accepts_the_right_password_and_refuses_a_wrong_one():
     assert verify_password("senha-forte-124", hashed) is False
 
 
-# Hash com os parâmetros de antes do ADR 0021 (o padrão do pwdlib: 64 MiB, 3 passadas, 4 linhas).
+# Hash com os parâmetros de antes do ADR 0022 (o padrão do pwdlib: 64 MiB, 3 passadas, 4 linhas).
 OLD_HASH = PasswordHash((Argon2Hasher(),)).hash("senha-forte-123")
 
 
 def test_new_hashes_use_the_owasp_minimum():
-    """ADR 0021: 19 MiB, 2 passadas e 1 linha, o mínimo recomendado pela OWASP para Argon2id."""
+    """ADR 0022: 19 MiB, 2 passadas e 1 linha, o mínimo recomendado pela OWASP para Argon2id."""
     assert hash_password("senha-forte-123").startswith("$argon2id$v=19$m=19456,t=2,p=1$")
 
 

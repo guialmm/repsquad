@@ -17,7 +17,7 @@ from app.config import settings
 
 ALGORITHM = "HS256"
 
-# Mínimo recomendado pela OWASP para o Argon2id: 19 MiB, 2 passadas e 1 linha (ADR 0021).
+# Mínimo recomendado pela OWASP para o Argon2id: 19 MiB, 2 passadas e 1 linha (ADR 0022).
 # O padrão da biblioteca (64 MiB, 3 passadas, 4 linhas) fazia 30 logins simultâneos
 # levarem quase 1 s cada (#165). Os hashes antigos continuam valendo e são refeitos com
 # estes parâmetros no próximo login certo (`verify_password_and_update`).

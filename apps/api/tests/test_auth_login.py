@@ -113,7 +113,7 @@ def test_login_uses_the_same_email_normalization_as_register(client, login_email
 
 
 def test_login_moves_an_old_hash_to_the_current_parameters(client, db, user):
-    """ADR 0021: quem tinha o hash antigo ganha o novo no primeiro login certo."""
+    """ADR 0022: quem tinha o hash antigo ganha o novo no primeiro login certo."""
     user.password_hash = PasswordHash((Argon2Hasher(),)).hash(PASSWORD)
     db.flush()
     old_hash = user.password_hash

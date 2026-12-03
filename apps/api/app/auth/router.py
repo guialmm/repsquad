@@ -98,7 +98,7 @@ def login(
             WRONG_CREDENTIALS,
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if new_hash:  # hash com os parâmetros antigos do Argon2: grava o novo (ADR 0021)
+    if new_hash:  # hash com os parâmetros antigos do Argon2: grava o novo (ADR 0022)
         user.password_hash = new_hash
     result = _token_response(user)
     rate_limit.release_login(session, ip, counted_email, now)
