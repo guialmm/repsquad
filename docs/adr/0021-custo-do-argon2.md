@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-03
 - **Status:** aceito
-- **PR:** #N
+- **PR:** #181
 - **Issue:** [#165](https://github.com/guialmm/repsquad/issues/165)
 
 ## Contexto
