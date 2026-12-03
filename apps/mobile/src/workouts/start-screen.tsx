@@ -19,7 +19,7 @@ import { buildWorkoutDraft, workoutToSend, type WorkoutDraft } from "./workout-d
 
 export function WorkoutStartScreen() {
   const { user, token, isLoading } = useAuth();
-  if (user && token) return <WorkoutStart key={user.id} ownerId={user.id} />;
+  if (user && token) return <WorkoutStart key={user.id} ownerId={user.id} token={token} />;
   return (
     <RoutinePage>
       <FlyerHeading title="Treino" />
@@ -28,7 +28,7 @@ export function WorkoutStartScreen() {
   );
 }
 
-function WorkoutStart({ ownerId }: { ownerId: number }) {
+function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
   const focused = useIsFocused();
   const { add, pending, revision, retryWithoutRoutine } = useOutbox();
   const [store] = useState(() => createDraftStore<WorkoutDraft>(ownerId));
@@ -176,7 +176,7 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
                 ...rest, endsAt: adjustRestEnd(rest.endsAt, direction, Date.now()),
               })} />
           )}
-          <LiveSets draft={draft} disabled={busy} onChange={(next, nextRest) => void write(
+          <LiveSets draft={draft} ownerId={ownerId} token={token} disabled={busy} onChange={(next, nextRest) => void write(
             () => next, "Não foi possível salvar as alterações. Tente novamente.", nextRest,
           )} />
           <RoutineCard>
