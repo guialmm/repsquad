@@ -1,16 +1,15 @@
-import { Link } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import {
-  MIN_PASSWORD_LENGTH,
   translateAuthError,
   validateEmail,
   validateName,
   validatePassword,
 } from "@/auth/validation";
 import { AuthField } from "@/components/auth-field";
+import { AuthSubmit, AuthSwitch, EmailField, PasswordField } from "@/components/auth-form";
 import { AuthPoster } from "@/components/auth-poster";
 import { usePreferences } from "@/preferences/preferences-context";
 import type { WeightUnit } from "@/preferences/units";
@@ -21,7 +20,7 @@ import { Text } from "@/components/text";
 export default function RegisterScreen() {
   const { signUp } = useAuth();
   const { rememberInitialUnit } = usePreferences();
-  const { colors, spacing, fontSize, radius } = useTheme();
+  const { colors, spacing, fontSize } = useTheme();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -67,24 +66,8 @@ export default function RegisterScreen() {
           placeholder="Como quer ser chamado"
           autoCapitalize="words"
         />
-        <AuthField
-          label="E-mail"
-          value={email}
-          onChangeText={setEmail}
-          error={emailError}
-          placeholder="voce@exemplo.com"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <AuthField
-          label="Senha"
-          value={password}
-          onChangeText={setPassword}
-          error={passwordError}
-          placeholder={"Mínimo " + MIN_PASSWORD_LENGTH + " caracteres"}
-          secureTextEntry
-        />
+        <EmailField value={email} onChangeText={setEmail} error={emailError} />
+        <PasswordField value={password} onChangeText={setPassword} error={passwordError} />
         <View style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>
             Unidade de carga
@@ -99,66 +82,9 @@ export default function RegisterScreen() {
         </View>
       </View>
 
-      {submitError ? (
-        <Text style={[styles.submitError, { color: colors.danger, fontSize: fontSize.sm }]}>
-          {submitError}
-        </Text>
-      ) : null}
+      <AuthSubmit label="Criar conta" error={submitError} submitting={submitting} onPress={handleSubmit} />
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Criar conta"
-        accessibilityState={{ busy: submitting }}
-        onPress={handleSubmit}
-        disabled={submitting}
-        style={[
-          styles.button,
-          {
-            backgroundColor: colors.primary,
-            borderRadius: radius.md,
-            paddingVertical: spacing.md,
-            minHeight: 54,
-            opacity: submitting ? 0.7 : 1,
-          },
-        ]}
-      >
-        {submitting ? (
-          <ActivityIndicator color={colors.primaryText} />
-        ) : (
-          <Text style={[styles.buttonText, { color: colors.primaryText, fontSize: fontSize.md }]}>
-            Criar conta
-          </Text>
-        )}
-      </Pressable>
-
-      <View style={styles.footer}>
-        <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>Já tem uma conta?</Text>
-        <Link href="/login" style={[styles.link, { color: colors.accent, fontSize: fontSize.sm }]}>
-          Entrar
-        </Link>
-      </View>
+      <AuthSwitch question="Já tem uma conta?" label="Entrar" href="/login" />
     </AuthPoster>
   );
 }
-
-const styles = StyleSheet.create({
-  submitError: {
-    fontWeight: "500",
-    textAlign: "center",
-  },
-  button: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonText: {
-    fontWeight: "700",
-  },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 6,
-  },
-  link: {
-    fontWeight: "700",
-  },
-});
