@@ -82,6 +82,7 @@ test("mostra a meta da semana, a sequência e os treinos de cada membro", async 
   expect(screen.getByText("Gui: 3 treinos")).toBeOnTheScreen();
   expect(screen.getByText("Lucas: 1 treino")).toBeOnTheScreen();
   expect(screen.queryByText("Meta batida!")).toBeNull();
+  expect(button("Escolher exercício")).toBeOnTheScreen();
 });
 
 test("comemora quando a meta da semana foi batida", async () => {
