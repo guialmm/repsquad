@@ -104,6 +104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Account
+         * @description Baixa os dados da conta, incluindo registros guardados em exclusão lógica.
+         */
+        get: operations["export_account_me_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/preferences": {
         parameters: {
             query?: never;
@@ -649,6 +669,65 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountExport */
+        AccountExport: {
+            /** Account */
+            account: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Routine Folders */
+            routine_folders: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Routines */
+            routines: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Routine Exercises */
+            routine_exercises: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Routine Sets */
+            routine_sets: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Workouts */
+            workouts: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Workout Exercises */
+            workout_exercises: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Workout Sets */
+            workout_sets: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Personal Records */
+            personal_records: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Exercises */
+            exercises: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Exercise Muscles */
+            exercise_muscles: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Exercise Aliases */
+            exercise_aliases: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Exercise Translations */
+            exercise_translations: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Groups */
+            groups: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+        };
         /**
          * Equipment
          * @enum {string}
@@ -924,6 +1003,7 @@ export interface components {
             /** Invite Code */
             invite_code: string;
         };
+        JsonValue: unknown;
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -1725,6 +1805,44 @@ export interface operations {
                 };
             };
             /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
+    export_account_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExport"];
+                };
+            };
+            /** @description Faça login para continuar. */
             401: {
                 headers: {
                     [name: string]: unknown;

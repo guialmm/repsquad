@@ -327,6 +327,53 @@
         ]
       }
     },
+    "/me/export": {
+      "get": {
+        "tags": [
+          "autenticação"
+        ],
+        "summary": "Export Account",
+        "description": "Baixa os dados da conta, incluindo registros guardados em exclusão lógica.",
+        "operationId": "export_account_me_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountExport"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/me/preferences": {
       "get": {
         "tags": [
@@ -3247,6 +3294,165 @@
   },
   "components": {
     "schemas": {
+      "AccountExport": {
+        "properties": {
+          "account": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "object",
+            "title": "Account"
+          },
+          "routine_folders": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Routine Folders"
+          },
+          "routines": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Routines"
+          },
+          "routine_exercises": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Routine Exercises"
+          },
+          "routine_sets": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Routine Sets"
+          },
+          "workouts": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Workouts"
+          },
+          "workout_exercises": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Workout Exercises"
+          },
+          "workout_sets": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Workout Sets"
+          },
+          "personal_records": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Personal Records"
+          },
+          "exercises": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Exercises"
+          },
+          "exercise_muscles": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Exercise Muscles"
+          },
+          "exercise_aliases": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Exercise Aliases"
+          },
+          "exercise_translations": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Exercise Translations"
+          },
+          "groups": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "routine_folders",
+          "routines",
+          "routine_exercises",
+          "routine_sets",
+          "workouts",
+          "workout_exercises",
+          "workout_sets",
+          "personal_records",
+          "exercises",
+          "exercise_muscles",
+          "exercise_aliases",
+          "exercise_translations",
+          "groups"
+        ],
+        "title": "AccountExport"
+      },
       "Equipment": {
         "type": "string",
         "enum": [
@@ -4029,6 +4235,7 @@
         ],
         "title": "JoinInput"
       },
+      "JsonValue": {},
       "LoginRequest": {
         "properties": {
           "email": {
