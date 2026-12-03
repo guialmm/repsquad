@@ -359,10 +359,10 @@ export interface paths {
         put?: never;
         /**
          * Finish Workout
-         * @description Salva o treino terminado, com os exercícios e as séries feitas.
+         * @description Salva o treino terminado, com os exercícios, as séries feitas e os recordes batidos.
          *
-         *     Reenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.
-         *     Recordes e devolver o treino já salvo no reenvio entram na #14.
+         *     Reenviar o mesmo `client_id` não duplica nada: volta 200 com o treino e os recordes
+         *     gravados no primeiro envio (a resposta dele pode ter se perdido no caminho).
          */
         post: operations["finish_workout_workouts_post"];
         delete?: never;
@@ -1155,7 +1155,7 @@ export interface components {
             /**
              * Client Id
              * Format: uuid
-             * @description Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14).
+             * @description Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica.
              */
             client_id: string;
             /**
@@ -1184,7 +1184,7 @@ export interface components {
             /**
              * Client Id
              * Format: uuid
-             * @description Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14).
+             * @description Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica.
              */
             client_id: string;
             /**
@@ -1210,7 +1210,7 @@ export interface components {
             id: number;
             /**
              * Records
-             * @description Recordes batidos neste treino. Sempre vazio até a #14 entrar.
+             * @description Recordes batidos neste treino; vazio se nenhum.
              */
             records: components["schemas"]["RecordOut"][];
         };
@@ -2688,6 +2688,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Treino já salvo antes (mesmo `client_id`): volta o que foi gravado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutOut"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -2717,15 +2726,6 @@ export interface operations {
             };
             /** @description Rotina ou exercício não encontrado. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
-                };
-            };
-            /** @description Este treino já foi salvo. Mesmo `client_id` de um treino já enviado. */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
