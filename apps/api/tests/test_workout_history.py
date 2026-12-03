@@ -50,6 +50,17 @@ def test_exercise_history_has_only_sessions_of_the_account(auth_client, client, 
     other = make_user(db)
     owned = logged(db, user, lift, 20)
     logged(db, other, lift, 21)
+    total_entry = WorkoutExercise(
+        workout_id=owned.id, exercise_id=lift.id, position=1, load_mode="total"
+    )
+    db.add(total_entry)
+    db.flush()
+    db.add(
+        WorkoutSet(
+            workout_exercise_id=total_entry.id, position=0, weight_kg=Decimal("32.5"), reps=7
+        )
+    )
+    db.flush()
     private = make_exercise(db, source_id=None, owner_id=other.id)
     empty = make_exercise(db)
     url = f"/workouts/exercises/{lift.id}"
@@ -58,7 +69,11 @@ def test_exercise_history_has_only_sessions_of_the_account(auth_client, client, 
     result = response.json()
     assert result["exercise_name"] == "Supino"
     assert [entry["workout_id"] for entry in result["items"]] == [owned.id]
-    assert len(result["items"][0]["sets"]) == 1
+    sets = result["items"][0]["sets"]
+    assert [(item["load_mode"], Decimal(item["weight_kg"])) for item in sets] == [
+        ("per_side", Decimal("22.5")),
+        ("total", Decimal("32.5")),
+    ]
     assert auth_client.get(f"/workouts/exercises/{private.id}").status_code == 404
     assert auth_client.get(f"/workouts/exercises/{empty.id}").json()["items"] == []
     assert client.get(url).status_code == 401

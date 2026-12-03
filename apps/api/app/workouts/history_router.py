@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -42,11 +42,15 @@ class WorkoutHistoryDetail(WorkoutOut):
     exercise_names: dict[int, str]
 
 
+class ExerciseHistorySet(SetInput):
+    load_mode: Literal["total", "per_side"]
+
+
 class ExerciseHistorySession(BaseModel):
     workout_id: int
     name: str
     start_time: datetime
-    sets: list[SetInput]
+    sets: list[ExerciseHistorySet]
 
 
 class ExerciseHistoryPage(BaseModel):
@@ -180,12 +184,13 @@ def exercise_history(
         for entry in entries[:limit]
     }
     rows = db.execute(
-        series.add_columns(WorkoutExercise.workout_id)
+        series.add_columns(WorkoutExercise.workout_id, WorkoutExercise.load_mode)
         .where(WorkoutExercise.workout_id.in_(sessions))
         .order_by(WorkoutExercise.position, WorkoutExercise.id, WorkoutSet.position, WorkoutSet.id)
     )
-    for item, workout_id in rows:
-        sessions[workout_id].sets.append(SetInput.model_validate(item))
+    for item, workout_id, load_mode in rows:
+        series_data = SetInput.model_validate(item).model_dump()
+        sessions[workout_id].sets.append(ExerciseHistorySet(**series_data, load_mode=load_mode))
     return ExerciseHistoryPage(
         exercise_name=display_name(exercise),
         items=list(sessions.values()),

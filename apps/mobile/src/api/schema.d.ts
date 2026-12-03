@@ -654,7 +654,27 @@ export interface components {
              */
             start_time: string;
             /** Sets */
-            sets: components["schemas"]["SetInput-Output"][];
+            sets: components["schemas"]["ExerciseHistorySet"][];
+        };
+        /** ExerciseHistorySet */
+        ExerciseHistorySet: {
+            /**
+             * Set Type
+             * @default normal
+             * @enum {string}
+             */
+            set_type: "normal" | "warmup" | "failure" | "drop";
+            /** Weight Kg */
+            weight_kg?: string | null;
+            /** Reps */
+            reps?: number | null;
+            /** Rpe */
+            rpe?: string | null;
+            /**
+             * Load Mode
+             * @enum {string}
+             */
+            load_mode: "total" | "per_side";
         };
         /** ExerciseInput */
         "ExerciseInput-Input": {
