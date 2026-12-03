@@ -110,10 +110,25 @@ test("sai do grupo depois de confirmar e volta para a lista", async () => {
 
   await fireEvent.press(button("Sair do grupo"));
   expect(screen.getByText("Sair de Os três?")).toBeOnTheScreen();
+  expect(screen.getByText("Para voltar depois, é só entrar de novo com o código.")).toBeOnTheScreen();
   await fireEvent.press(button("Confirmar saída"));
 
   await waitFor(() => expect(router.back).toHaveBeenCalled());
   expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true);
+});
+
+test("a última pessoa é avisada de que sair encerra o grupo", async () => {
+  const alone = { ...group, members: [{ user_id: 1, name: "Gui" }] };
+  mockApi({ ...routes, "GET /groups/7": { body: alone } });
+  await render(<GroupDetail id={7} />);
+  await screen.findByText("Os três");
+
+  await fireEvent.press(button("Sair do grupo"));
+
+  expect(screen.getByText(
+    "Você é a última pessoa do grupo. Ao sair, o grupo é encerrado e o código de convite para de valer.",
+  )).toBeOnTheScreen();
+  expect(screen.queryByText("Para voltar depois, é só entrar de novo com o código.")).toBeNull();
 });
 
 test("se não conseguir sair, avisa e continua no grupo", async () => {
