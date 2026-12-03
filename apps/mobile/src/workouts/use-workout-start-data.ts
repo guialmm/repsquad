@@ -37,7 +37,7 @@ function isRefusedSession(settled: PromiseSettledResult<unknown>) {
 }
 
 /**
- * O que a tela de começar treino (#12) precisa: a biblioteca e as rotinas da conta, da
+ * O que a tela de começar treino (#11) precisa: a biblioteca e as rotinas da conta, da
  * API quando dá e do cache do celular quando não dá. Uma parte falhar não esconde a outra:
  * sem rotinas no cache, ainda dá para começar um treino vazio com a biblioteca. A exceção
  * é a API recusar o login em qualquer uma das buscas: aí nada do cache da conta aparece.

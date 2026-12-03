@@ -1,27 +1,34 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.dependencies import CurrentUser
-from app.models import Exercise, Routine, Workout, WorkoutExercise, WorkoutSet
-from app.routines.folders import Db
+from app.models import Exercise, PersonalRecord, Routine, Workout, WorkoutExercise, WorkoutSet
+from app.routines.folders import Db, lock_owner
 from app.routines.schemas import SetInput
-from app.workouts.schemas import WorkoutExerciseInput, WorkoutInput, WorkoutOut
+from app.workouts.records import (
+    BrokenRecord,
+    ExerciseBests,
+    SetLog,
+    best_by_exercise,
+    broken_records,
+)
+from app.workouts.schemas import RecordOut, WorkoutExerciseInput, WorkoutInput, WorkoutOut
 
 router = APIRouter(prefix="/workouts", tags=["treinos"])
 
-ALREADY_SAVED = "Este treino já foi salvo."
 # Nome que o Postgres deu ao UniqueConstraint("owner_id", "client_id") da migração.
 CLIENT_ID_CONSTRAINT = "workout_owner_id_client_id_key"
 
 
-def _already_saved(db: Db, owner_id: int, client_id: UUID) -> bool:
-    found = db.scalar(
-        select(Workout.id).where(Workout.owner_id == owner_id, Workout.client_id == client_id)
+def _saved_workout(db: Db, owner_id: int, client_id: UUID) -> Workout | None:
+    """Inclui treino apagado: a trava do banco vale para ele também, e a fila só quer saber
+    que o envio chegou."""
+    return db.scalar(
+        select(Workout).where(Workout.owner_id == owner_id, Workout.client_id == client_id)
     )
-    return found is not None
 
 
 def _is_client_id_conflict(error: IntegrityError) -> bool:
@@ -75,8 +82,67 @@ def _details(db: Db, workout: Workout) -> WorkoutOut:
     exercises = {entry.id: WorkoutExerciseInput.model_validate(entry) for entry in entries}
     for item in sets:
         exercises[item.workout_exercise_id].sets.append(SetInput.model_validate(item))
+    records = db.scalars(
+        select(PersonalRecord)
+        .where(PersonalRecord.workout_id == workout.id, PersonalRecord.deleted_at.is_(None))
+        .order_by(PersonalRecord.id)
+    ).all()
     return WorkoutOut.model_validate(workout, from_attributes=True).model_copy(
-        update={"exercises": list(exercises.values())}
+        update={
+            "exercises": list(exercises.values()),
+            "records": [RecordOut.model_validate(row, from_attributes=True) for row in records],
+        }
+    )
+
+
+def _previous_bests(db: Db, workout: Workout, exercise_ids: set[int]) -> dict[int, ExerciseBests]:
+    """As melhores marcas de antes deste treino, tiradas das séries já gravadas.
+
+    As séries são a fonte, e não a tabela personal_record: os treinos gravados antes da #14
+    não têm linhas de recorde, e um treino apagado deixa de contar sozinho.
+    """
+    rows = db.execute(
+        select(
+            WorkoutExercise.exercise_id, WorkoutSet.weight_kg, WorkoutSet.reps, WorkoutSet.set_type
+        )
+        .join(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .join(Workout, Workout.id == WorkoutExercise.workout_id)
+        .where(
+            Workout.owner_id == workout.owner_id,
+            Workout.id != workout.id,
+            Workout.deleted_at.is_(None),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutSet.deleted_at.is_(None),
+            WorkoutExercise.exercise_id.in_(exercise_ids),
+        )
+    ).all()
+    return best_by_exercise(SetLog(*row) for row in rows)
+
+
+def _save_records(db: Db, workout: Workout, data: WorkoutInput) -> None:
+    logs = [
+        SetLog(entry.exercise_id, item.weight_kg, item.reps, item.set_type)
+        for entry in data.exercises
+        for item in entry.sets
+    ]
+    current = best_by_exercise(logs)
+    if not current:
+        return
+    previous = _previous_bests(db, workout, set(current))
+    db.add_all(_record_row(workout, record) for record in broken_records(previous, current))
+    db.flush()
+
+
+def _record_row(workout: Workout, record: BrokenRecord) -> PersonalRecord:
+    return PersonalRecord(
+        owner_id=workout.owner_id,
+        workout_id=workout.id,
+        exercise_id=record.exercise_id,
+        kind=record.kind,
+        reps=record.reps,
+        value_kg=record.value_kg,
+        previous_kg=record.previous_kg,
+        achieved_at=workout.end_time,
     )
 
 
@@ -85,28 +151,40 @@ def _details(db: Db, workout: Workout) -> WorkoutOut:
     status_code=201,
     response_model=WorkoutOut,
     responses={
+        200: {
+            "model": WorkoutOut,
+            "description": "Treino já salvo antes (mesmo `client_id`): volta o que foi gravado.",
+        },
         404: {"description": "Rotina ou exercício não encontrado."},
-        409: {"description": f"{ALREADY_SAVED} Mesmo `client_id` de um treino já enviado."},
     },
 )
-def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser):
-    """Salva o treino terminado, com os exercícios e as séries feitas.
+def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Response):
+    """Salva o treino terminado, com os exercícios, as séries feitas e os recordes batidos.
 
-    Reenviar o mesmo `client_id` dá 409 e não duplica: a fila do app trata como enviado.
-    Recordes e devolver o treino já salvo no reenvio entram na #14.
+    Reenviar o mesmo `client_id` não duplica nada: volta 200 com o treino e os recordes
+    gravados no primeiro envio (a resposta dele pode ter se perdido no caminho).
     """
-    if _already_saved(db, user.id, data.client_id):
-        raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_SAVED)
+    saved = _saved_workout(db, user.id, data.client_id)
+    if saved is not None:
+        response.status_code = status.HTTP_200_OK
+        return _details(db, saved)
     _validate_references(db, user.id, data)
+    # Trava a conta até o commit: dois treinos diferentes enviados juntos comparam os recordes
+    # um depois do outro, e o segundo já enxerga as séries do primeiro. Tem de vir antes de
+    # gravar o treino: o INSERT segura um KEY SHARE na conta (pela FK), que não convive com
+    # o FOR UPDATE, e dois envios que já tivessem gravado esperariam um pelo outro (deadlock).
+    lock_owner(db, user.id)
     workout = Workout(owner_id=user.id, **data.model_dump(exclude={"exercises"}))
-    db.add(workout)
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(workout)
+            db.flush()
     except IntegrityError as error:  # dois envios do mesmo treino ao mesmo tempo
-        db.rollback()
-        if _is_client_id_conflict(error):
-            raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_SAVED) from None
-        raise
+        saved = _saved_workout(db, user.id, data.client_id)
+        if not _is_client_id_conflict(error) or saved is None:
+            raise
+        response.status_code = status.HTTP_200_OK
+        return _details(db, saved)
     entries = [
         WorkoutExercise(
             workout_id=workout.id, position=position, **entry.model_dump(exclude={"sets"})
@@ -123,6 +201,7 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser):
         ]
     )
     db.flush()
+    _save_records(db, workout, data)
     result = _details(db, workout)
     db.commit()
     return result

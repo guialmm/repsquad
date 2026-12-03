@@ -22,6 +22,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "schemathesis>=4.34.4",
 ]
 
 [tool.uv]
@@ -36,6 +37,7 @@ addopts = "-ra --strict-markers"
 filterwarnings = ["error::jwt.warnings.InsecureKeyLengthWarning"]
 markers = [
     "integration: usa o Postgres de teste (marcado sozinho quando o teste usa `db` ou `client`)",
+    "contract: teste de contrato com o Schemathesis (lento; só roda com --contract)",
 ]
 
 [tool.coverage.run]

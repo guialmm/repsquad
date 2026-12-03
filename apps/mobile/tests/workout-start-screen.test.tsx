@@ -1,0 +1,146 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { randomUUID } from "expo-crypto";
+
+import WorkoutScreen from "@/app/(tabs)";
+import { useAuth } from "@/auth/auth-context";
+import { buildWorkoutDraft } from "@/workouts/workout-draft";
+
+import { mockApi, mockApiOffline } from "./helpers/mock-api";
+
+jest.mock("expo-router", () => ({ useIsFocused: () => true }));
+jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
+jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
+jest.mock("expo-sqlite/kv-store", () => ({
+  SQLiteStorage: class {
+    getItemAsync = mockRead;
+    setItemAsync = mockWrite;
+    removeItemAsync = async (key: string) => mockStorage.delete(key);
+  },
+}));
+
+const clientId = "07795e86-f3f0-4006-82ce-deb5204d3e0c";
+const draftKey = "workout-draft:4";
+const mockStorage = new Map<string, string>();
+const mockRead = jest.fn(async (key: string) => mockStorage.get(key) ?? null);
+const mockWrite = jest.fn(async (key: string, value: string) => { mockStorage.set(key, value); });
+
+const folder = { id: 3, name: "Força", position: 0 };
+const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
+const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
+
+function mockRoutineApi() {
+  return mockApi({
+    "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
+    "GET /exercises?page=1&limit=100": {
+      body: {
+        items: [{ id: 10, name: "Supino reto", equipment: "barbell", is_custom: false, primary_muscles: [], secondary_muscles: [] }],
+        page: 1, limit: 100, total: 1,
+      },
+    },
+    "GET /routine-folders": { body: [folder] },
+    "GET /routines": { body: [] },
+    "GET /routines?folder_id=3": { body: [routine] },
+    "GET /routines/7": {
+      body: {
+        ...routine,
+        exercises: [
+          { exercise_id: 10, superset_id: 1, rest_seconds: 90, sets: [target] },
+          { exercise_id: 12, superset_id: 1, rest_seconds: null },
+        ],
+      },
+    },
+  });
+}
+
+beforeEach(() => {
+  mockStorage.clear();
+  mockRead.mockClear();
+  mockWrite.mockClear();
+  jest.mocked(randomUUID).mockClear().mockReturnValue(clientId);
+  jest.mocked(useAuth).mockReturnValue({
+    token: "token-da-conta",
+    user: { id: 4, name: "Luiz", email: "luiz@example.com" },
+    isLoading: false,
+    signIn: jest.fn(),
+    signUp: jest.fn(),
+    signOut: jest.fn(),
+  });
+});
+
+test("começa um treino vazio sem rede e recupera o mesmo rascunho ao reabrir", async () => {
+  const fetch = mockApiOffline();
+  const { unmount } = await render(<WorkoutScreen />);
+  const start = await screen.findByRole("button", { name: "Começar treino vazio" });
+  await fireEvent.press(start);
+  expect(await screen.findByText("Treino em andamento")).toBeOnTheScreen();
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft).toEqual({
+    client_id: clientId,
+    name: "Treino livre",
+    routine_id: null,
+    start_time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+    exercises: [],
+  });
+
+  await unmount();
+  fetch.mockClear();
+  await render(<WorkoutScreen />);
+  expect(await screen.findByText("Treino livre")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Começar treino vazio" })).toBeNull();
+  expect(randomUUID).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("começa de uma rotina em cache e mantém as séries como metas na ordem original", async () => {
+  mockRoutineApi();
+  const { unmount } = await render(<WorkoutScreen />);
+  await screen.findByRole("button", { name: "Começar Treino A" });
+  await unmount();
+
+  mockApiOffline();
+  await render(<WorkoutScreen />);
+  const start = await screen.findByRole("button", { name: "Começar Treino A" });
+  expect(screen.getByText("Mostrando as rotinas salvas no celular.")).toBeOnTheScreen();
+  await fireEvent.press(start);
+  expect(await screen.findByText("Supino reto")).toBeOnTheScreen();
+  expect(screen.getByText("Exercício #12")).toBeOnTheScreen();
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft).toMatchObject({
+    client_id: clientId,
+    routine_id: 7,
+    name: "Treino A",
+    exercises: [
+      { exercise_id: 10, load_mode: "total", rest_seconds: 90, superset_id: 1, sets: [{ ...target, completed: false }] },
+      { exercise_id: 12, load_mode: "total", rest_seconds: null, superset_id: 1, sets: [] },
+    ],
+  });
+
+  await fireEvent.press(screen.getByRole("button", { name: "Descartar treino" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Manter treino" }));
+  expect(mockStorage.has(draftKey)).toBe(true);
+  await fireEvent.press(screen.getByRole("button", { name: "Descartar treino" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Confirmar descarte" }));
+  expect(await screen.findByRole("button", { name: "Começar treino vazio" })).toBeOnTheScreen();
+  expect(mockStorage.has(draftKey)).toBe(false);
+});
+
+test("permite tentar de novo se o SQLite falhar ao ler ou salvar o rascunho", async () => {
+  mockApiOffline();
+  mockRead.mockRejectedValueOnce(new Error("falha de leitura"));
+  await render(<WorkoutScreen />);
+  expect(await screen.findByText("Não foi possível ler o treino salvo.")).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Tentar novamente" }));
+
+  mockWrite.mockRejectedValueOnce(new Error("falha de escrita"));
+  const start = await screen.findByRole("button", { name: "Começar treino vazio" });
+  await fireEvent.press(start);
+  expect(await screen.findByText("Não foi possível salvar o treino. Tente novamente.")).toBeOnTheScreen();
+  expect(mockStorage.has(draftKey)).toBe(false);
+  await fireEvent.press(start);
+  expect(await screen.findByText("Treino em andamento")).toBeOnTheScreen();
+  expect(mockStorage.has(draftKey)).toBe(true);
+});
+
+
+test("conserva o instante do início quando o horário vem com um fuso", () => {
+  const input = new Date("2026-12-03T07:00:00-03:00");
+  expect(buildWorkoutDraft(null, [], clientId, input).start_time).toBe("2026-12-03T10:00:00.000Z");
+});

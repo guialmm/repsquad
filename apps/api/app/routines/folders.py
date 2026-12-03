@@ -9,16 +9,25 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import CurrentUser
 from app.db import get_session
 from app.models import RoutineFolder, User
-from app.routines.ordering import assign_positions, ordered_folders, ordered_routines, reorder_items
+from app.routines.ordering import (
+    ORDER_NOT_FOUND,
+    assign_positions,
+    ordered_folders,
+    ordered_routines,
+    reorder_items,
+)
 
 router = APIRouter(prefix="/routine-folders", tags=["pastas de rotinas"])
+
+FOLDER_NOT_FOUND = "Pasta não encontrada."
+NOT_FOUND = {404: {"description": FOLDER_NOT_FOUND}}
 Db = Annotated[Session, Depends(get_session)]
 ResourceId = Annotated[int, Field(gt=0, le=2147483647)]
 
 
 def reject_nul(name: str) -> str:
     if "\x00" in name:
-        raise ValueError("O nome n?o pode conter o caractere NUL.")
+        raise ValueError("O nome não pode conter o caractere NUL.")
     return name
 
 
@@ -45,7 +54,7 @@ class OrderInput(BaseModel):
 
 
 def lock_owner(db: Session, owner_id: int) -> None:
-    # Serializa mudan?as de ordem e movimentos entre pastas do mesmo usu?rio.
+    # Serializa mudanças de ordem e movimentos entre pastas do mesmo usuário.
     db.scalar(select(User.id).where(User.id == owner_id).with_for_update())
 
 
@@ -58,7 +67,7 @@ def find_folder(db: Session, owner_id: int, folder_id: int) -> RoutineFolder:
         )
     )
     if folder is None:
-        raise HTTPException(404, "Pasta n?o encontrada.")
+        raise HTTPException(404, FOLDER_NOT_FOUND)
     return folder
 
 
@@ -77,7 +86,7 @@ def create_folder(data: FolderInput, db: Db, user: CurrentUser):
     return folder
 
 
-@router.put("/order", response_model=list[FolderOut])
+@router.put("/order", response_model=list[FolderOut], responses=ORDER_NOT_FOUND)
 def order_folders(data: OrderInput, db: Db, user: CurrentUser):
     lock_owner(db, user.id)
     folders = reorder_items(ordered_folders(db, user.id), data.ids)
@@ -85,12 +94,12 @@ def order_folders(data: OrderInput, db: Db, user: CurrentUser):
     return folders
 
 
-@router.get("/{folder_id}", response_model=FolderOut)
+@router.get("/{folder_id}", response_model=FolderOut, responses=NOT_FOUND)
 def read_folder(folder_id: ResourceId, db: Db, user: CurrentUser):
     return find_folder(db, user.id, folder_id)
 
 
-@router.patch("/{folder_id}", response_model=FolderOut)
+@router.patch("/{folder_id}", response_model=FolderOut, responses=NOT_FOUND)
 def update_folder(folder_id: ResourceId, data: FolderInput, db: Db, user: CurrentUser):
     lock_owner(db, user.id)
     folder = find_folder(db, user.id, folder_id)
@@ -99,7 +108,7 @@ def update_folder(folder_id: ResourceId, data: FolderInput, db: Db, user: Curren
     return folder
 
 
-@router.delete("/{folder_id}", status_code=204)
+@router.delete("/{folder_id}", status_code=204, responses=NOT_FOUND)
 def delete_folder(folder_id: ResourceId, db: Db, user: CurrentUser) -> Response:
     lock_owner(db, user.id)
     folder = find_folder(db, user.id, folder_id)

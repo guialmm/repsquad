@@ -1,0 +1,46 @@
+name: Contrato da API
+
+# Schemathesis (#32): confere se a API cumpre o próprio OpenAPI e não devolve 500.
+# É lento, então roda toda semana e sob demanda, e não a cada PR.
+# Na mão: Actions → Contrato da API → Run workflow. Como rodar local: docs/TESTES.md.
+on:
+  schedule:
+    - cron: "17 11 * * 1" # segunda-feira, ~8h no horário de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: schemathesis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: treinos
+          POSTGRES_PASSWORD: treinos
+          POSTGRES_DB: treinos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U treinos -d treinos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://treinos:treinos@localhost:5432/treinos
+      REQUIRE_TEST_DB: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Teste de contrato (Schemathesis)
+        run: uv run pytest tests/contract --contract -p no:cacheprovider
