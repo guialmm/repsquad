@@ -236,10 +236,13 @@ uv run --locked --with locust==2.48.0 python tools/load_test.py
 
 O Locust faz login uma vez por conta, lista rotinas, busca exercícios, finaliza um treino
 e consulta as séries semanais calculadas a partir dos treinos gravados. A API ainda não
-expõe o histórico individual. Depois de subir seis sessões por segundo até chegar a 30,
-o teste mantém a carga por 60 segundos. A saída mostra os tempos por rota e as cinco
-consultas de maior tempo acumulado no Postgres. A meta é zero erros e pelo menos 95%
-das respostas em menos de 300 ms. Fora da meta, o comando sai com código 1.
+expõe o histórico individual neste cenário. O Locust inicia seis sessões por segundo.
+Os usuários aguardam o 30º login bem-sucedido e então executam o cenário por 60 segundos.
+A meta nessa janela é zero erros e pelo menos 95% das respostas em menos de 300 ms.
+Requisições que terminam após o prazo ficam fora da medição. A subida tem um relatório
+separado com o tempo e as falhas de login. O comando sai com código 1 se não autenticar
+as 30 sessões ou se ficar fora da meta. A saída também lista as cinco consultas de maior
+tempo acumulado no Postgres durante a subida, a janela e o encerramento.
 
 Para repetir em uma base limpa, pare a API e remova apenas o contêiner descartável com
 `docker rm -f -v repsquad-locust-33` antes de recriá-lo.

@@ -2,6 +2,7 @@
 
 from collections import deque
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from uuid import uuid4
 
 import gevent
@@ -9,10 +10,12 @@ from gevent.event import Event
 from locust import HttpUser, between, task
 from locust.env import Environment
 from locust.exception import StopUser
+from locust.stats import RequestStats
 from psycopg import connect
 from requests import Session
 
 HOST = "http://127.0.0.1:18033"
+LOGIN_PATH = "/auth/login"
 DATABASE = "postgresql://treinos:treinos@127.0.0.1:55439/treinos_load"
 USERS = 30
 SECONDS = 60
@@ -60,12 +63,13 @@ class WorkoutUser(HttpUser):
     host = HOST
     wait_time = between(1, 2)
     accounts: deque[tuple[str, int, int]]
+    start_workouts: Event
 
     def on_start(self) -> None:
         self.client.trust_env = False
         email, self.routine_id, self.exercise_id = self.accounts.popleft()
         with self.client.post(
-            "/auth/login",
+            LOGIN_PATH,
             json={"email": email, "password": PASSWORD},
             catch_response=True,
             timeout=5,
@@ -77,6 +81,7 @@ class WorkoutUser(HttpUser):
                 self.client.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
         if response.status_code != 200:
             raise StopUser
+        self.start_workouts.wait()
 
     def request(self, method: str, path: str, expected: int = 200, **kwargs) -> None:
         with self.client.request(
@@ -133,41 +138,68 @@ def print_queries() -> None:
 
 def main() -> int:
     WorkoutUser.accounts = prepare_accounts()
+    WorkoutUser.start_workouts = Event()
     with connect(DATABASE, connect_timeout=5) as connection:
         connection.execute("SELECT pg_stat_statements_reset()")
     environment = Environment(user_classes=[WorkoutUser], stop_timeout=6)
     runner = environment.create_local_runner()
-    ready = Event()
+    authenticated = Event()
+    login_count = 0
+    window = RequestStats()
+    window_end = 0.0
     fast_responses = 0
 
-    @environment.events.spawning_complete.add_listener
-    def spawned(user_count: int, **_kwargs) -> None:
-        if user_count == USERS:
-            ready.set()
-
     @environment.events.request.add_listener
-    def record(response_time: float, exception: Exception | None, **_kwargs) -> None:
-        nonlocal fast_responses
-        fast_responses += exception is None and response_time < LIMIT_MS
+    def record(
+        request_type: str,
+        name: str,
+        response_time: float,
+        response_length: int,
+        exception: Exception | None,
+        **_kwargs,
+    ) -> None:
+        nonlocal login_count, fast_responses
+        if request_type == "POST" and name == LOGIN_PATH:
+            if exception is None:
+                login_count += 1
+                if login_count == USERS:
+                    authenticated.set()
+        elif WorkoutUser.start_workouts.is_set() and monotonic() < window_end:
+            window.log_request(request_type, name, response_time, response_length)
+            if exception is not None:
+                window.log_error(request_type, name, exception)
+            elif response_time < LIMIT_MS:
+                fast_responses += 1
 
+    users_at_end = 0
+    ramp_start = monotonic()
     try:
         runner.start(USERS, spawn_rate=6)
-        if not ready.wait(timeout=15):
-            raise RuntimeError("O Locust não conseguiu iniciar as 30 sessões.")
-        gevent.sleep(SECONDS)
-        users_at_end = runner.user_count
+        ready = authenticated.wait(timeout=30)
+        ramp_seconds = monotonic() - ramp_start
+        if ready:
+            window_end = monotonic() + SECONDS
+            WorkoutUser.start_workouts.set()
+            gevent.sleep(SECONDS)
+            users_at_end = runner.user_count
     finally:
         runner.quit()
 
-    stats = environment.stats
+    login = environment.stats.get(LOGIN_PATH, "POST")
+    print(
+        f"Subida em {ramp_seconds:.1f} s: {login_count}/{USERS} sessões autenticadas, "
+        f"{login.num_failures} falhas de login, p95 do login "
+        f"{login.get_response_time_percentile(0.95)} ms."
+    )
+    print(f"Janela de carga: {SECONDS} s após o último login." if ready else "Janela não iniciada.")
     print(f"{'Rota':<28} {'Pedidos':>8} {'Falhas':>7} {'Média (ms)':>11} {'p95 (ms)':>9}")
-    for entry in sorted(stats.entries.values(), key=lambda item: (item.name, item.method)):
+    for entry in sorted(window.entries.values(), key=lambda item: (item.name, item.method)):
         label = f"{entry.method} {entry.name}"
         print(
             f"{label:<28} {entry.num_requests:>8} {entry.num_failures:>7} "
             f"{entry.avg_response_time:>11.1f} {entry.get_response_time_percentile(0.95):>9}"
         )
-    total = stats.total
+    total = window.total
     print(
         f"{total.num_requests} respostas, {total.num_failures} falhas, "
         f"p95 {total.get_response_time_percentile(0.95)} ms, "
@@ -176,7 +208,9 @@ def main() -> int:
     )
     print_queries()
     passed = (
-        total.num_requests > 0
+        ready
+        and login.num_failures == 0
+        and total.num_requests > 0
         and total.num_failures == 0
         and fast_responses >= total.num_requests * 0.95
         and users_at_end == USERS
