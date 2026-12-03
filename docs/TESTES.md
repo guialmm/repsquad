@@ -257,8 +257,8 @@ uv run --locked --with locust==2.48.0 python tools/load_test.py
 ```
 
 O Locust faz login uma vez por conta, lista rotinas, busca exercícios, finaliza um treino
-e consulta as séries semanais calculadas a partir dos treinos gravados. A API ainda não
-expõe o histórico individual neste cenário. O Locust inicia seis sessões por segundo.
+e carrega a primeira página do histórico da conta com `GET /workouts`. O Locust inicia
+seis sessões por segundo.
 Os usuários aguardam o 30º login bem-sucedido e então executam o cenário por 60 segundos.
 A meta nessa janela é zero erros e pelo menos 95% das respostas em menos de 300 ms.
 Requisições que terminam após o prazo ficam fora da medição. A subida tem um relatório
