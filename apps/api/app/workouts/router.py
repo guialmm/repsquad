@@ -128,9 +128,6 @@ def _save_records(db: Db, workout: Workout, data: WorkoutInput) -> None:
     current = best_by_exercise(logs)
     if not current:
         return
-    # Trava a conta até o commit: dois treinos diferentes enviados juntos comparam um depois
-    # do outro, e o segundo já enxerga as séries do primeiro.
-    lock_owner(db, workout.owner_id)
     previous = _previous_bests(db, workout, set(current))
     db.add_all(_record_row(workout, record) for record in broken_records(previous, current))
     db.flush()
@@ -172,6 +169,11 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
         response.status_code = status.HTTP_200_OK
         return _details(db, saved)
     _validate_references(db, user.id, data)
+    # Trava a conta até o commit: dois treinos diferentes enviados juntos comparam os recordes
+    # um depois do outro, e o segundo já enxerga as séries do primeiro. Tem de vir antes de
+    # gravar o treino: o INSERT segura um KEY SHARE na conta (pela FK), que não convive com
+    # o FOR UPDATE, e dois envios que já tivessem gravado esperariam um pelo outro (deadlock).
+    lock_owner(db, user.id)
     workout = Workout(owner_id=user.id, **data.model_dump(exclude={"exercises"}))
     try:
         with db.begin_nested():

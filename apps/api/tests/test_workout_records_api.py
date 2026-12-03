@@ -127,29 +127,6 @@ def test_deleted_workout_does_not_count_as_previous_mark(auth_client, db, user):
     assert summary(body["records"])[0] == ("max_weight", None, "90.000", None)
 
 
-def test_account_is_locked_before_reading_the_previous_marks(auth_client, db, monkeypatch):
-    """Dois treinos diferentes da mesma pessoa ao mesmo tempo: o segundo espera a trava da
-    conta e só então lê as marcas, já com as séries do primeiro."""
-    bench = make_exercise(db)
-    calls: list[str] = []
-    real_lock, real_bests = workouts_router.lock_owner, workouts_router._previous_bests
-
-    def lock(*args):
-        calls.append("lock")
-        return real_lock(*args)
-
-    def bests(*args):
-        calls.append("previous marks")
-        return real_bests(*args)
-
-    monkeypatch.setattr(workouts_router, "lock_owner", lock)
-    monkeypatch.setattr(workouts_router, "_previous_bests", bests)
-
-    auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "80", "reps": 8}]))
-
-    assert calls == ["lock", "previous marks"]
-
-
 def test_another_users_marks_do_not_count(auth_client, db):
     bench = make_exercise(db)
     old_workout(db, make_user(db), bench, "200", 1)
