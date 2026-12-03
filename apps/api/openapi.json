@@ -46,6 +46,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       }
@@ -94,6 +97,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       }
@@ -140,6 +146,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       }
@@ -235,7 +244,8 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "maxLength": 100
+                  "maxLength": 100,
+                  "pattern": "^[^\u0000]*$"
                 },
                 {
                   "type": "null"
@@ -294,6 +304,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 10000,
               "minimum": 1,
               "default": 1,
               "title": "Page"
@@ -332,6 +343,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       },
@@ -376,6 +390,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       }
@@ -439,6 +459,9 @@
               }
             }
           },
+          "404": {
+            "description": "Exercício não encontrado."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -448,6 +471,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       }
@@ -473,6 +499,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         },
         "security": [
@@ -517,6 +546,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -558,6 +593,9 @@
               }
             }
           },
+          "404": {
+            "description": "Item não encontrado."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -567,6 +605,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -612,6 +656,9 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -621,6 +668,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       },
@@ -669,6 +719,9 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -678,6 +731,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       },
@@ -709,6 +768,9 @@
           "204": {
             "description": "Successful Response"
           },
+          "404": {
+            "description": "Pasta não encontrada."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -718,6 +780,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       }
@@ -769,6 +834,9 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -778,6 +846,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       },
@@ -813,6 +884,9 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada. Ou: Exercício não encontrado."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -822,6 +896,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       }
@@ -864,6 +944,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -911,6 +997,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -952,6 +1044,9 @@
               }
             }
           },
+          "404": {
+            "description": "Pasta não encontrada. Ou: Item não encontrado."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -961,6 +1056,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -1006,6 +1107,9 @@
               }
             }
           },
+          "404": {
+            "description": "Rotina não encontrada."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1015,6 +1119,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       },
@@ -1063,6 +1170,9 @@
               }
             }
           },
+          "404": {
+            "description": "Rotina não encontrada. Ou: Pasta não encontrada. Ou: Exercício não encontrado."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1072,6 +1182,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       },
@@ -1103,6 +1219,9 @@
           "204": {
             "description": "Successful Response"
           },
+          "404": {
+            "description": "Rotina não encontrada."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1112,6 +1231,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       }
@@ -1137,6 +1259,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         },
         "security": [
@@ -1198,6 +1323,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       }
@@ -1246,6 +1374,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -1277,6 +1411,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         },
         "security": [
@@ -1322,6 +1459,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -1375,6 +1518,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         },
         "security": [
@@ -1432,6 +1581,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       },
@@ -1493,6 +1645,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON."
           }
         }
       }
@@ -1546,6 +1704,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       }
@@ -1610,6 +1771,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       }
@@ -1656,6 +1820,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         }
       }
@@ -1682,6 +1849,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Faça login para continuar."
           }
         },
         "security": [

@@ -1245,6 +1245,13 @@ export interface operations {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Já existe uma conta com este e-mail. */
             409: {
                 headers: {
@@ -1284,6 +1291,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description E-mail ou senha incorretos. */
             401: {
@@ -1333,6 +1347,13 @@ export interface operations {
                         [key: string]: string;
                     };
                 };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1437,6 +1458,13 @@ export interface operations {
                     "application/json": components["schemas"]["ExercisePage"];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1469,6 +1497,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExerciseSummary"];
                 };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1521,6 +1563,20 @@ export interface operations {
                     "application/json": components["schemas"]["ExerciseSummary"];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Exercício não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1550,6 +1606,13 @@ export interface operations {
                     "application/json": components["schemas"]["FolderOut"][];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     create_folder_routine_folders_post: {
@@ -1573,6 +1636,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FolderOut"];
                 };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1607,6 +1684,27 @@ export interface operations {
                     "application/json": components["schemas"]["FolderOut"][];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1638,6 +1736,20 @@ export interface operations {
                     "application/json": components["schemas"]["FolderOut"];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1662,6 +1774,20 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasta não encontrada. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1702,6 +1828,27 @@ export interface operations {
                     "application/json": components["schemas"]["FolderOut"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1732,6 +1879,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoutineSummary"][];
                 };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1766,6 +1927,27 @@ export interface operations {
                     "application/json": components["schemas"]["RoutineOut"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasta não encontrada. Ou: Exercício não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1798,6 +1980,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ImportOut"];
                 };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1832,6 +2028,20 @@ export interface operations {
                     "application/json": components["schemas"]["ImportOut"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1865,6 +2075,27 @@ export interface operations {
                     "application/json": components["schemas"]["RoutineSummary"][];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasta não encontrada. Ou: Item não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1895,6 +2126,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoutineOut"];
                 };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rotina não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1931,6 +2176,27 @@ export interface operations {
                     "application/json": components["schemas"]["RoutineOut"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rotina não encontrada. Ou: Pasta não encontrada. Ou: Exercício não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1955,6 +2221,20 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rotina não encontrada. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1989,6 +2269,13 @@ export interface operations {
                     "application/json": components["schemas"]["TemplateOut"][];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     use_template_routine_templates__template_id__use_post: {
@@ -2010,6 +2297,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UsedTemplateOut"];
                 };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Rotina pronta não encontrada. */
             404: {
@@ -2058,6 +2352,20 @@ export interface operations {
                     "application/json": components["schemas"]["WorkoutOut"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Rotina ou exercício não encontrado. */
             404: {
                 headers: {
@@ -2101,6 +2409,13 @@ export interface operations {
                     "application/json": components["schemas"]["GroupSummary"][];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     create_group_groups_post: {
@@ -2124,6 +2439,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GroupOut"];
                 };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2157,6 +2486,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GroupOut"];
                 };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Código de convite não encontrado. */
             404: {
@@ -2203,6 +2546,13 @@ export interface operations {
                     "application/json": components["schemas"]["GroupOut"];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Grupo não encontrado. */
             404: {
                 headers: {
@@ -2245,6 +2595,20 @@ export interface operations {
                     "application/json": components["schemas"]["GroupOut"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Grupo não encontrado. */
             404: {
                 headers: {
@@ -2282,6 +2646,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WeekOut"];
                 };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Grupo não encontrado. */
             404: {
@@ -2323,6 +2694,13 @@ export interface operations {
                     "application/json": components["schemas"]["RankingOut"];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Grupo não encontrado. Ou: Exercício não encontrado. */
             404: {
                 headers: {
@@ -2354,6 +2732,13 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faça login para continuar. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2394,6 +2779,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WeekSets"][];
                 };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

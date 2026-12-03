@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app import readiness
+from app import openapi_responses, readiness
 from app.auth.password_reset import router as password_reset_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
@@ -64,6 +64,8 @@ app.include_router(routine_templates_router)
 app.include_router(workouts_router)
 app.include_router(groups_router)
 app.include_router(stats_router)
+# 401 e 400 que valem para muitas rotas entram no OpenAPI num lugar só.
+openapi_responses.install(app)
 
 
 class Health(BaseModel):

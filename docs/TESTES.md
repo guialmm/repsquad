@@ -153,6 +153,27 @@ Regras da Testing Library v14 (a versão do projeto):
 - **Toque com `userEvent`**, que simula o toque completo (`fireEvent` só se o `userEvent` não tiver o evento).
 - Se aparecer o aviso `not configured to support act(...)`, falta um `await` ou um `findBy...` esperando a tela atualizar. Não esconda o aviso.
 
+## Teste de contrato (Schemathesis)
+
+O Schemathesis lê o OpenAPI da API e manda centenas de requisições para cada endpoint, com dados válidos e estranhos (texto enorme, número gigante, JSON quebrado, sem login). Para cada resposta, ele confere quatro coisas:
+- não é erro 500;
+- o status está documentado;
+- o `Content-Type` está certo;
+- o corpo bate com o schema.
+
+O teste está em `apps/api/tests/contract/`. É lento (cerca de 30 s na máquina, mais no CI), então **não** roda no `pytest` normal nem no CI de cada PR. Para rodar na mão, com o Postgres de teste no ar (`docker compose up -d db`):
+
+```
+cd apps/api
+uv run pytest tests/contract --contract
+```
+
+No GitHub, ele roda toda segunda-feira e quando alguém pede: Actions → **Contrato da API** → Run workflow.
+
+Se ele achar uma falha, a saída mostra um `curl` para reproduzir. A correção segue a regra de bug: primeiro um teste de integração normal que reproduz, depois o conserto. Se o conserto for grande, vira issue.
+- **500:** é bug da API. Exemplos já achados: página gigante na busca de exercícios e o caractere NUL no `q`.
+- **Status não documentado:** acrescente o `responses=` na rota. O 401 de quem usa o token e o 400 de corpo ilegível já entram sozinhos (`app/openapi_responses.py`).
+
 ## Quando cada coisa roda
 
 | Momento | O que roda |
