@@ -51,7 +51,7 @@ class RoutineInput(BaseModel):
     @model_validator(mode="after")
     def check_supersets(self) -> Self:
         if not valid_supersets([entry.superset_id for entry in self.exercises]):
-            raise ValueError("Cada superset precisa de pelo menos dois exerc?cios consecutivos.")
+            raise ValueError("Cada superset precisa de pelo menos dois exercícios consecutivos.")
         return self
 
 
