@@ -7,6 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.models import Routine, RoutineFolder
 
+ITEM_NOT_FOUND = "Item não encontrado."
+# Reordenar com um ID que não é da lista da pessoa.
+ORDER_NOT_FOUND = {404: {"description": ITEM_NOT_FOUND}}
+
 
 class Positioned(Protocol):
     id: int
@@ -21,7 +25,7 @@ def assign_positions(items: Sequence[Positioned]) -> None:
 def reorder_items[T: Positioned](items: Sequence[T], ids: list[int]) -> list[T]:
     indexed = {item.id: item for item in items}
     if set(ids) - indexed.keys():
-        raise HTTPException(404, "Item n?o encontrado.")
+        raise HTTPException(404, ITEM_NOT_FOUND)
     if len(ids) != len(indexed) or set(ids) != indexed.keys():
         raise HTTPException(422, "Informe todos os IDs da lista, uma vez cada.")
     ordered = [indexed[item_id] for item_id in ids]

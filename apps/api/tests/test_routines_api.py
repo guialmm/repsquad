@@ -129,3 +129,19 @@ def test_routine_detail_reads_all_levels_in_one_query(auth_client, db):
     assert response.status_code == 200
     assert response.json() == routine
     assert len(routine_queries) == 1
+
+
+def test_not_found_messages_keep_their_accents(auth_client):
+    """As mensagens saíam como "Rotina n?o encontrada." (acento perdido no arquivo)."""
+    expected = {
+        "/routines/999999": "Rotina não encontrada.",
+        "/routine-folders/999999": "Pasta não encontrada.",
+        "/routines?folder_id=999999": "Pasta não encontrada.",
+    }
+    for url, message in expected.items():
+        assert auth_client.get(url).json() == {"detail": message}
+    order = auth_client.put("/routines/order", json={"ids": [999999]})
+    assert order.json() == {"detail": "Item não encontrado."}
+    body = {"name": "Treino A", "exercises": [{"exercise_id": 999999}]}
+    created = auth_client.post("/routines", json=body)
+    assert created.json() == {"detail": "Exercício não encontrado."}

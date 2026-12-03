@@ -172,9 +172,14 @@ def test_deleted_exercise_and_alias_are_hidden(client, db, library):
         {"muscle": "peito"},
         {"equipment": "barra"},
         {"page": 0},
+        # Achado do teste de contrato (#32): o OFFSET passava do bigint e dava 500.
+        {"page": 10_001},
+        {"page": 2**63},
         {"limit": 0},
         {"limit": 101},
         {"q": "x" * 101},
+        # Achado do teste de contrato (#32): o Postgres não aceita NUL e dava 500.
+        {"q": "supino\x00"},
     ],
 )
 def test_invalid_params_return_422(client, params):

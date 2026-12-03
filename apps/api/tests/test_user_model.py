@@ -36,3 +36,31 @@ def test_required_fields(db, field):
     db.add(user)
     with pytest.raises(IntegrityError):
         db.commit()
+
+
+def test_new_user_starts_with_kg_and_90_seconds_of_rest(db):
+    """Preferências da #66: carga em kg e 90 s de descanso, até a pessoa mudar."""
+    user = make_user()
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    assert user.weight_unit == "kg"
+    assert user.default_rest_seconds == 90
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("weight_unit", "g"),
+        ("weight_unit", "LB"),
+        ("default_rest_seconds", -1),
+        ("default_rest_seconds", 3601),
+    ],
+)
+def test_preferences_outside_the_allowed_values_are_refused(db, field, value):
+    user = make_user()
+    setattr(user, field, value)
+    db.add(user)
+    with pytest.raises(IntegrityError):
+        db.commit()
