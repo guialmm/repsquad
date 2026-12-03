@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { Share } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
@@ -8,7 +8,11 @@ import { GroupDetail } from "@/groups/detail";
 import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
-jest.mock("expo-router", () => ({ router: { back: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock("expo-router", () => ({
+  router: { back: jest.fn() },
+  Redirect: jest.fn(() => null),
+  Stack: { Screen: () => null },
+}));
 
 const group = {
   id: 7, name: "Os três", invite_code: "ABCD2345", weekly_goal: 6,
@@ -32,6 +36,15 @@ beforeEach(() => {
 function button(name: string) {
   return screen.getByRole("button", { name });
 }
+
+test("sem login, manda para a tela de login", async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    token: null, user: null, isLoading: false,
+    signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
+  });
+  await render(<GroupDetail id={7} />);
+  expect(jest.mocked(Redirect).mock.calls[0][0]).toEqual({ href: "/login" });
+});
 
 test("mostra o carregamento enquanto o grupo não chega", async () => {
   mockApiHanging();

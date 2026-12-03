@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Share, Text, View } from "react-native";
 
@@ -18,7 +18,9 @@ type Result = { revision: number; data: Loaded | "missing" | "failed" };
 export function GroupDetail({ id }: { id: number }) {
   const { token, isLoading } = useAuth();
   if (isLoading) return <RoutinePage><RoutineText>Carregando grupo…</RoutineText></RoutinePage>;
-  return token ? <AccountGroup key={`${token}-${id}`} id={id} token={token} /> : null;
+  // A rota fica fora das abas: sem login, vai para o login como as abas fazem.
+  if (!token) return <Redirect href="/login" />;
+  return <AccountGroup key={`${token}-${id}`} id={id} token={token} />;
 }
 
 function AccountGroup({ id, token }: { id: number; token: string }) {
