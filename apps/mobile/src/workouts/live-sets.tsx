@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import {
-  canGroupWithNext, groupWithNext, moveExercise, setInput, ungroup, type DraftSet,
+  canGroupWithNext, formatSetWeight, groupWithNext, moveExercise, setInput, ungroup, type DraftSet,
 } from "@/routines/draft";
 import { ExercisePicker } from "@/routines/exercise-picker";
 import { usePreferences } from "@/preferences/preferences-context";
@@ -105,7 +105,7 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
   onSave: (set: LiveSet) => void;
 }) {
   const [fields, setFields] = useState<DraftSet>(() => ({
-    key: index, type: set.set_type, weight: String(set.weight_kg ?? ""),
+    key: index, type: set.set_type, weight: formatSetWeight(set.weight_kg),
     reps: String(set.reps ?? ""), rpe: String(set.rpe ?? ""),
   }));
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +131,7 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
           disabled={disabled}
           onPress={() => setFields((current) => ({
             ...current,
-            weight: previous.weight_kg ?? "",
+            weight: formatSetWeight(previous.weight_kg),
             reps: String(previous.reps ?? ""),
           }))} />
       ) : <RoutineText>Anterior —</RoutineText>}
@@ -150,8 +150,6 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
 }
 
 function formatPrevious({ weight_kg, reps }: PreviousSet) {
-  const weight = weight_kg === null ? "—" : Number(weight_kg).toLocaleString("pt-BR", {
-    maximumFractionDigits: 3, useGrouping: false,
-  });
+  const weight = formatSetWeight(weight_kg) || "—";
   return "Anterior: " + weight + " kg × " + (reps ?? "—");
 }

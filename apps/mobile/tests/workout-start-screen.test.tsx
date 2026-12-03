@@ -205,7 +205,7 @@ test("edita e marca uma série da rotina e recupera os dados ao reabrir", async 
   await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
   const mark = await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" });
   const weight = screen.getByLabelText("Carga (kg) da série 1 de Supino reto");
-  expect(weight.props.value).toBe("27.50");
+  expect(weight.props.value).toBe("27,5");
 
   await fireEvent.changeText(weight, "32,5");
   await fireEvent.changeText(screen.getByLabelText("Repetições da série 1 de Supino reto"), "10");
@@ -230,7 +230,7 @@ test("edita e marca uma série da rotina e recupera os dados ao reabrir", async 
   await unmount();
   await render(<WorkoutScreen />);
   const unmark = await screen.findByRole("button", { name: "Desmarcar série 1 de Supino reto" });
-  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("32.5");
+  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("32,5");
   await fireEvent.press(unmark);
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[0].completed).toBe(false);
 });
@@ -373,7 +373,7 @@ test("preenche carga e repetições com o anterior em um toque e recupera os dad
   await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
   const name = /Anterior: 42,5 kg × 9 · Usar valores da série 1 de Supino reto/;
   await fireEvent.press(await screen.findByRole("button", { name }));
-  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("42.500");
+  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("42,5");
   expect(screen.getByLabelText("Repetições da série 1 de Supino reto").props.value).toBe("9");
   expect(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" })).toBeOnTheScreen();
 
@@ -392,7 +392,7 @@ test("cada ocorrência do exercício copia as próprias séries anteriores", asy
   await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
   await fireEvent.press(await screen.findByRole("button", { name: /Anterior: 50 kg × 6/ }));
   expect(screen.getAllByLabelText("Carga (kg) da série 1 de Supino reto").map((input) => input.props.value))
-    .toEqual(["27.50", "50.000"]);
+    .toEqual(["27,5", "50"]);
 });
 
 test("usa o descanso padrão das preferências quando a rotina não define um", async () => {

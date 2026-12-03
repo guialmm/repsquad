@@ -98,13 +98,17 @@ test("cria uma rotina na ficha, escolhe exercício na biblioteca e define a sér
 test("carrega uma rotina existente e mantém as alterações quando salvar falha", async () => {
   const fetch = mockApi({
     [folders]: { body: [folder] }, [unfiled]: { body: [] }, [filed]: { body: [routine] },
-    "GET /routines/4": { body: { ...routine, exercises: [{ exercise_id: 10, sets: [] }] } },
+    "GET /routines/4": { body: { ...routine, exercises: [{
+      exercise_id: 10, sets: [{ weight_kg: "50.000", reps: 8 }, { weight_kg: "25.125", reps: 6 }],
+    }] } },
     "GET /exercises/10": { body: exercise },
     "PUT /routines/4": { status: 503 },
   });
   await render(<RoutinesScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "Editar rotina Treino A" }));
   await screen.findByText(exercise.name);
+  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("50");
+  expect(screen.getByLabelText("Carga (kg) da série 2 de Supino reto").props.value).toBe("25,125");
   const field = screen.getByLabelText("Nome da rotina");
   expect(field.props.value).toBe(routine.name);
   await fireEvent.changeText(field, "Treino A revisado");
