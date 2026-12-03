@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from app.models import Workout, WorkoutExercise, WorkoutSet
+from app.models import PersonalRecord, Workout, WorkoutExercise, WorkoutSet
 from tests.factories import make_exercise, make_user
 from tests.test_workout_delete_api import finish, marks
 
@@ -151,3 +151,43 @@ def test_cannot_edit_another_users_a_deleted_or_a_missing_workout(auth_client, c
     assert db.get(Workout, theirs.id).name == "Treino de outra pessoa"
     assert auth_client.patch("/workouts/0", json={"name": "X"}).status_code == 422
     assert client.patch(f"/workouts/{mine}", json={"name": "X"}).status_code == 401
+
+
+def test_sending_the_same_patch_again_keeps_the_rows_and_the_records(auth_client, db):
+    """A resposta do primeiro PATCH pode se perder e o app reenviar o mesmo corpo: nada é
+    recriado, nem as séries nem os recordes."""
+    bench = make_exercise(db)
+    workout = finish(auth_client, bench.id, "100", 20)
+    changes = {
+        "exercises": sets_of(bench.id, "110"),
+        "start_time": "2026-11-20T07:00:00-03:00",
+        "end_time": "2026-11-20T08:30:00-03:00",
+    }
+    first = auth_client.patch(f"/workouts/{workout}", json=changes)
+    assert first.status_code == 200, first.text
+
+    def rows():
+        entries = select(WorkoutExercise.id, WorkoutExercise.deleted_at).where(
+            WorkoutExercise.workout_id == workout
+        )
+        records = select(PersonalRecord.id, PersonalRecord.deleted_at).where(
+            PersonalRecord.workout_id == workout
+        )
+        sets = (
+            select(WorkoutSet.id, WorkoutSet.deleted_at)
+            .join(WorkoutExercise)
+            .where(WorkoutExercise.workout_id == workout)
+        )
+        return [set(db.execute(query).all()) for query in (entries, sets, records)]
+
+    before = rows()
+    # Mesmo instante escrito em UTC e a carga com casas decimais: continua sendo o mesmo treino.
+    again = auth_client.patch(
+        f"/workouts/{workout}",
+        json=changes
+        | {"start_time": "2026-11-20T10:00:00Z", "exercises": sets_of(bench.id, "110.000")},
+    )
+
+    assert again.status_code == 200, again.text
+    assert again.json() == first.json()
+    assert rows() == before

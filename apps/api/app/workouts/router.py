@@ -440,9 +440,18 @@ def update_workout(workout_id: ResourceId, data: WorkoutUpdate, db: Db, user: Cu
                 }
             ]
         )
-    exercise_ids: set[int] = set()
     if data.exercises is not None:
         _validate_exercises(db, user.id, data.exercises)
+    # Reenviar o mesmo PATCH (a resposta do primeiro pode ter se perdido) não recria nada: só
+    # muda o que for diferente do que já está gravado. A comparação é pelo valor, então
+    # "110" e "110.000" kg, ou o mesmo instante em outro fuso, contam como iguais.
+    saved = workout_details(db, workout).exercises
+    exercises_changed = data.exercises is not None and [
+        entry.model_dump() for entry in data.exercises
+    ] != [entry.model_dump() for entry in saved]
+    times_changed = (start, end) != (workout.start_time, workout.end_time)
+    exercise_ids: set[int] = set()
+    if exercises_changed:
         now = datetime.now(UTC)
         old = _entries(db, workout)
         for item in db.scalars(
@@ -455,12 +464,13 @@ def update_workout(workout_id: ResourceId, data: WorkoutUpdate, db: Db, user: Cu
         for entry in old:
             entry.deleted_at = now
         db.flush()
-        _add_exercises(db, workout, data.exercises)
+        _add_exercises(db, workout, data.exercises or [])
         exercise_ids = {entry.exercise_id for entry in old}
     for name, value in data.model_dump(exclude_unset=True, exclude={"exercises"}).items():
-        setattr(workout, name, value)
+        if getattr(workout, name) != value:
+            setattr(workout, name, value)
     db.flush()
-    if data.model_fields_set & {"exercises", "start_time", "end_time"}:
+    if exercises_changed or times_changed:
         exercise_ids |= {entry.exercise_id for entry in _entries(db, workout)}
         recalculate_records(db, user.id, exercise_ids)
     result = workout_details(db, workout)
