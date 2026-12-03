@@ -47,7 +47,7 @@ test("mostra a lista vazia e deixa criar a primeira ficha", async () => {
     "POST /routine-folders": { status: 201, body: folder },
   });
   await render(<RoutinesScreen />);
-  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+  await screen.findByText("Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.");
   await fireEvent.press(button("Nova ficha"));
   await fireEvent.changeText(screen.getByLabelText("Nome da ficha"), " Força ");
   await fireEvent.press(button("Salvar ficha"));
@@ -124,7 +124,7 @@ test("permite tentar novamente se a lista falhar", async () => {
   expect(await screen.findByText("Não foi possível carregar as fichas.")).toBeOnTheScreen();
   mockApi({ [folders]: { body: [] }, [unfiled]: { body: [] } });
   await fireEvent.press(button("Tentar novamente"));
-  expect(await screen.findByText("Você ainda não tem fichas nem rotinas.")).toBeOnTheScreen();
+  expect(await screen.findByText("Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.")).toBeOnTheScreen();
 });
 
 test.each([404, 422])("recarrega as fichas quando a ordem antiga é rejeitada (%i)", async (status) => {
@@ -175,7 +175,7 @@ test("importa uma ficha pelo texto e recarrega a lista", async () => {
     "POST /routines/import": { status: 201, body: imported },
   });
   await render(<RoutinesScreen />);
-  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+  await screen.findByText("Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.");
 
   await fireEvent.press(button("Importar ficha"));
   await fireEvent.changeText(screen.getByLabelText("Texto da ficha"), "Treino A\nSupino reto 4x10");
@@ -183,7 +183,7 @@ test("importa uma ficha pelo texto e recarrega a lista", async () => {
   await fireEvent.press(await screen.findByRole("button", { name: "Salvar ficha" }));
 
   await waitFor(() => expect(screen.queryByText("Revisar ficha")).toBeNull());
-  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+  await screen.findByText("Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.");
 });
 
 test("o Voltar do Android não fecha a importação enquanto ela grava", async () => {
@@ -198,7 +198,7 @@ test("o Voltar do Android não fecha a importação enquanto ela grava", async (
     "POST /routines/import": () => new Promise<Response>((resolve) => { finishSave = resolve; }),
   });
   await render(<RoutinesScreen />);
-  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+  await screen.findByText("Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.");
   await fireEvent.press(button("Importar ficha"));
   await fireEvent.changeText(screen.getByLabelText("Texto da ficha"), "Treino A\nSupino reto 4x10");
   await fireEvent.press(button("Revisar ficha"));
@@ -233,7 +233,7 @@ test("o Voltar do Android logo que o envio começa também não fecha a importa�
     },
   });
   await render(<RoutinesScreen />);
-  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+  await screen.findByText("Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.");
   await fireEvent.press(button("Importar ficha"));
   await fireEvent.changeText(screen.getByLabelText("Texto da ficha"), "Treino A\nSupino reto 4x10");
   await fireEvent.press(button("Revisar ficha"));
