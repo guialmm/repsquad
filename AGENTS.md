@@ -150,7 +150,15 @@ para subir a major quando houver quebra de compatibilidade.
 formato diferente) sobe a versão mínima do app: use `feat!:` ou `fix!:` no título do PR,
 explique no changelog o que quebrou e, depois do deploy do app novo, ajuste
 `MIN_APP_VERSION` no painel do Render, nos dois serviços. Abaixo dela, a API responde 426
-e o app pede para atualizar. Detalhes: `docs/adr/0015-versao-minima-do-app.md`.
+e o app pede para atualizar. Detalhes: `docs/adr/0016-versao-minima-do-app.md`.
+
+O 426 só protege o app que **manda** o cabeçalho `X-App-Version`. Pedido sem cabeçalho
+passa sempre (é o caso dos APKs de antes desta regra), então:
+
+1. publique primeiro um APK que manda o cabeçalho e espere todo o time instalar;
+2. só então uma mudança que quebra o app antigo pode contar com o 426;
+3. enquanto houver alguém com um APK sem cabeçalho, mudança que quebra o app antigo
+   precisa manter a rota antiga funcionando (ou combinar a atualização com o time antes).
 
 O bot abre um PR com o changelog e a nova versão de cada componente alterado.
 A API usa tags `api-vX.Y.Z` e o app usa `mobile-vX.Y.Z`. O PR atualiza

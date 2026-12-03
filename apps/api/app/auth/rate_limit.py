@@ -36,9 +36,13 @@ def _lock_counter(session: Session, scope: str, value: str) -> LoginAttempt:
     ).one()
 
 
-def lock_counters(session: Session, ip: str, email: str) -> tuple[LoginAttempt, LoginAttempt]:
+def lock_counters(
+    session: Session, ip: str, email: str, *, scope: str = ""
+) -> tuple[LoginAttempt, LoginAttempt]:
     # Todos os logins travam primeiro o IP e depois o e-mail, inclusive em instâncias diferentes.
-    return _lock_counter(session, "ip", ip), _lock_counter(session, "email", email)
+    return _lock_counter(session, "ip", f"{scope}{ip}"), _lock_counter(
+        session, "email", f"{scope}{email}"
+    )
 
 
 def retry_after(ip: LoginAttempt, email: LoginAttempt, now: datetime) -> int:

@@ -1,7 +1,8 @@
 """Versão mínima do app (cabeçalho X-App-Version).
 
 O app manda a própria versão em todo pedido. Se ela estiver abaixo do MIN_APP_VERSION,
-a API responde 426 e o app mostra a tela "Atualize o app". Por quê: docs/adr/0015.
+a API responde 426 e o app mostra a tela "Atualize o app".
+Por quê: docs/adr/0016-versao-minima-do-app.md.
 """
 
 import re
@@ -18,12 +19,13 @@ UPDATE_REQUIRED = "Esta versão do app não funciona mais. Atualize o app para c
 ALWAYS_ALLOWED_PATHS = frozenset({"/health", "/ready"})
 
 Version = tuple[int, int, int]
-_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+# Até 9 dígitos por parte: um número gigante no cabeçalho faria o int() falhar (erro 500).
+VERSION_PATTERN = re.compile(r"(\d{1,9})\.(\d{1,9})\.(\d{1,9})")
 
 
 def parse_version(text: str) -> Version | None:
     """Lê "1.2.3" como (1, 2, 3). Qualquer outro formato vira None."""
-    match = _VERSION.fullmatch(text.strip())
+    match = VERSION_PATTERN.fullmatch(text.strip())
     if match is None:
         return None
     major, minor, patch = (int(part) for part in match.groups())

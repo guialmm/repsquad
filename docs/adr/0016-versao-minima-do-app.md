@@ -1,4 +1,4 @@
-# 0015. Versão mínima do app com o cabeçalho X-App-Version e o 426
+# 0016. Versão mínima do app com o cabeçalho X-App-Version e o 426
 
 - **Data:** 2026-12-02
 - **Status:** aceito
@@ -36,6 +36,7 @@ Detalhes:
 - **`MIN_APP_VERSION` vazio desliga a trava.** Um valor mal escrito (ex.: `1.2`) impede a
   API de subir, para um erro de digitação não desligar a trava sem ninguém ver.
 - A versão é comparada como números (`1.10.0` é maior que `1.9.0`), sem pré-release.
+  Cada parte tem no máximo 9 dígitos; um número maior é tratado como ilegível.
 
 ## Consequências
 

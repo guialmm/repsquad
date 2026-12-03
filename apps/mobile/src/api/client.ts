@@ -57,6 +57,41 @@ export class ApiRequestError extends Error {
   }
 }
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
+async function readApiResponse<T>(
+  path: string,
+  token: string | null,
+  signal: AbortSignal,
+  init: RequestInit,
+  read: (response: Response) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal.aborted) abort();
+  signal.addEventListener("abort", abort, { once: true });
+  const timeout = setTimeout(abort, REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await apiFetch(path, { ...init, signal: controller.signal }, token);
+    if (!response.ok) throw new ApiRequestError(response.status);
+    return await read(response);
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener("abort", abort);
+  }
+}
+
+export function requestJson<T>(
+  path: string, token: string | null, signal: AbortSignal, init: RequestInit = {},
+): Promise<T> {
+  return readApiResponse(path, token, signal, init, (response) => response.json() as Promise<T>);
+}
+
+export function requestEmpty(path: string, token: string, signal: AbortSignal, init: RequestInit) {
+  return readApiResponse(path, token, signal, init, async () => {});
+}
+
 export type AuthUser = components["schemas"]["UserOut"];
 type LoginRequest = components["schemas"]["LoginRequest"];
 type RegisterRequest = components["schemas"]["RegisterRequest"];

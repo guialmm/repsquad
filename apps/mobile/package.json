@@ -70,13 +70,14 @@
       "<rootDir>/tests/setup.ts"
     ],
     "testMatch": [
-      "<rootDir>/tests/**/*.test.{ts,tsx}"
+      "**/tests/**/*.test.{ts,tsx}"
     ],
     "collectCoverageFrom": [
       "src/api/**/*.{ts,tsx}",
       "src/auth/**/*.{ts,tsx}",
       "src/exercises/**/*.{ts,tsx}",
       "src/history/**/*.{ts,tsx}",
+      "src/routines/*.ts",
       "src/monitoring/**/*.{ts,tsx}",
       "src/workouts/**/*.{ts,tsx}",
       "src/theme-colors.ts",

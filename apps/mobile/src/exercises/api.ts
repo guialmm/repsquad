@@ -1,34 +1,10 @@
-import { ApiRequestError, apiFetch } from "@/api/client";
+import { requestJson as request } from "@/api/client";
 import type { components } from "@/api/schema";
 
 import { toExercise } from "./filters";
 import type { ExerciseCatalog, ExercisePage, ExerciseSummary } from "./types";
 
-const REQUEST_TIMEOUT_MS = 15_000;
-
 type ExerciseCreate = components["schemas"]["ExerciseCreate"];
-
-export async function request<T>(
-  path: string,
-  token: string | null,
-  signal: AbortSignal,
-  init: RequestInit = {},
-): Promise<T> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (signal.aborted) abort();
-  signal.addEventListener("abort", abort, { once: true });
-  const timeout = setTimeout(abort, REQUEST_TIMEOUT_MS);
-
-  try {
-    const response = await apiFetch(path, { ...init, signal: controller.signal }, token);
-    if (!response.ok) throw new ApiRequestError(response.status);
-    return (await response.json()) as T;
-  } finally {
-    clearTimeout(timeout);
-    signal.removeEventListener("abort", abort);
-  }
-}
 
 export function getExerciseCatalog(signal: AbortSignal) {
   return request<ExerciseCatalog>("/exercises/filters", null, signal);

@@ -25,7 +25,19 @@ def test_parse_version_reads_major_minor_patch(text, expected):
 
 
 @pytest.mark.parametrize(
-    "text", ["", "1", "1.2", "1.2.3.4", "v1.2.3", "1.2.x", "abc", "1.2.3-beta"]
+    "text",
+    [
+        "",
+        "1",
+        "1.2",
+        "1.2.3.4",
+        "v1.2.3",
+        "1.2.x",
+        "abc",
+        "1.2.3-beta",
+        "1.2.1234567890",  # cada parte tem no máximo 9 dígitos
+        "9" * 5000 + ".0.0",  # o int() do Python recusaria e viraria erro 500
+    ],
 )
 def test_parse_version_rejects_anything_else(text):
     assert parse_version(text) is None
@@ -74,7 +86,9 @@ def test_empty_min_app_version_means_off():
     assert make_settings(min_app_version="").min_app_version is None
 
 
-@pytest.mark.parametrize("value", ["1.2", "v1.2.3", "um ponto zero"])
+@pytest.mark.parametrize(
+    "value", ["1.2", "v1.2.3", "um ponto zero", "1.2.1234567890", "9" * 5000 + ".0.0"]
+)
 def test_api_refuses_to_start_with_an_invalid_min_app_version(value):
     """Um erro de digitação não pode desligar a trava sem ninguém perceber."""
     with pytest.raises(ValidationError, match="MIN_APP_VERSION"):
@@ -116,6 +130,12 @@ def test_outdated_app_is_blocked_before_login_too(minimum, client):
 
 def test_app_at_the_minimum_version_works(minimum, auth_client):
     assert auth_client.get("/me", headers={"X-App-Version": "1.2.0"}).status_code == 200
+
+
+def test_huge_version_in_the_header_is_not_a_server_error(minimum, auth_client):
+    """Um cabeçalho com um número enorme é ilegível: segue funcionando, sem erro 500."""
+    response = auth_client.get("/me", headers={"X-App-Version": "9" * 5000 + ".0.0"})
+    assert response.status_code == 200
 
 
 def test_request_without_the_header_keeps_working(minimum, auth_client):

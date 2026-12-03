@@ -8,9 +8,9 @@
  * Os valores "anterior" de cada série ainda não estão aqui: eles dependem da tela do
  * treino ao vivo (#12) e do histórico por exercício na API.
  */
-import { ApiRequestError } from "@/api/client";
+import { ApiRequestError, requestJson as request } from "@/api/client";
 import type { components } from "@/api/schema";
-import { getExerciseCatalog, getExercisePage, request } from "@/exercises/api";
+import { getExerciseCatalog, getExercisePage } from "@/exercises/api";
 import { hasMoreExercises } from "@/exercises/filters";
 import type { Exercise } from "@/exercises/types";
 

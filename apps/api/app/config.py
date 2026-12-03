@@ -44,9 +44,12 @@ class Settings(BaseSettings):
         """Vazio desliga a trava; um valor mal escrito impede a API de subir."""
         if value is None or not value.strip():
             return None
-        if re.fullmatch(r"\d+\.\d+\.\d+", value.strip()) is None:
+        if re.fullmatch(r"\d{1,9}\.\d{1,9}\.\d{1,9}", value.strip()) is None:
             raise ValueError('MIN_APP_VERSION precisa ser no formato "1.2.0".')
         return value.strip()
+
+    resend_api_key: str | None = None
+    password_reset_from_email: str | None = None
 
     @model_validator(mode="after")
     def refuse_unsafe_defaults_when_hosted(self) -> Self:

@@ -3,8 +3,8 @@
 - Senha: só o hash é guardado. O Argon2 é lento de propósito, o que torna caro
   testar senhas em massa se o banco vazar, e cada hash traz o próprio sal.
 - Token: JWT assinado com o JWT_SECRET (HS256). Leva só o id do usuário (`sub`),
-  a hora de criação (`iat`) e a validade (`exp`). O conteúdo de um JWT pode ser
-  lido por qualquer um: nunca coloque e-mail, nome ou outro dado pessoal nele.
+  a hora de criação (`iat`), a validade (`exp`) e a versão da sessão (`sv`).
+  O conteúdo pode ser lido por qualquer um: nunca coloque e-mail, nome ou outro dado pessoal nele.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -34,18 +34,21 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int, now: datetime | None = None) -> str:
+def create_access_token(
+    user_id: int, now: datetime | None = None, *, session_version: int = 0
+) -> str:
     issued_at = now or datetime.now(UTC)
     payload = {
         "sub": str(user_id),
+        "sv": session_version,
         "iat": issued_at,
         "exp": issued_at + timedelta(days=settings.jwt_expire_days),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> int:
-    """Devolve o id do usuário do token, ou levanta InvalidTokenError."""
+def decode_access_session(token: str) -> tuple[int, int]:
+    """Devolve o id e a versão de sessão. Tokens anteriores à recuperação valem como versão 0."""
     try:
         payload = jwt.decode(
             token,
@@ -53,6 +56,15 @@ def decode_access_token(token: str) -> int:
             algorithms=[ALGORITHM],
             options={"require": ["sub", "exp"]},
         )
-        return int(payload["sub"])
+        version = payload.get("sv", 0)
+        if type(version) is not int or version < 0:
+            raise ValueError("Versão de sessão inválida.")
+        return int(payload["sub"]), version
     except (jwt.PyJWTError, ValueError) as error:
         raise InvalidTokenError(str(error)) from error
+
+
+def decode_access_token(token: str) -> int:
+    """Devolve o id do usuário do token, ou levanta InvalidTokenError."""
+    user_id, _ = decode_access_session(token)
+    return user_id
