@@ -1,6 +1,7 @@
+import re
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Só para desenvolvimento. Em produção a API se recusa a subir com ele (ver abaixo).
@@ -33,6 +34,20 @@ class Settings(BaseSettings):
     sentry_dsn: str | None = None
     # Nome do ambiente no Sentry ("dev" ou "production"). Vazio: vem do ENVIRONMENT.
     sentry_environment: str | None = None
+    # Menor versão do app aceita ("1.2.0"). Abaixo dela a API responde 426 e o app pede
+    # para atualizar. Vazio: aceita qualquer versão. Ver app/app_version.py.
+    min_app_version: str | None = None
+
+    @field_validator("min_app_version")
+    @classmethod
+    def check_min_app_version(cls, value: str | None) -> str | None:
+        """Vazio desliga a trava; um valor mal escrito impede a API de subir."""
+        if value is None or not value.strip():
+            return None
+        if re.fullmatch(r"\d{1,9}\.\d{1,9}\.\d{1,9}", value.strip()) is None:
+            raise ValueError('MIN_APP_VERSION precisa ser no formato "1.2.0".')
+        return value.strip()
+
     resend_api_key: str | None = None
     password_reset_from_email: str | None = None
 

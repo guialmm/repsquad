@@ -146,6 +146,20 @@ O Release Please lê os títulos dos PRs depois do squash na `main`. Use
 `fix:` para subir o patch, `feat:` para subir a versão minor e `feat!:`
 para subir a major quando houver quebra de compatibilidade.
 
+**Mudança na API que quebra o app antigo** (rota removida, campo obrigatório novo,
+formato diferente) sobe a versão mínima do app: use `feat!:` ou `fix!:` no título do PR,
+explique no changelog o que quebrou e, depois do deploy do app novo, ajuste
+`MIN_APP_VERSION` no painel do Render, nos dois serviços. Abaixo dela, a API responde 426
+e o app pede para atualizar. Detalhes: `docs/adr/0018-versao-minima-do-app.md`.
+
+O 426 só protege o app que **manda** o cabeçalho `X-App-Version`. Pedido sem cabeçalho
+passa sempre (é o caso dos APKs de antes desta regra), então:
+
+1. publique primeiro um APK que manda o cabeçalho e espere todo o time instalar;
+2. só então uma mudança que quebra o app antigo pode contar com o 426;
+3. enquanto houver alguém com um APK sem cabeçalho, mudança que quebra o app antigo
+   precisa manter a rota antiga funcionando (ou combinar a atualização com o time antes).
+
 O bot abre um PR com o changelog e a nova versão de cada componente alterado.
 A API usa tags `api-vX.Y.Z` e o app usa `mobile-vX.Y.Z`. O PR atualiza
 `pyproject.toml` e `uv.lock` na API, e `package.json`, `package-lock.json`
