@@ -113,8 +113,7 @@ class WorkoutUser(HttpUser):
                 ],
             },
         )
-        # Leitura dos treinos já gravados, enquanto o histórico individual não tem API.
-        self.request("GET", "/stats/weekly-sets")
+        self.request("GET", "/workouts")
 
 
 def print_queries() -> None:
