@@ -2,7 +2,9 @@
  * Exemplo de teste unitário com a API "de mentira" (tests/helpers/mock-api.ts).
  * Modelo para copiar: monte as respostas, chame a função, confira o resultado.
  */
-import { API_URL, apiFetch, getHealth, setAuthToken } from "@/api/client";
+import { API_URL, APP_VERSION_HEADER, apiFetch, getHealth, setAuthToken } from "@/api/client";
+
+import appJson from "../app.json";
 
 import { mockApi, mockApiHanging, mockApiOffline, takeUnmatchedRequests } from "./helpers/mock-api";
 
@@ -65,6 +67,21 @@ describe("apiFetch", () => {
     await apiFetch("/me");
 
     expect(new Headers(api.mock.calls[0][1]?.headers).has("Authorization")).toBe(false);
+  });
+
+  test("manda a versão do app em todo pedido, logado ou não", async () => {
+    // A API usa a versão para pedir "atualize o app" a quem ficou para trás (ADR 0018).
+    const api = mockApi({ "GET /me": { body: {} }, "POST /auth/login": { body: {} } });
+
+    await apiFetch("/auth/login", { method: "POST" }, null);
+    setAuthToken("token-de-teste");
+    await apiFetch("/me", { headers: { Accept: "application/json" } });
+
+    expect(APP_VERSION_HEADER).toBe("X-App-Version");
+    for (const [, init] of api.mock.calls) {
+      expect(new Headers(init?.headers).get("X-App-Version")).toBe(appJson.expo.version);
+    }
+    expect(new Headers(api.mock.calls[1][1]?.headers).get("Accept")).toBe("application/json");
   });
 
   test("uma rota que o teste não combinou falha avisando qual foi", async () => {
