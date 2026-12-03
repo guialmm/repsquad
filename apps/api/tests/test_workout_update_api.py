@@ -191,3 +191,28 @@ def test_sending_the_same_patch_again_keeps_the_rows_and_the_records(auth_client
     assert again.status_code == 200, again.text
     assert again.json() == first.json()
     assert rows() == before
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"end_time": "2099-01-01T08:30:00-03:00"},
+        {"start_time": "2099-01-01T07:30:00-03:00", "end_time": "2099-01-01T08:30:00-03:00"},
+    ],
+    ids=["fim-no-futuro", "treino-todo-no-futuro"],
+)
+def test_cannot_move_a_finished_workout_to_the_future(auth_client, db, changes):
+    """O histórico só mostra treino que já terminou: um fim no futuro esconderia o treino,
+    e a pessoa perderia o caminho para desfazer a edição pelo app."""
+    bench = make_exercise(db)
+    workout = finish(auth_client, bench.id, "100", 20)
+    before = auth_client.get(f"/workouts/{workout}").json()
+
+    response = auth_client.patch(f"/workouts/{workout}", json=changes)
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "end_time"]
+    after = auth_client.get(f"/workouts/{workout}")
+    assert after.status_code == 200
+    assert after.json() == before
+    assert workout in [item["id"] for item in auth_client.get("/workouts").json()["items"]]

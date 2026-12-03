@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import groupby
-from typing import Literal
+from typing import Literal, NoReturn
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response, status
@@ -392,6 +392,11 @@ def recalculate_records(db: Db, owner_id: int, exercise_ids: set[int]) -> None:
     db.flush()
 
 
+def _refuse_end_time(message: str, kind: str) -> NoReturn:
+    # Mesmo formato do 422 de validação, como declara o OpenAPI.
+    raise RequestValidationError([{"loc": ("body", "end_time"), "msg": message, "type": kind}])
+
+
 def _locked_workout(db: Db, owner_id: int, workout_id: int) -> Workout:
     """Trava a conta (como o finalizar treino) e busca o treino dela que não foi apagado."""
     lock_owner(db, owner_id)
@@ -430,16 +435,11 @@ def update_workout(workout_id: ResourceId, data: WorkoutUpdate, db: Db, user: Cu
     start = data.start_time or workout.start_time
     end = data.end_time or workout.end_time
     if end < start:
-        # Mesmo formato do 422 de validação, como declara o OpenAPI.
-        raise RequestValidationError(
-            [
-                {
-                    "loc": ("body", "end_time"),
-                    "msg": "O treino não pode terminar antes de começar.",
-                    "type": "end_before_start",
-                }
-            ]
-        )
+        _refuse_end_time("O treino não pode terminar antes de começar.", "end_before_start")
+    # O histórico só mostra treino que já terminou: um fim no futuro esconderia o treino, e a
+    # pessoa perderia o caminho para desfazer a edição pelo app.
+    if data.end_time is not None and end > datetime.now(UTC):
+        _refuse_end_time("O treino não pode terminar no futuro.", "end_in_future")
     if data.exercises is not None:
         _validate_exercises(db, user.id, data.exercises)
     # Reenviar o mesmo PATCH (a resposta do primeiro pode ter se perdido) não recria nada: só
