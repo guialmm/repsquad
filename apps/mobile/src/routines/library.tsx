@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiRequestError } from "@/api/client";
-import { useAuth } from "@/auth/auth-context";
+import { useReloadable } from "@/api/use-reloadable";
 import { AuthField } from "@/components/auth-field";
+import { RequireAccount } from "@/components/require-account";
 import { ScreenHeader } from "@/components/screen-header";
 import { Text } from "@/components/text";
 import { useTheme } from "@/theme";
@@ -28,15 +29,15 @@ type Dialog =
   | { kind: "import" };
 
 export function RoutineLibrary() {
-  const { token, isLoading } = useAuth();
-  if (isLoading) return <RoutinePage><RoutineText>Carregando fichas…</RoutineText></RoutinePage>;
-  return token ? <AccountLibrary key={token} token={token} /> : null;
+  return (
+    <RequireAccount loading="Carregando fichas…" redirect={false}>
+      {(token) => <AccountLibrary key={token} token={token} />}
+    </RequireAccount>
+  );
 }
 
 function AccountLibrary({ token }: { token: string }) {
   const { colors } = useTheme();
-  const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<{ revision: number; lists: RoutineList[] | null }>();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [saving, setSaving] = useState(false);
   // A importação manda os próprios pedidos: enquanto grava, o diálogo não fecha.
@@ -45,17 +46,10 @@ function AccountLibrary({ token }: { token: string }) {
   const [listError, setListError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const currentMutation = useRef<AbortController | null>(null);
-  const lists = result?.revision === revision ? result.lists : undefined;
+  const { data: lists, reload } = useReloadable(
+    useCallback((signal: AbortSignal) => getRoutineLists(token, signal), [token]),
+  );
   const folders = lists?.flatMap(({ folder }) => folder ? [folder] : []) ?? [];
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getRoutineLists(token, controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setResult({ revision, lists: data }); },
-      () => { if (!controller.signal.aborted) setResult({ revision, lists: null }); },
-    );
-    return () => controller.abort();
-  }, [token, revision]);
 
   useEffect(() => () => currentMutation.current?.abort(), []);
 
@@ -79,7 +73,7 @@ function AccountLibrary({ token }: { token: string }) {
       await work(controller.signal);
       if (!controller.signal.aborted) {
         setDialog(null);
-        setRevision((value) => value + 1);
+        reload();
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -97,7 +91,7 @@ function AccountLibrary({ token }: { token: string }) {
       (signal) => reorderRoutines(list.folder?.id ?? null, ids, token, signal),
       (error) => {
         if (error instanceof ApiRequestError && (error.status === 404 || error.status === 422)) {
-          setRevision((value) => value + 1);
+          reload();
           return "A lista de rotinas mudou. Confira a ordem atualizada.";
         }
         return "Não foi possível reordenar as rotinas.";
@@ -120,7 +114,7 @@ function AccountLibrary({ token }: { token: string }) {
         {lists === null ? (
           <>
             <RoutineText alert>Não foi possível carregar as fichas.</RoutineText>
-            <RoutineButton label="Tentar novamente" onPress={() => setRevision((value) => value + 1)} />
+            <RoutineButton label="Tentar novamente" onPress={() => reload()} />
           </>
         ) : null}
         {lists ? (
@@ -213,7 +207,7 @@ function AccountLibrary({ token }: { token: string }) {
                 onSaved={() => {
                   importing.current = false;
                   setDialog(null);
-                  setRevision((value) => value + 1);
+                  reload();
                 }} />
             ) : dialog.kind === "routine" ? (
               dialog.routine ? (

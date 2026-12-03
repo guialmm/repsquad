@@ -1,9 +1,9 @@
-import { Redirect } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 
 import { requestJson } from "@/api/client";
-import { useAuth } from "@/auth/auth-context";
+import { useReloadable } from "@/api/use-reloadable";
+import { RequireAccount } from "@/components/require-account";
 import { ScreenHeader } from "@/components/screen-header";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText, routineStyles } from "@/routines/ui";
 import { useTheme } from "@/theme";
@@ -12,33 +12,25 @@ import { barFraction, formatSets, sortWeeksNewestFirst, weekLabel, type WeekSets
 import { Text } from "@/components/text";
 
 export function WeeklySets() {
-  const { token, isLoading } = useAuth();
-  if (isLoading) {
-    return <RoutinePage><RoutineText>Carregando estatísticas…</RoutineText></RoutinePage>;
-  }
-  // A rota fica fora das abas: sem login, vai para o login como as abas fazem.
-  if (!token) return <Redirect href="/login" />;
-  return <AccountStats key={token} token={token} />;
+  return (
+    <RequireAccount loading="Carregando estatísticas…">
+      {(token) => <AccountStats key={token} token={token} />}
+    </RequireAccount>
+  );
 }
 
 function AccountStats({ token }: { token: string }) {
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ attempt: number; weeks: WeekSets[] | null }>();
   const [index, setIndex] = useState(0);
-  const weeks = result?.attempt === attempt ? result.weeks : undefined;
+  const { data: weeks, reload } = useReloadable(useCallback(
+    async (signal: AbortSignal) =>
+      sortWeeksNewestFirst(await requestJson<WeekSets[]>("/stats/weekly-sets", token, signal)),
+    [token],
+  ));
 
-  useEffect(() => {
-    const controller = new AbortController();
-    requestJson<WeekSets[]>("/stats/weekly-sets", token, controller.signal).then(
-      (data) => {
-        if (controller.signal.aborted) return;
-        setIndex(0);
-        setResult({ attempt, weeks: sortWeeksNewestFirst(data) });
-      },
-      () => { if (!controller.signal.aborted) setResult({ attempt, weeks: null }); },
-    );
-    return () => controller.abort();
-  }, [token, attempt]);
+  function retry() {
+    setIndex(0);
+    reload();
+  }
 
   const week = weeks?.[index];
   return (
@@ -48,7 +40,7 @@ function AccountStats({ token }: { token: string }) {
       {weeks === null ? (
         <>
           <RoutineText alert>Não foi possível carregar as estatísticas.</RoutineText>
-          <RoutineButton label="Tentar novamente" onPress={() => setAttempt((value) => value + 1)} />
+          <RoutineButton label="Tentar novamente" onPress={retry} />
         </>
       ) : null}
       {weeks?.length === 0 ? (

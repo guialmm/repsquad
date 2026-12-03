@@ -1,9 +1,10 @@
-import { Redirect, router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Share, View } from "react-native";
 
 import { ApiRequestError } from "@/api/client";
-import { useAuth } from "@/auth/auth-context";
+import { useReloadable } from "@/api/use-reloadable";
+import { RequireAccount } from "@/components/require-account";
 import { ScreenHeader } from "@/components/screen-header";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 import { useTheme } from "@/theme";
@@ -14,37 +15,35 @@ import { goalProgress, streakText, weekRange, workoutsText } from "./week";
 import { Text } from "@/components/text";
 
 type Loaded = { group: Group; week: GroupWeek };
-type Result = { revision: number; data: Loaded | "missing" | "failed" };
 
 export function GroupDetail({ id }: { id: number }) {
-  const { token, isLoading } = useAuth();
-  if (isLoading) return <RoutinePage><RoutineText>Carregando grupo…</RoutineText></RoutinePage>;
-  // A rota fica fora das abas: sem login, vai para o login como as abas fazem.
-  if (!token) return <Redirect href="/login" />;
-  return <AccountGroup key={`${token}-${id}`} id={id} token={token} />;
+  return (
+    <RequireAccount loading="Carregando grupo…">
+      {(token) => <AccountGroup key={`${token}-${id}`} id={id} token={token} />}
+    </RequireAccount>
+  );
+}
+
+/** O grupo e a semana dele; "missing" se o grupo não existe ou a pessoa saiu (404). */
+async function loadGroup(id: number, token: string, signal: AbortSignal): Promise<Loaded | "missing"> {
+  try {
+    const [group, week] = await Promise.all([getGroup(id, token, signal), getGroupWeek(id, token, signal)]);
+    return { group, week };
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) return "missing";
+    throw error;
+  }
 }
 
 function AccountGroup({ id, token }: { id: number; token: string }) {
-  const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<Result>();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const leaveRequest = useRef<AbortController | null>(null);
-  const data = result?.revision === revision ? result.data : undefined;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.all([getGroup(id, token, controller.signal), getGroupWeek(id, token, controller.signal)]).then(
-      ([group, week]) => { if (!controller.signal.aborted) setResult({ revision, data: { group, week } }); },
-      (error) => {
-        if (controller.signal.aborted) return;
-        const missing = error instanceof ApiRequestError && error.status === 404;
-        setResult({ revision, data: missing ? "missing" : "failed" });
-      },
-    );
-    return () => controller.abort();
-  }, [id, token, revision]);
+  const { data: loaded, reload } = useReloadable(
+    useCallback((signal: AbortSignal) => loadGroup(id, token, signal), [id, token]),
+  );
+  const data = loaded === null ? "failed" : loaded;
 
   useEffect(() => () => leaveRequest.current?.abort(), []);
 
@@ -79,7 +78,7 @@ function AccountGroup({ id, token }: { id: number; token: string }) {
     return (
       <RoutinePage>
         <RoutineText alert>Não foi possível carregar o grupo.</RoutineText>
-        <RoutineButton label="Tentar novamente" onPress={() => setRevision((value) => value + 1)} />
+        <RoutineButton label="Tentar novamente" onPress={reload} />
       </RoutinePage>
     );
   }
