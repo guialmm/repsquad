@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import ExerciseProgressScreen from "@/app/history/exercise/[id]";
 import { useAuth } from "@/auth/auth-context";
@@ -13,11 +13,11 @@ jest.mock("expo-router", () => ({
 }));
 
 const URL = "GET /workouts/exercises/42?limit=100";
-const makeSession = (day: number, weight: number, setType = "normal") => ({
+const makeSession = (day: number, weight: number, setType = "normal", loadMode = "total") => ({
   workout_id: day,
   name: "Treino " + day,
   start_time: "2026-10-" + String(day).padStart(2, "0") + "T12:00:00Z",
-  sets: [{ weight_kg: String(weight), reps: 1, set_type: setType }],
+  sets: [{ weight_kg: String(weight), reps: 1, set_type: setType, load_mode: loadMode }],
 });
 const page = (items: ReturnType<typeof makeSession>[], has_more = false) => ({
   body: { items, has_more, exercise_name: "Supino" },
@@ -51,5 +51,21 @@ test("ordena os pontos de todas as páginas e ignora aquecimento nos recordes", 
   expect(within(points[6]).getByText("77 kg")).toBeOnTheScreen();
   expect(screen.getAllByText("77 kg")).toHaveLength(2);
   expect(screen.getByText("Treino 8")).toBeOnTheScreen();
-  expect(screen.getByText("Série 1: 999 kg × 1 rep")).toBeOnTheScreen();
+  expect(screen.getByText("Série 1: 999 kg × 1 rep · Total")).toBeOnTheScreen();
+});
+
+test("separa o gráfico e os recordes por modo sem esconder séries da sessão", async () => {
+  const total = makeSession(1, 70);
+  const perSide = makeSession(1, 40, "normal", "per_side");
+  mockApi({ [URL]: page([{ ...total, sets: [...total.sets, ...perSide.sets] }]) });
+  await render(<ExerciseProgressScreen />);
+  expect(await screen.findByText("Supino")).toBeOnTheScreen();
+  expect(within(screen.getByTestId("history-chart-point")).getByText("70 kg")).toBeOnTheScreen();
+  expect(screen.getAllByText("70 kg")).toHaveLength(2);
+  await fireEvent.press(screen.getByRole("button", { name: "Carga por lado" }));
+  expect(within(screen.getByTestId("history-chart-point")).getByText("40 kg")).toBeOnTheScreen();
+  expect(screen.getAllByText("40 kg")).toHaveLength(2);
+  expect(screen.queryByText("70 kg")).toBeNull();
+  expect(screen.getByText("Série 1: 70 kg × 1 rep · Total")).toBeOnTheScreen();
+  expect(screen.getByText("Série 2: 40 kg × 1 rep · Por lado")).toBeOnTheScreen();
 });

@@ -1,4 +1,5 @@
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { FlyerHeading } from "@/components/flyer-heading";
@@ -6,13 +7,17 @@ import { historyPath, useHistoryRequest } from "@/history/api";
 import { loadProgress } from "@/history/progress-api";
 import { formatVolumeKg } from "@/history/formatters";
 import { HistoryStatus } from "@/history/status";
+import type { LoadMode } from "@/history/types";
+import { RoutineButton } from "@/routines/ui";
 import { useTheme } from "@/theme";
 
 const CHART_MAX_HEIGHT = 120;
+const LOAD_LABELS: Record<LoadMode, string> = { total: "Carga total", per_side: "Carga por lado" };
 
 export default function ExerciseProgressScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
+  const [selectedMode, selectMode] = useState<LoadMode>("total");
 
   const { data, error, retry, signedOut } = useHistoryRequest(
     historyPath("/workouts/exercises", id), loadProgress,
@@ -29,7 +34,9 @@ export default function ExerciseProgressScreen() {
     );
   }
 
-  const { exerciseName, points, repRecords, history } = data;
+  const { exerciseName, history, modes, byMode } = data;
+  const mode = modes.includes(selectedMode) ? selectedMode : modes[0] ?? "total";
+  const { points, repRecords } = byMode[mode];
   const max1RM = points.reduce((max, point) => Math.max(max, point.estimated1RM), 1);
 
   return (
@@ -39,6 +46,14 @@ export default function ExerciseProgressScreen() {
     >
       <Stack.Screen options={{ title: "Evolução" }} />
       <FlyerHeading title={exerciseName} compact />
+      {modes.length > 1 ? (
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          {modes.map((option) => (
+            <RoutineButton key={option} label={LOAD_LABELS[option]}
+              selected={mode === option} onPress={() => selectMode(option)} />
+          ))}
+        </View>
+      ) : <Text style={{ color: colors.textMuted }}>{LOAD_LABELS[mode]}</Text>}
 
       <View
         style={[
@@ -149,6 +164,7 @@ export default function ExerciseProgressScreen() {
             {entry.sets.map((set) => (
               <Text key={set.id} style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
                 Série {set.setNumber}: {set.weightKg == null ? "—" : formatVolumeKg(set.weightKg)} × {set.reps ?? "—"} {set.reps === 1 ? "rep" : "reps"}
+                {set.loadMode === "per_side" ? " · Por lado" : " · Total"}
               </Text>
             ))}
           </View>

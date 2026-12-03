@@ -1,3 +1,5 @@
+export type LoadMode = "total" | "per_side";
+
 export type WorkoutSetItem = {
   id: string;
   setNumber: number;
@@ -5,6 +7,7 @@ export type WorkoutSetItem = {
   reps: number | null;
   setType?: "normal" | "warmup" | "failure" | "drop";
   isPr?: boolean;
+  loadMode?: LoadMode;
 };
 
 export type WorkoutExerciseItem = {

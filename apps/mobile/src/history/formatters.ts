@@ -2,6 +2,7 @@ import type {
   ExerciseChartPoint,
   ExerciseRepRecord,
   ExerciseSessionEntry,
+  LoadMode,
   WorkoutRecord,
   WorkoutSetItem,
 } from "./types";
@@ -80,6 +81,7 @@ export function calculateEstimated1RM(weightKg: number, reps: number): number {
 export function buildExerciseProgress(
   workouts: Pick<WorkoutRecord, "id" | "title" | "startedAt" | "exercises">[],
   exerciseId: string,
+  loadMode?: LoadMode,
 ): {
   exerciseName: string | null;
   points: ExerciseChartPoint[];
@@ -107,6 +109,7 @@ export function buildExerciseProgress(
 
     for (const set of match.sets) {
       if (set.setType === "warmup" || !set.weightKg || !set.reps) continue;
+      if (loadMode && (set.loadMode ?? "total") !== loadMode) continue;
       const est1RM = calculateEstimated1RM(set.weightKg, set.reps);
       if (est1RM > best1RM) {
         best1RM = est1RM;
