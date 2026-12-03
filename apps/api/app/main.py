@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app import openapi_responses, readiness
 from app.app_version import document_update_required, require_min_app_version
+from app.auth.account_export import router as account_export_router
 from app.auth.password_reset import router as password_reset_router
 from app.auth.preferences import router as preferences_router
 from app.auth.router import me_router
@@ -66,6 +67,7 @@ app.middleware("http")(log_requests)
 app.include_router(auth_router)
 app.include_router(password_reset_router)
 app.include_router(me_router)
+app.include_router(account_export_router)
 app.include_router(preferences_router)
 app.include_router(exercises_router)
 app.include_router(routine_folders_router)
