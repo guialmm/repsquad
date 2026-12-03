@@ -39,7 +39,9 @@ export function draftExercises(
   }));
 }
 
-function bounds(entries: DraftExercise[], index: number): [number, number] {
+type ExerciseOrder = { superset: number | null };
+
+function bounds(entries: ExerciseOrder[], index: number): [number, number] {
   const group = entries[index].superset;
   let start = index;
   let end = index + 1;
@@ -58,7 +60,7 @@ export function moveItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
   return moved;
 }
 
-export function moveExercise(entries: DraftExercise[], index: number, direction: -1 | 1) {
+export function moveExercise<T extends ExerciseOrder>(entries: T[], index: number, direction: -1 | 1) {
   const neighbor = index + direction;
   if (!entries[index] || !entries[neighbor]) return entries;
   if (entries[index].superset === entries[neighbor].superset && entries[index].superset !== null) {
@@ -75,7 +77,7 @@ export function moveExercise(entries: DraftExercise[], index: number, direction:
     ...entries.slice(first, middle), ...entries.slice(last)];
 }
 
-export function groupWithNext(entries: DraftExercise[], index: number) {
+export function groupWithNext<T extends ExerciseOrder>(entries: T[], index: number) {
   const [start, end] = bounds(entries, index);
   if (end === entries.length) return entries;
   const [, nextEnd] = bounds(entries, end);
@@ -90,7 +92,7 @@ export function groupWithNext(entries: DraftExercise[], index: number) {
   );
 }
 
-export function ungroup(entries: DraftExercise[], group: number) {
+export function ungroup<T extends ExerciseOrder>(entries: T[], group: number) {
   return entries.map((entry) => entry.superset === group ? { ...entry, superset: null } : entry);
 }
 
@@ -102,7 +104,7 @@ export function removeExercise(entries: DraftExercise[], index: number) {
     : remaining;
 }
 
-export function canGroupWithNext(entries: DraftExercise[], index: number) {
+export function canGroupWithNext<T extends ExerciseOrder>(entries: T[], index: number) {
   const [start, end] = bounds(entries, index);
   return index === start && end < entries.length;
 }

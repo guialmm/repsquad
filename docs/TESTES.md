@@ -198,6 +198,55 @@ Se ele achar uma falha, a saída mostra um `curl` para reproduzir. A correção 
 | Toda semana (agendado) e antes de cada APK | contrato (Schemathesis), E2E (Maestro), auditoria de dependências |
 | Sob demanda | carga (Locust), roteiro manual offline com modo avião |
 
+### Teste de carga local com Locust
+
+Use um Postgres descartável. O teste cria 30 contas sintéticas, uma rotina para cada
+conta e treinos a cada volta. Também zera as métricas SQL desse contêiner antes da medição.
+O servidor da API e o banco ficam em portas de loopback fixas. O teste não segue
+redirecionamentos.
+
+Na raiz, suba um Postgres 16 separado com a extensão de métricas:
+
+```sh
+docker run -d --name repsquad-locust-33 -p 127.0.0.1:55439:5432 \
+  -e POSTGRES_USER=treinos -e POSTGRES_PASSWORD=treinos -e POSTGRES_DB=treinos_load \
+  postgres:16 -c shared_preload_libraries=pg_stat_statements
+docker exec repsquad-locust-33 pg_isready -U treinos -d treinos_load
+docker exec repsquad-locust-33 psql -U treinos -d treinos_load \
+  -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+```
+
+Em `apps/api`, configure o ambiente, aplique as migrações, carregue a biblioteca e
+deixe a API rodando com um processo:
+
+```sh
+export DATABASE_URL=postgresql+psycopg://treinos:treinos@127.0.0.1:55439/treinos_load
+export ENVIRONMENT=development SENTRY_DSN= RESEND_API_KEY= MIN_APP_VERSION=
+uv run --locked alembic upgrade head
+uv run --locked python -m app.seed.exercises
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18033
+```
+
+No PowerShell, configure cada variável com `$env:NOME = 'valor'` e rode os comandos
+Docker em uma linha, sem as barras de continuação. Em outro terminal, em `apps/api`:
+
+```sh
+uv run --locked --with locust==2.48.0 python tools/load_test.py
+```
+
+O Locust faz login uma vez por conta, lista rotinas, busca exercícios, finaliza um treino
+e consulta as séries semanais calculadas a partir dos treinos gravados. A API ainda não
+expõe o histórico individual neste cenário. O Locust inicia seis sessões por segundo.
+Os usuários aguardam o 30º login bem-sucedido e então executam o cenário por 60 segundos.
+A meta nessa janela é zero erros e pelo menos 95% das respostas em menos de 300 ms.
+Requisições que terminam após o prazo ficam fora da medição. A subida tem um relatório
+separado com o tempo e as falhas de login. O comando sai com código 1 se não autenticar
+as 30 sessões ou se ficar fora da meta. A saída também lista as cinco consultas de maior
+tempo acumulado no Postgres durante a subida, a janela e o encerramento.
+
+Para repetir em uma base limpa, pare a API e remova apenas o contêiner descartável com
+`docker rm -f -v repsquad-locust-33` antes de recriá-lo.
+
 ## Quem cuida de quê
 
 Cada funcionalidade traz os próprios testes: quem faz a issue escreve os testes dela, conforme a seção "Testes exigidos" da issue. As tarefas abaixo são de **infraestrutura e de testes que atravessam o projeto todo** e têm issue própria (etiqueta `teste`).

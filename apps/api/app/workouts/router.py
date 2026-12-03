@@ -1,12 +1,17 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import or_, select
+from pydantic import BaseModel
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.dependencies import CurrentUser
+from app.exercises.search import visible_exercises
 from app.models import Exercise, PersonalRecord, Routine, Workout, WorkoutExercise, WorkoutSet
-from app.routines.folders import Db, lock_owner
+from app.routines.folders import Db, ResourceId, lock_owner
 from app.routines.schemas import SetInput
 from app.workouts.records import (
     BrokenRecord,
@@ -18,6 +23,75 @@ from app.workouts.records import (
 from app.workouts.schemas import RecordOut, WorkoutExerciseInput, WorkoutInput, WorkoutOut
 
 router = APIRouter(prefix="/workouts", tags=["treinos"])
+
+
+class PreviousSet(BaseModel):
+    weight_kg: Decimal | None
+    reps: int | None
+
+
+class PreviousExerciseOccurrence(BaseModel):
+    sets: list[PreviousSet]
+
+
+@router.get(
+    "/previous-sets/{exercise_id}",
+    response_model=list[PreviousExerciseOccurrence],
+    responses={404: {"description": "Exercício não encontrado."}},
+)
+def previous_sets(
+    exercise_id: ResourceId,
+    db: Db,
+    user: CurrentUser,
+    load_mode: Literal["total", "per_side"] = "total",
+):
+    """Séries da sessão mais recente da conta com este exercício e modo de carga."""
+    visible = db.scalar(
+        select(Exercise.id).where(
+            Exercise.id == exercise_id, Exercise.deleted_at.is_(None), visible_exercises(user.id)
+        )
+    )
+    if visible is None:
+        raise HTTPException(404, "Exercício não encontrado.")
+
+    ranked = (
+        select(
+            WorkoutSet.weight_kg,
+            WorkoutSet.reps,
+            WorkoutExercise.position.label("exercise_position"),
+            WorkoutExercise.id.label("exercise_entry"),
+            WorkoutSet.position,
+            WorkoutSet.id,
+            func.dense_rank()
+            .over(order_by=(Workout.start_time.desc(), Workout.id.desc()))
+            .label("workout_rank"),
+        )
+        .select_from(WorkoutSet)
+        .join(WorkoutExercise, WorkoutExercise.id == WorkoutSet.workout_exercise_id)
+        .join(Workout, Workout.id == WorkoutExercise.workout_id)
+        .where(
+            Workout.owner_id == user.id,
+            Workout.deleted_at.is_(None),
+            Workout.end_time <= datetime.now(UTC),
+            WorkoutExercise.exercise_id == exercise_id,
+            WorkoutExercise.load_mode == load_mode,
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutSet.deleted_at.is_(None),
+        )
+        .subquery()
+    )
+    rows = db.execute(
+        select(ranked.c.exercise_entry, ranked.c.weight_kg, ranked.c.reps)
+        .where(ranked.c.workout_rank == 1)
+        .order_by(
+            ranked.c.exercise_position, ranked.c.exercise_entry, ranked.c.position, ranked.c.id
+        )
+    )
+    occurrences: dict[int, list[PreviousSet]] = {}
+    for entry, weight, reps in rows:
+        occurrences.setdefault(entry, []).append(PreviousSet(weight_kg=weight, reps=reps))
+    return [PreviousExerciseOccurrence(sets=sets) for sets in occurrences.values()]
+
 
 # Nome que o Postgres deu ao UniqueConstraint("owner_id", "client_id") da migração.
 CLIENT_ID_CONSTRAINT = "workout_owner_id_client_id_key"

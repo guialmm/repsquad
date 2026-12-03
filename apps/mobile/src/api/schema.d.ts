@@ -348,6 +348,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workouts/previous-sets/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Previous Sets
+         * @description Séries da sessão mais recente da conta com este exercício e modo de carga.
+         */
+        get: operations["previous_sets_workouts_previous_sets__exercise_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workouts": {
         parameters: {
             query?: never;
@@ -918,6 +938,18 @@ export interface components {
         OrderInput: {
             /** Ids */
             ids: number[];
+        };
+        /** PreviousExerciseOccurrence */
+        PreviousExerciseOccurrence: {
+            /** Sets */
+            sets: components["schemas"]["PreviousSet"][];
+        };
+        /** PreviousSet */
+        PreviousSet: {
+            /** Weight Kg */
+            weight_kg: string | null;
+            /** Reps */
+            reps: number | null;
         };
         /** RankingEntryOut */
         RankingEntryOut: {
@@ -2819,6 +2851,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    previous_sets_workouts_previous_sets__exercise_id__get: {
+        parameters: {
+            query?: {
+                load_mode?: "total" | "per_side";
+            };
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviousExerciseOccurrence"][];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Exercício não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
                 };
             };
         };
