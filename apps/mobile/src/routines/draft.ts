@@ -18,6 +18,14 @@ export function emptySet(key: number): DraftSet {
   return { key, type: "normal", weight: "", reps: "", rpe: "" };
 }
 
+export function formatSetWeight(weight: Target["weight_kg"]): string {
+  if (weight == null) return "";
+  return Number(weight).toLocaleString("pt-BR", {
+    maximumFractionDigits: 3,
+    useGrouping: false,
+  });
+}
+
 export function draftExercises(
   routine: Routine,
   names: ReadonlyMap<number, string>,
@@ -32,7 +40,7 @@ export function draftExercises(
     sets: (entry.sets ?? []).map((set) => ({
       key: nextKey(),
       type: set.set_type ?? "normal",
-      weight: String(set.weight_kg ?? ""),
+      weight: formatSetWeight(set.weight_kg),
       reps: String(set.reps ?? ""),
       rpe: String(set.rpe ?? ""),
     })),
