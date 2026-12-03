@@ -1,0 +1,28 @@
+import { requestJson as request } from "@/api/client";
+import type { components } from "@/api/schema";
+
+type Schemas = components["schemas"];
+export type GroupSummary = Schemas["GroupSummary"];
+export type Group = Schemas["GroupOut"];
+
+function post(body: object): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+export function listGroups(token: string, signal: AbortSignal) {
+  return request<GroupSummary[]>("/groups", token, signal);
+}
+
+export function createGroup(
+  data: { name: string; weekly_goal: number }, token: string, signal: AbortSignal,
+) {
+  return request<Group>("/groups", token, signal, post(data));
+}
+
+export function joinGroup(inviteCode: string, token: string, signal: AbortSignal) {
+  return request<Group>("/groups/join", token, signal, post({ invite_code: inviteCode }));
+}
