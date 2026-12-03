@@ -37,7 +37,8 @@ function AccountLibrary({ token }: { token: string }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [saving, setSaving] = useState(false);
   // A importação manda os próprios pedidos: enquanto grava, o diálogo não fecha.
-  const [importing, setImporting] = useState(false);
+  // É um ref, e não um estado, para valer já no instante em que o envio começa.
+  const importing = useRef(false);
   const [listError, setListError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const currentMutation = useRef<AbortController | null>(null);
@@ -56,7 +57,7 @@ function AccountLibrary({ token }: { token: string }) {
   useEffect(() => () => currentMutation.current?.abort(), []);
 
   function show(next: Dialog | null) {
-    if (currentMutation.current || importing) return;
+    if (currentMutation.current || importing.current) return;
     setDialogError(null);
     setDialog(next);
   }
@@ -173,9 +174,9 @@ function AccountLibrary({ token }: { token: string }) {
         <Modal animationType="slide" onRequestClose={() => show(null)}>
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
             {dialog.kind === "import" ? (
-              <ImportSheet token={token} onCancel={() => show(null)} onBusyChange={setImporting}
+              <ImportSheet token={token} onCancel={() => show(null)} onBusyChange={(busy) => { importing.current = busy; }}
                 onSaved={() => {
-                  setImporting(false);
+                  importing.current = false;
                   setDialog(null);
                   setRevision((value) => value + 1);
                 }} />

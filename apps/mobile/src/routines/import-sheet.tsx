@@ -50,12 +50,13 @@ export function ImportSheet({ token, onSaved, onCancel, onBusyChange }: {
   const data = { text, folder_name: folderName.trim() || DEFAULT_FOLDER_NAME };
 
   useEffect(() => () => request.current?.abort(), []);
-  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
   async function send(path: string, failure: string, done: (result: ImportResult) => void) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
+    // Avisa na hora, sem esperar a tela atualizar: o Voltar pode chegar junto com o envio.
+    onBusyChange?.(true);
     setBusy(true);
     setError(null);
     try {
@@ -65,6 +66,7 @@ export function ImportSheet({ token, onSaved, onCancel, onBusyChange }: {
       if (!controller.signal.aborted) setError(failure);
     } finally {
       request.current = null;
+      onBusyChange?.(false);
       if (!controller.signal.aborted) setBusy(false);
     }
   }

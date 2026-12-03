@@ -208,3 +208,34 @@ test("o Voltar do Android não fecha a importação enquanto ela grava", async (
   await act(async () => finishSave(new Response(JSON.stringify(imported), { status: 201 })));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Salvar ficha" })).toBeNull());
 });
+
+test("o Voltar do Android logo que o envio começa também não fecha a importação", async () => {
+  let finishSave: (response: Response) => void = () => {};
+  const imported = {
+    folder, unrecognized: [],
+    routines: [{ id: 4, name: "Treino A", exercises: [{ exercise_id: 10, name: "Supino reto", text: "Supino reto 4x10", sets: [] }] }],
+  };
+  const pressBack = () => {
+    const [modal] = screen.container.queryAll((node) => typeof node.props.onRequestClose === "function");
+    modal.props.onRequestClose();
+  };
+  mockApi({
+    [folders]: { body: [] }, [unfiled]: { body: [] },
+    "POST /routines/import/preview": { body: { ...imported, folder: null } },
+    // O Voltar chega no mesmo instante do POST, antes de a tela atualizar.
+    "POST /routines/import": () => {
+      pressBack();
+      return new Promise<Response>((resolve) => { finishSave = resolve; });
+    },
+  });
+  await render(<RoutinesScreen />);
+  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+  await fireEvent.press(button("Importar ficha"));
+  await fireEvent.changeText(screen.getByLabelText("Texto da ficha"), "Treino A\nSupino reto 4x10");
+  await fireEvent.press(button("Revisar ficha"));
+  await fireEvent.press(await screen.findByRole("button", { name: "Salvar ficha" }));
+
+  expect(screen.getByRole("button", { name: "Salvar ficha" })).toBeOnTheScreen();
+  await act(async () => finishSave(new Response(JSON.stringify(imported), { status: 201 })));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Salvar ficha" })).toBeNull());
+});
