@@ -67,8 +67,14 @@ Criar conta e cadastrar e-mails é sempre feito pela própria pessoa, nunca por 
 
 ## Situação atual
 
-- [ ] Monitor criado, chamando o `/ready` de produção a cada 60 minutos
-- [ ] E-mails do time cadastrados e aviso testado
+- [x] Monitor criado no UptimeRobot (plano grátis, conta do Pedro), chamando o `/ready` de
+  produção a cada 60 minutos, com tempo limite de 60 s (o maior do plano grátis)
+- [x] Aviso testado em 02/12/2026: com a URL trocada para `/nao-existe`, o monitor marcou
+  "Down" e abriu um incidente; de volta no `/ready`, voltou para "Up"
+- [ ] Hoje o aviso vai só para o e-mail do Pedro, dono da conta: no plano grátis, avisar
+  outras pessoas exige convidá-las para o time da conta, recurso dos planos pagos. Para o
+  resto do time receber, o Pedro encaminha os e-mails do UptimeRobot (por exemplo, com um
+  filtro do Gmail, como o dos alertas do Sentry)
 
 # Erros da API e do app (Sentry)
 

@@ -19,6 +19,11 @@ from app.models import Exercise, ExerciseMuscle
 
 router = APIRouter(prefix="/exercises", tags=["exercícios"])
 
+# Limite da página: sem ele, uma página enorme fazia o OFFSET passar do bigint (erro 500).
+# 10.000 páginas de 100 já é muito mais que a biblioteca inteira.
+MAX_PAGE = 10_000
+EXERCISE_NOT_FOUND = "Exercício não encontrado."
+
 
 def _summary(exercise: Exercise) -> ExerciseSummary:
     muscles = [m for m in exercise.muscles if m.deleted_at is None]
@@ -37,10 +42,14 @@ def _summary(exercise: Exercise) -> ExerciseSummary:
 def list_exercises(
     session: Annotated[Session, Depends(get_session)],
     user: OptionalUser,
-    q: Annotated[str | None, Query(max_length=100, description="Parte do nome")] = None,
+    q: Annotated[
+        str | None,
+        # O Postgres não aceita o caractere NUL num texto: sem o pattern, dava 500.
+        Query(max_length=100, pattern="^[^\x00]*$", description="Parte do nome"),
+    ] = None,
     muscle: Annotated[list[Muscle] | None, Query(description="Repita para vários")] = None,
     equipment: Annotated[list[Equipment] | None, Query(description="Repita para vários")] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ExercisePage:
     """Lista a biblioteca com busca por nome (pt-BR, original e sinônimos, sem ligar para
@@ -94,7 +103,12 @@ def create_exercise(
     return summary
 
 
-@router.get("/{exercise_id}", response_model=ExerciseSummary, openapi_extra={"security": [{}]})
+@router.get(
+    "/{exercise_id}",
+    response_model=ExerciseSummary,
+    openapi_extra={"security": [{}]},
+    responses={404: {"description": EXERCISE_NOT_FOUND}},
+)
 def read_exercise(
     exercise_id: Annotated[int, Path(gt=0, le=2147483647)],
     session: Annotated[Session, Depends(get_session)],
@@ -110,5 +124,5 @@ def read_exercise(
         .options(selectinload(Exercise.translations), selectinload(Exercise.muscles))
     )
     if exercise is None:
-        raise HTTPException(404, "Exercício não encontrado.")
+        raise HTTPException(404, EXERCISE_NOT_FOUND)
     return _summary(exercise)

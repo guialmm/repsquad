@@ -68,8 +68,8 @@ export function createDraftStore<T>(
     },
     async clear() {
       // A cópia de um rascunho estragado também tem dados do treino: sai junto.
-      await storage.removeItemAsync(key);
       await storage.removeItemAsync(corruptedKey);
+      await storage.removeItemAsync(key);
     },
   };
 }

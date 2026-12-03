@@ -81,6 +81,21 @@ A dificuldade é para quem nunca escreveu aquele tipo de teste. Com a infraestru
 | `factories.py` | `make_exercise(db, ...)` e `make_user(db, ...)` criam um registro válido mudando só o que importa no teste. Cada tabela nova ganha a sua fábrica ali. Para testar "outro usuário recebe 404", crie o segundo com `make_user(db)` |
 | `test_normalize_alias_properties.py` | modelo de teste de propriedades com Hypothesis |
 
+### Autenticação e isolamento entre contas
+
+`test_api_security.py` percorre as rotas HTTP montadas no FastAPI, inclusive as que não
+aparecem no OpenAPI. Toda rota privada deve responder 401 sem token, com token inválido
+e com token vencido. Ao adicionar uma rota pública, registre o método e o caminho em
+`PUBLIC_ROUTES`. A suíte também confere as respostas, os logs e o hash da senha.
+
+Os testes de acesso entre contas ficam junto de cada recurso. As pastas e rotinas
+têm testes de leitura, edição e exclusão. Exercícios personalizados têm testes de
+visibilidade na busca e no detalhe. Treinos têm testes de isolamento no reenvio por
+`client_id`, nos recordes e nas referências a rotinas e exercícios de outra conta.
+A API ainda não oferece rotas individuais de leitura, edição ou exclusão de treinos
+nem rotas de edição ou exclusão de exercícios personalizados. Acrescente os casos
+de acesso por outra conta aos testes de integração quando essas rotas forem criadas.
+
 ### Modelo de teste de integração
 
 ```python
@@ -152,6 +167,27 @@ Regras da Testing Library v14 (a versão do projeto):
 - **O que aparece depois** (resposta da API) usa `findBy...`. Para conferir que algo **não** está na tela, use `queryBy...` com `.not.toBeOnTheScreen()`.
 - **Toque com `userEvent`**, que simula o toque completo (`fireEvent` só se o `userEvent` não tiver o evento).
 - Se aparecer o aviso `not configured to support act(...)`, falta um `await` ou um `findBy...` esperando a tela atualizar. Não esconda o aviso.
+
+## Teste de contrato (Schemathesis)
+
+O Schemathesis lê o OpenAPI da API e manda centenas de requisições para cada endpoint, com dados válidos e estranhos (texto enorme, número gigante, JSON quebrado, sem login). Para cada resposta, ele confere quatro coisas:
+- não é erro 500;
+- o status está documentado;
+- o `Content-Type` está certo;
+- o corpo bate com o schema.
+
+O teste está em `apps/api/tests/contract/`. É lento (cerca de 30 s na máquina, mais no CI), então **não** roda no `pytest` normal nem no CI de cada PR. Para rodar na mão, com o Postgres de teste no ar (`docker compose up -d db`):
+
+```
+cd apps/api
+uv run pytest tests/contract --contract
+```
+
+No GitHub, ele roda toda segunda-feira e quando alguém pede: Actions → **Contrato da API** → Run workflow.
+
+Se ele achar uma falha, a saída mostra um `curl` para reproduzir. A correção segue a regra de bug: primeiro um teste de integração normal que reproduz, depois o conserto. Se o conserto for grande, vira issue.
+- **500:** é bug da API. Exemplos já achados: página gigante na busca de exercícios e o caractere NUL no `q`.
+- **Status não documentado:** acrescente o `responses=` na rota. O 401 de quem usa o token e o 400 de corpo ilegível já entram sozinhos (`app/openapi_responses.py`).
 
 ## Quando cada coisa roda
 

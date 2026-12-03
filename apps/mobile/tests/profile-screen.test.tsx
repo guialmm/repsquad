@@ -9,6 +9,7 @@
  * 4. toque com o userEvent (sempre com await) e confira o que mudou.
  */
 import { screen, userEvent } from "@testing-library/react-native";
+import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 
 import { API_URL } from "@/api/client";
@@ -19,7 +20,19 @@ import { loadSession } from "@/auth/storage";
 import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 import { renderScreen } from "./helpers/render-screen";
 
+jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+
 const GUI = { id: 1, name: "Gui", email: "gui@exemplo.com" };
+
+test("o botão Modo turma abre a tela dos grupos", async () => {
+  mockApi({ "GET /health": { body: { status: "ok" } }, "GET /me": { body: GUI } });
+  await renderScreen(<ProfileScreen />, { user: GUI });
+  await screen.findByText("API: conectada");
+
+  await userEvent.press(screen.getByRole("button", { name: "Modo turma" }));
+
+  expect(router.push).toHaveBeenCalledWith("/groups");
+});
 
 test("mostra quem está logado e a API conectada", async () => {
   mockApi({ "GET /health": { body: { status: "ok" } }, "GET /me": { body: GUI } });

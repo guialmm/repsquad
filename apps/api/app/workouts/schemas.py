@@ -1,4 +1,4 @@
-"""Formato do JSON de "finalizar treino" (#11). Os recordes entram na #14."""
+"""Formato do JSON de "finalizar treino" (#11), com os recordes batidos (#14)."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -32,7 +32,7 @@ class WorkoutExerciseInput(BaseModel):
 
 class WorkoutInput(BaseModel):
     client_id: UUID = Field(
-        description="Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica (#14)."
+        description="Gerado pelo app ao começar o treino. Reenviar o mesmo não duplica."
     )
     routine_id: ResourceId | None = Field(None, description="Rotina de origem; nulo se vazio.")
     name: Name
@@ -65,5 +65,5 @@ class WorkoutOut(WorkoutInput):
     end_time: datetime
     records: list[RecordOut] = Field(
         default_factory=list,
-        description="Recordes batidos neste treino. Sempre vazio até a #14 entrar.",
+        description="Recordes batidos neste treino; vazio se nenhum.",
     )

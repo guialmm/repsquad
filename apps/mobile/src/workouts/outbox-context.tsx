@@ -33,11 +33,13 @@ import { createOutboxStore } from "./storage";
 
 type OutboxContextValue = {
   /** Grava o treino finalizado na fila da conta logada e já tenta enviar. */
-  add(payload: OutboxPayload): Promise<void>;
+  add(payload: OutboxPayload, expectedOwnerId?: number): Promise<void>;
   /** Tenta enviar agora. Nunca dá erro: o que não foi fica na fila para a próxima vez. */
   flush(): Promise<string[]>;
   /** Os treinos da conta logada que ainda estão na fila (vazio sem login). */
   pending(): Promise<OutboxItem<OutboxPayload>[]>;
+  revision: number;
+  retryWithoutRoutine(clientId: string, ownerId: number): Promise<void>;
 };
 
 const OutboxContext = createContext<OutboxContextValue | null>(null);
@@ -108,6 +110,7 @@ export function OutboxProvider({
 }: OutboxProviderProps) {
   const { user, token } = useAuth();
   const userId = user?.id ?? null;
+  const [revision, setRevision] = useState(0);
   const [{ outbox, session, flush: flushQueue, pending }] = useState(() =>
     createSessionOutbox(store ?? createOutboxStore(), send),
   );
@@ -118,7 +121,7 @@ export function OutboxProvider({
         // Ex.: a fila gravada está estragada. Ela fica como está (não é apagada).
         console.warn("Não foi possível enviar a fila de treinos.", error);
         return [];
-      }),
+      }).finally(() => setRevision((value) => value + 1)),
     [flushQueue],
   );
 
@@ -136,16 +139,28 @@ export function OutboxProvider({
   useEffect(() => startOutboxSync(() => void flush(), triggers), [flush, triggers]);
 
   const add = useCallback(
-    async (payload: OutboxPayload) => {
+    async (payload: OutboxPayload, expectedOwnerId?: number) => {
       const current = session.get();
       if (!current) throw new Error("Entre na sua conta para salvar o treino.");
+      if (expectedOwnerId !== undefined && expectedOwnerId !== current.userId) {
+        throw new Error("Entre na conta dona do treino para salvá-lo.");
+      }
       await outbox.add(payload, current.userId);
       void flush();
     },
     [outbox, session, flush],
   );
 
-  const value = useMemo(() => ({ add, flush, pending }), [add, flush, pending]);
+  const retryWithoutRoutine = useCallback(async (clientId: string, ownerId: number) => {
+    await outbox.retryWithoutRoutine(clientId, ownerId);
+    setRevision((value) => value + 1);
+    void flush();
+  }, [outbox, flush]);
+
+  const value = useMemo(
+    () => ({ add, flush, pending, revision, retryWithoutRoutine }),
+    [add, flush, pending, revision, retryWithoutRoutine],
+  );
 
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>;
 }

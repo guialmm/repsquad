@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Routine, Workout, WorkoutExercise, WorkoutSet
-from app.workouts import router as workouts_router
 from tests.factories import make_exercise, make_user
 
 URL = "/workouts"
@@ -54,7 +53,6 @@ def test_finish_workout_started_from_a_routine(auth_client, db, user):
     body = finish(auth_client, routine_id=routine.id, exercises=exercises)
 
     assert body["routine_id"] == routine.id
-    assert body["records"] == []
     assert [entry["load_mode"] for entry in body["exercises"]] == ["total", "per_side"]
     assert body["exercises"][0]["sets"][1]["weight_kg"] == "80.500"
     workout = db.get(Workout, body["id"])
@@ -114,22 +112,6 @@ def test_routine_or_exercise_that_does_not_exist(auth_client):
     assert auth_client.post(URL, json=missing).status_code == 404
 
 
-ALREADY_SAVED = "Este treino já foi salvo."
-
-
-def test_resending_the_same_workout_returns_409_without_duplicating(auth_client, db, user):
-    """A fila do app reenvia quando não recebeu a resposta: o treino não pode duplicar."""
-    data = payload()
-    assert auth_client.post(URL, json=data).status_code == 201
-
-    response = auth_client.post(URL, json=data | {"name": "Outro nome"})
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == ALREADY_SAVED
-    names = db.scalars(select(Workout.name).where(Workout.owner_id == user.id)).all()
-    assert names == ["Treino A"]
-
-
 def test_same_client_id_from_another_user_is_a_different_workout(auth_client, db):
     other = make_user(db)
     data = payload()
@@ -144,28 +126,11 @@ def test_same_client_id_from_another_user_is_a_different_workout(auth_client, db
     )
     db.flush()
 
-    assert auth_client.post(URL, json=data).status_code == 201
-
-
-def test_simultaneous_resend_returns_409(auth_client, db, user, monkeypatch):
-    """Dois envios chegam juntos: a checagem não vê o outro, e o banco barra."""
-    data = payload()
-    db.add(
-        Workout(
-            owner_id=user.id,
-            client_id=data["client_id"],
-            name="Treino A",
-            start_time=datetime(2026, 12, 1, 10, 30, tzinfo=UTC),
-            end_time=datetime(2026, 12, 1, 11, 45, tzinfo=UTC),
-        )
-    )
-    db.flush()
-    monkeypatch.setattr(workouts_router, "_already_saved", lambda *args: False)
-
     response = auth_client.post(URL, json=data)
 
-    assert response.status_code == 409
-    assert response.json()["detail"] == ALREADY_SAVED
+    assert response.status_code == 201
+    assert response.json()["name"] == data["name"]
+    assert auth_client.post(URL, json=data).json() == response.json()
 
 
 @pytest.mark.parametrize(

@@ -15,12 +15,14 @@ import {
 import { moveItem } from "./draft";
 import { RoutineEditor } from "./editor";
 import { ExistingRoutine } from "./existing-editor";
+import { ImportSheet } from "./import-sheet";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText, routineStyles } from "./ui";
 
 type Dialog =
   | { kind: "folder"; folder: Folder | null }
   | { kind: "routine"; routine: RoutineSummary | null; folderId: number | null }
-  | { kind: "delete"; resource: "routine-folders" | "routines"; id: number; name: string };
+  | { kind: "delete"; resource: "routine-folders" | "routines"; id: number; name: string }
+  | { kind: "import" };
 
 export function RoutineLibrary() {
   const { token, isLoading } = useAuth();
@@ -34,6 +36,9 @@ function AccountLibrary({ token }: { token: string }) {
   const [result, setResult] = useState<{ revision: number; lists: RoutineList[] | null }>();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [saving, setSaving] = useState(false);
+  // A importação manda os próprios pedidos: enquanto grava, o diálogo não fecha.
+  // É um ref, e não um estado, para valer já no instante em que o envio começa.
+  const importing = useRef(false);
   const [listError, setListError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const currentMutation = useRef<AbortController | null>(null);
@@ -52,7 +57,7 @@ function AccountLibrary({ token }: { token: string }) {
   useEffect(() => () => currentMutation.current?.abort(), []);
 
   function show(next: Dialog | null) {
-    if (currentMutation.current) return;
+    if (currentMutation.current || importing.current) return;
     setDialogError(null);
     setDialog(next);
   }
@@ -119,6 +124,8 @@ function AccountLibrary({ token }: { token: string }) {
           <>
             <RoutineButton label="Nova ficha" primary disabled={saving}
               onPress={() => show({ kind: "folder", folder: null })} />
+            <RoutineButton label="Importar ficha" disabled={saving}
+              onPress={() => show({ kind: "import" })} />
             {listError ? <RoutineText alert>{listError}</RoutineText> : null}
             {lists.length === 1 && lists[0].routines.length === 0 ? (
               <RoutineText>Você ainda não tem fichas nem rotinas.</RoutineText>
@@ -166,7 +173,14 @@ function AccountLibrary({ token }: { token: string }) {
       {dialog ? (
         <Modal animationType="slide" onRequestClose={() => show(null)}>
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-            {dialog.kind === "routine" ? (
+            {dialog.kind === "import" ? (
+              <ImportSheet token={token} onCancel={() => show(null)} onBusyChange={(busy) => { importing.current = busy; }}
+                onSaved={() => {
+                  importing.current = false;
+                  setDialog(null);
+                  setRevision((value) => value + 1);
+                }} />
+            ) : dialog.kind === "routine" ? (
               dialog.routine ? (
                 <ExistingRoutine id={dialog.routine.id} token={token} folders={folders} saving={saving}
                   error={dialogError} onSave={save} onCancel={() => show(null)} />
