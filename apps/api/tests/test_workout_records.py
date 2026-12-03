@@ -13,6 +13,7 @@ from app.workouts.records import (
     broken_records,
     counts_for_records,
     estimated_1rm,
+    replay_records,
 )
 
 SUPINO, AGACHAMENTO = 1, 2
@@ -190,3 +191,70 @@ def test_1rm_error_says_what_is_wrong() -> None:
 
 def test_light_weight_and_single_rep_still_count() -> None:
     assert counts_for_records(SetLog(SUPINO, Decimal("0.5"), 1))
+
+
+# --- Recalcular o histórico (#67) --------------------------------------------
+
+
+def _summary(replayed: list[tuple[int, BrokenRecord]]) -> list[tuple]:
+    return [
+        (workout, r.exercise_id, r.kind, r.reps, r.value_kg, r.previous_kg)
+        for workout, r in replayed
+    ]
+
+
+def test_replay_compares_each_workout_with_the_ones_before_it() -> None:
+    replayed = replay_records([(1, [_set("100", 5)]), (2, [_set("90", 5)]), (3, [_set("105", 5)])])
+
+    assert _summary(replayed) == [
+        (1, SUPINO, RecordKind.MAX_WEIGHT, None, Decimal("100"), None),
+        (1, SUPINO, RecordKind.ESTIMATED_1RM, None, Decimal("116.667"), None),
+        (1, SUPINO, RecordKind.WEIGHT_FOR_REPS, 5, Decimal("100"), None),
+        (3, SUPINO, RecordKind.MAX_WEIGHT, None, Decimal("105"), Decimal("100")),
+        (3, SUPINO, RecordKind.ESTIMATED_1RM, None, Decimal("122.500"), Decimal("116.667")),
+        (3, SUPINO, RecordKind.WEIGHT_FOR_REPS, 5, Decimal("105"), Decimal("100")),
+    ]
+
+
+def test_replay_without_a_deleted_workout_moves_its_records_to_the_next_ones() -> None:
+    """Apagar o treino 1: o treino 2 vira a primeira vez, e o 3 passa a superar o 2."""
+    replayed = replay_records([(2, [_set("90", 5)]), (3, [_set("105", 5)])])
+
+    assert [(w, r.kind, r.previous_kg) for w, r in replayed] == [
+        (2, RecordKind.MAX_WEIGHT, None),
+        (2, RecordKind.ESTIMATED_1RM, None),
+        (2, RecordKind.WEIGHT_FOR_REPS, None),
+        (3, RecordKind.MAX_WEIGHT, Decimal("90")),
+        (3, RecordKind.ESTIMATED_1RM, Decimal("105.000")),
+        (3, RecordKind.WEIGHT_FOR_REPS, Decimal("90")),
+    ]
+
+
+def test_replay_keeps_the_best_mark_of_every_earlier_workout() -> None:
+    """A marca a superar é a melhor de todos os anteriores, não só a do treino logo antes."""
+    replayed = replay_records(
+        [(1, [_set("100", 1)]), (2, [_set("80", 10)]), (3, [_set("95", 1), _set("82", 10)])]
+    )
+
+    # 95 × 1 não supera os 100 × 1 do treino 1, mesmo o treino 2 tendo menos carga.
+    assert [(w, r.kind, r.reps, r.previous_kg) for w, r in replayed if w == 3] == [
+        (3, RecordKind.ESTIMATED_1RM, None, Decimal("106.667")),
+        (3, RecordKind.WEIGHT_FOR_REPS, 10, Decimal("80")),
+    ]
+
+
+def test_replay_treats_each_exercise_on_its_own_and_ignores_warmups() -> None:
+    replayed = replay_records(
+        [
+            (1, [_set("100", 5), _set("200", 5, set_type="warmup")]),
+            (2, [_set("150", 5, exercise=AGACHAMENTO), _set("100", 5)]),
+        ]
+    )
+
+    assert {(w, r.exercise_id) for w, r in replayed} == {(1, SUPINO), (2, AGACHAMENTO)}
+    assert all(r.value_kg != Decimal("200") for _, r in replayed)
+
+
+def test_replay_of_nothing_has_no_records() -> None:
+    assert replay_records([]) == []
+    assert replay_records([(1, [])]) == []
