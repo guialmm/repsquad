@@ -71,6 +71,9 @@ def test_simultaneous_registration_with_same_email_returns_409(client, db, monke
         {"name": ""},
         {"name": "   "},
         {"name": "x" * 101},
+        # O Postgres não aceita o caractere NUL num texto: o contrato achou um 500 aqui.
+        {"name": "Gui\x00"},
+        {"email": "gui\x00@exemplo.com"},
     ],
     ids=[
         "email-sem-arroba",
@@ -81,6 +84,8 @@ def test_simultaneous_registration_with_same_email_returns_409(client, db, monke
         "nome-vazio",
         "nome-so-espacos",
         "nome-longo-demais",
+        "nome-com-nul",
+        "email-com-nul",
     ],
 )
 def test_invalid_data_returns_422(client, db, changes):
