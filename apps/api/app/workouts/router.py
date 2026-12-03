@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.dependencies import CurrentUser
@@ -172,8 +172,27 @@ def workout_details(db: Db, workout: Workout) -> WorkoutOut:
     )
 
 
+def _before(workout: Workout):
+    """Treinos que vêm antes deste na ordem dos recordes: a data de início e, no empate, o id.
+
+    É a mesma ordem do `recalculate_records`: o recorde de um treino não depende de quando
+    ele chegou à API (a fila offline pode mandar um treino antigo depois de um mais novo).
+    """
+    return or_(
+        Workout.start_time < workout.start_time,
+        and_(Workout.start_time == workout.start_time, Workout.id < workout.id),
+    )
+
+
+def _after(workout: Workout):
+    return or_(
+        Workout.start_time > workout.start_time,
+        and_(Workout.start_time == workout.start_time, Workout.id > workout.id),
+    )
+
+
 def _previous_bests(db: Db, workout: Workout, exercise_ids: set[int]) -> dict[int, ExerciseBests]:
-    """As melhores marcas de antes deste treino, tiradas das séries já gravadas.
+    """As melhores marcas dos treinos de antes deste, tiradas das séries já gravadas.
 
     As séries são a fonte, e não a tabela personal_record: os treinos gravados antes da #14
     não têm linhas de recorde, e um treino apagado deixa de contar sozinho.
@@ -186,7 +205,7 @@ def _previous_bests(db: Db, workout: Workout, exercise_ids: set[int]) -> dict[in
         .join(Workout, Workout.id == WorkoutExercise.workout_id)
         .where(
             Workout.owner_id == workout.owner_id,
-            Workout.id != workout.id,
+            _before(workout),
             Workout.deleted_at.is_(None),
             WorkoutExercise.deleted_at.is_(None),
             WorkoutSet.deleted_at.is_(None),
@@ -204,6 +223,22 @@ def _save_records(db: Db, workout: Workout, data: WorkoutInput) -> None:
     ]
     current = best_by_exercise(logs)
     if not current:
+        return
+    later = db.scalar(
+        select(WorkoutExercise.id)
+        .join(Workout, Workout.id == WorkoutExercise.workout_id)
+        .where(
+            Workout.owner_id == workout.owner_id,
+            _after(workout),
+            Workout.deleted_at.is_(None),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutExercise.exercise_id.in_(set(current)),
+        )
+        .limit(1)
+    )
+    if later is not None:
+        # Chegou um treino de antes de outros já gravados: os recordes deles podem mudar.
+        recalculate_records(db, workout.owner_id, set(current))
         return
     previous = _previous_bests(db, workout, set(current))
     db.add_all(_record_row(workout, record) for record in broken_records(previous, current))

@@ -115,3 +115,29 @@ def test_cannot_delete_another_users_or_a_missing_workout(auth_client, client, d
     assert auth_client.delete("/workouts/0").status_code == 422
     assert client.delete(f"/workouts/{mine}").status_code == 401
     assert db.get(Workout, mine).deleted_at is None
+
+
+def test_workouts_synced_out_of_order_get_the_same_records_as_a_recalculation(auth_client, db):
+    """A fila offline pode mandar um treino antigo depois de um mais novo. O finalizar e o
+    recálculo usam a mesma ordem (a data do treino), então apagar um terceiro treino não muda
+    os recordes de quem ficou."""
+    bench = make_exercise(db)
+    newer = finish(auth_client, bench.id, "110", 21)
+    older = finish(auth_client, bench.id, "100", 20)  # chegou depois, mas é de antes
+
+    assert marks(auth_client, older) == [
+        ("max_weight", None, "100.000", None),
+        ("estimated_1rm", None, "116.667", None),
+        ("weight_for_reps", 5, "100.000", None),
+    ]
+    synced = {older: marks(auth_client, older), newer: marks(auth_client, newer)}
+    assert synced[newer] == [
+        ("max_weight", None, "110.000", "100.000"),
+        ("estimated_1rm", None, "128.333", "116.667"),
+        ("weight_for_reps", 5, "110.000", "100.000"),
+    ]
+
+    lighter = finish(auth_client, bench.id, "90", 22)
+    assert auth_client.delete(f"/workouts/{lighter}").status_code == 204
+
+    assert {older: marks(auth_client, older), newer: marks(auth_client, newer)} == synced
