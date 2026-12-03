@@ -43,7 +43,7 @@ export function PreferencesCard() {
       <RoutineText>Unidade de carga</RoutineText>
       <View style={routineStyles.row}>
         {UNITS.map(({ value, label }) => (
-          <RoutineButton key={value} label={label} disabled={saving}
+          <RoutineButton key={value} compact label={label} disabled={saving}
             selected={preferences.weight_unit === value}
             onPress={() => void change({ weight_unit: value })} />
         ))}
@@ -51,7 +51,7 @@ export function PreferencesCard() {
       <RoutineText>Descanso padrão entre séries</RoutineText>
       <View style={routineStyles.row}>
         {REST_OPTIONS.map((seconds) => (
-          <RoutineButton key={seconds} label={restLabel(seconds)} disabled={saving}
+          <RoutineButton key={seconds} compact label={restLabel(seconds)} disabled={saving}
             accessibilityLabel={`Descanso padrão de ${restLabel(seconds)}`}
             selected={preferences.default_rest_seconds === seconds}
             onPress={() => void change({ default_rest_seconds: seconds })} />

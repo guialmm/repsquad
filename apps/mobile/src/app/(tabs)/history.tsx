@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router } from "expo-router";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
 import {
@@ -12,9 +12,10 @@ import {
 import { useWorkoutHistoryPages } from "@/history/api";
 import { HistoryStatus } from "@/history/status";
 import { useTheme } from "@/theme";
+import { Text } from "@/components/text";
 
 export default function HistoryScreen() {
-  const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
+  const { colors, spacing, fontSize, radius } = useTheme();
   const { items, hasMore, loading, error, loadMore, signedOut } = useWorkoutHistoryPages();
   if (signedOut) return <Redirect href="/login" />;
 
@@ -32,12 +33,20 @@ export default function HistoryScreen() {
               accessibilityRole="button"
               accessibilityLabel="Séries por grupo muscular"
               onPress={() => router.push("/stats")}
-              style={[styles.statsButton, { backgroundColor: colors.accent, borderRadius: radius.md }]}
+              style={({ pressed }) => [
+                styles.statsButton,
+                styles.card,
+                {
+                  backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg,
+                  opacity: pressed ? 0.6 : 1, minHeight: 56,
+                },
+              ]}
             >
-              <Ionicons name="bar-chart" size={18} color={colors.accentText} />
-              <Text style={[headingStyle, { color: colors.accentText, fontSize: fontSize.sm }]}>
+              <Ionicons name="bar-chart" size={18} color={colors.accent} />
+              <Text style={{ flex: 1, color: colors.text, fontSize: fontSize.md, fontWeight: "600" }}>
                 Séries por grupo muscular
               </Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </Pressable>
           </View>
         }
@@ -65,13 +74,12 @@ export default function HistoryScreen() {
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push(`/history/${item.id}`)}
-            style={[
+            style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 },
               styles.card,
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
-                borderLeftColor: colors.primary,
-                borderRadius: radius.md,
+                borderRadius: radius.lg,
                 padding: spacing.md,
                 gap: spacing.sm,
               },
@@ -79,10 +87,10 @@ export default function HistoryScreen() {
           >
             <View style={styles.cardHeader}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.title, headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
+                <Text style={[styles.title, { color: colors.text, fontSize: fontSize.lg, letterSpacing: -0.3 }]}>
                   {item.name}
                 </Text>
-                <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>
+                <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
                   {formatWorkoutDate(item.start_time)}
                 </Text>
               </View>
@@ -91,20 +99,20 @@ export default function HistoryScreen() {
 
             <View style={[styles.statsRow, { borderTopColor: colors.border, paddingTop: spacing.sm }]}>
               <View style={styles.stat}>
-                <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Duração</Text>
-                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
+                <Text style={{ color: colors.textMuted, fontSize: 13 }}>Duração</Text>
+                <Text style={[styles.statValue, { color: colors.text }]}>
                   {formatDuration(workoutDuration(item.start_time, item.end_time))}
                 </Text>
               </View>
               <View style={styles.stat}>
-                <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Volume</Text>
-                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
+                <Text style={{ color: colors.textMuted, fontSize: 13 }}>Volume</Text>
+                <Text style={[styles.statValue, { color: colors.text }]}>
                   {formatVolumeKg(Number(item.volume_kg))}
                 </Text>
               </View>
               <View style={styles.stat}>
-                <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>Exercícios</Text>
-                <Text style={[headingStyle, { color: colors.text, fontSize: fontSize.lg }]}>
+                <Text style={{ color: colors.textMuted, fontSize: 13 }}>Exercícios</Text>
+                <Text style={[styles.statValue, { color: colors.text }]}>
                   {item.exercise_count}
                 </Text>
               </View>
@@ -142,8 +150,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   card: {
-    borderWidth: 1,
-    borderLeftWidth: 3,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   cardHeader: {
     flexDirection: "row",
@@ -155,10 +162,15 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   stat: {
+    flex: 1,
     gap: 2,
+  },
+  statValue: {
+    fontSize: 17,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
 });
