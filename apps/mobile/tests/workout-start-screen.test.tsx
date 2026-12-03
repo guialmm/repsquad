@@ -36,7 +36,7 @@ const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
 const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 
-function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1, send?: () => Promise<Response>) {
+function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1, { previous = [], send, secondExercise = 12 }: { previous?: unknown[]; send?: () => Promise<Response>; secondExercise?: number } = {}) {
   return mockApi({
     ...(send ? { "POST /workouts": send } : {}),
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
@@ -49,12 +49,14 @@ function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1, send?: 
     "GET /routine-folders": { body: [folder] },
     "GET /routines": { body: [] },
     "GET /routines?folder_id=3": { body: [routine] },
+    "GET /workouts/previous-sets/10?load_mode=total": { body: previous },
+    "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
     "GET /routines/7": {
       body: {
         ...routine,
         exercises: [
           { exercise_id: 10, superset_id: supersetId, rest_seconds: restSeconds, sets: [target] },
-          { exercise_id: 12, superset_id: supersetId, rest_seconds: null },
+          { exercise_id: secondExercise, superset_id: supersetId, rest_seconds: null, sets: secondExercise === 10 ? [target] : [] },
         ],
       },
     },
@@ -144,7 +146,7 @@ test("recupera após reabrir um treino rejeitado por rotina excluída", async ()
   const send = jest.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ detail: "Rotina não encontrada." }), { status: 404 }))
     .mockResolvedValueOnce(new Response("{}", { status: 201 }));
-  const fetch = mockRoutineApi(90, null, send);
+  const fetch = mockRoutineApi(90, null, { send });
   const triggers = { onForeground: () => () => {}, onReconnect: () => () => {} };
   const app = <actual.OutboxProvider triggers={triggers}><WorkoutScreen /></actual.OutboxProvider>;
   const { unmount } = await render(app);
@@ -242,6 +244,9 @@ test("adiciona o primeiro exercício e uma série a um treino livre", async () =
   mockApi({
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
     "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
+    "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
+    "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    "GET /workouts/previous-sets/14?load_mode=total": { body: [] },
   });
   await fireEvent.press(await screen.findByRole("button", { name: "Adicionar exercício" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Supino reto" }));
@@ -310,6 +315,9 @@ test("troca o exercício e mantém as séries concluídas no original", async ()
   mockApi({
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
     "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
+    "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
+    "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    "GET /workouts/previous-sets/14?load_mode=total": { body: [] },
   });
   await fireEvent.press(screen.getByRole("button", { name: "Trocar Supino reto" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Crucifixo" }));
@@ -355,4 +363,32 @@ test("finaliza apenas as séries feitas e reaproveita o mesmo envio ao tentar no
   expect(add).toHaveBeenCalledTimes(2);
   expect(add).toHaveBeenLastCalledWith(payload, 4);
   expect(mockStorage.has(draftKey)).toBe(false);
+});
+
+test("preenche carga e repetições com o anterior em um toque e recupera os dados offline", async () => {
+  mockRoutineApi(undefined, null, { previous: [{ sets: [{ weight_kg: "42.500", reps: 9 }] }] });
+  const { unmount } = await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  const name = /Anterior: 42,5 kg × 9 · Usar valores da série 1 de Supino reto/;
+  await fireEvent.press(await screen.findByRole("button", { name }));
+  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("42.500");
+  expect(screen.getByLabelText("Repetições da série 1 de Supino reto").props.value).toBe("9");
+  expect(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" })).toBeOnTheScreen();
+
+  await unmount();
+  mockApiOffline();
+  await render(<WorkoutScreen />);
+  expect(await screen.findByRole("button", { name })).toBeOnTheScreen();
+});
+
+test("cada ocorrência do exercício copia as próprias séries anteriores", async () => {
+  mockRoutineApi(90, null, { secondExercise: 10, previous: [
+    { sets: [{ weight_kg: "40.000", reps: 8 }] },
+    { sets: [{ weight_kg: "50.000", reps: 6 }] },
+  ] });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: /Anterior: 50 kg × 6/ }));
+  expect(screen.getAllByLabelText("Carga (kg) da série 1 de Supino reto").map((input) => input.props.value))
+    .toEqual(["27.50", "50.000"]);
 });

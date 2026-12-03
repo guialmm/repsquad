@@ -1923,6 +1923,104 @@
         }
       }
     },
+    "/workouts/previous-sets/{exercise_id}": {
+      "get": {
+        "tags": [
+          "treinos"
+        ],
+        "summary": "Previous Sets",
+        "description": "Séries da sessão mais recente da conta com este exercício e modo de carga.",
+        "operationId": "previous_sets_workouts_previous_sets__exercise_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Exercise Id"
+            }
+          },
+          {
+            "name": "load_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "total",
+                "per_side"
+              ],
+              "type": "string",
+              "default": "total",
+              "title": "Load Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreviousExerciseOccurrence"
+                  },
+                  "title": "Response Previous Sets Workouts Previous Sets  Exercise Id  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workouts": {
       "post": {
         "tags": [
@@ -3530,6 +3628,54 @@
           "ids"
         ],
         "title": "OrderInput"
+      },
+      "PreviousExerciseOccurrence": {
+        "properties": {
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/PreviousSet"
+            },
+            "type": "array",
+            "title": "Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sets"
+        ],
+        "title": "PreviousExerciseOccurrence"
+      },
+      "PreviousSet": {
+        "properties": {
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weight_kg",
+          "reps"
+        ],
+        "title": "PreviousSet"
       },
       "RankingEntryOut": {
         "properties": {
