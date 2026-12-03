@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.main import app
 from app.models import User
 from app.security import create_access_token
 from tests.factories import make_user
@@ -69,3 +70,13 @@ def test_each_person_changes_only_their_own_preferences(auth_client, client, db)
     auth_client.patch(URL, json={"weight_unit": "lb", "default_rest_seconds": 60})
 
     assert client.get(URL, headers=other_headers).json() == DEFAULTS
+
+
+def test_update_schema_does_not_advertise_null():
+    """O OpenAPI (e o schema.d.ts) não pode prometer `null`: a API responde 422."""
+    schema = app.openapi()["components"]["schemas"]["PreferencesUpdate"]
+
+    for field in ("weight_unit", "default_rest_seconds"):
+        assert "null" not in str(schema["properties"][field])
+        assert "default" not in schema["properties"][field]
+    assert schema.get("required", []) == []

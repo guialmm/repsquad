@@ -5,12 +5,12 @@ A carga continua guardada sempre em kg: `weight_unit` só diz como o app mostra 
 
 from typing import Annotated, Literal, Self
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy.orm import Session
+from pydantic.json_schema import JsonDict, SkipJsonSchema
 
 from app.auth.dependencies import CurrentUser
-from app.db import get_session
+from app.routines.folders import Db
 
 router = APIRouter(prefix="/me", tags=["preferências"])
 
@@ -25,13 +25,23 @@ class PreferencesOut(BaseModel):
     default_rest_seconds: RestSeconds
 
 
+def _no_default(schema: JsonDict) -> None:
+    """Tira o `"default": null` do schema: o campo é opcional, mas nunca nulo."""
+    schema.pop("default", None)
+
+
 class PreferencesUpdate(BaseModel):
-    """Só os campos enviados mudam. Campo desconhecido ou nulo é recusado (422)."""
+    """Só os campos enviados mudam. Campo desconhecido ou nulo é recusado (422).
+
+    O `None` é só o "não veio": ele fica fora do schema publicado (`SkipJsonSchema`).
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    weight_unit: WeightUnit | None = None
-    default_rest_seconds: RestSeconds | None = None
+    weight_unit: WeightUnit | SkipJsonSchema[None] = Field(None, json_schema_extra=_no_default)
+    default_rest_seconds: RestSeconds | SkipJsonSchema[None] = Field(
+        None, json_schema_extra=_no_default
+    )
 
     @model_validator(mode="after")
     def no_nulls(self) -> Self:
@@ -49,7 +59,7 @@ def read_preferences(user: CurrentUser):
 def update_preferences(
     data: PreferencesUpdate,
     user: CurrentUser,
-    session: Annotated[Session, Depends(get_session)],
+    session: Db,
 ):
     for name, value in data.model_dump(exclude_unset=True).items():
         setattr(user, name, value)

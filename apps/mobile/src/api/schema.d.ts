@@ -873,12 +873,20 @@ export interface components {
         /**
          * PreferencesUpdate
          * @description Só os campos enviados mudam. Campo desconhecido ou nulo é recusado (422).
+         *
+         *     O `None` é só o "não veio": ele fica fora do schema publicado (`SkipJsonSchema`).
          */
         PreferencesUpdate: {
-            /** Weight Unit */
-            weight_unit?: ("kg" | "lb") | null;
-            /** Default Rest Seconds */
-            default_rest_seconds?: number | null;
+            /**
+             * Weight Unit
+             * @enum {string}
+             */
+            weight_unit?: "kg" | "lb";
+            /**
+             * Default Rest Seconds
+             * @description De 0 a 3600 (1 hora).
+             */
+            default_rest_seconds?: number;
         };
         /** RankingEntryOut */
         RankingEntryOut: {
@@ -1574,6 +1582,24 @@ export interface operations {
                     "application/json": components["schemas"]["PreferencesOut"];
                 };
             };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
         };
     };
     update_preferences_me_preferences_patch: {
@@ -1598,6 +1624,24 @@ export interface operations {
                     "application/json": components["schemas"]["PreferencesOut"];
                 };
             };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1605,6 +1649,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
                 };
             };
         };
