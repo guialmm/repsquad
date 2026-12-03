@@ -1,6 +1,6 @@
 """Estatísticas: séries por grupo muscular na semana (segunda a domingo, horário de Brasília)."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, tzinfo
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -105,3 +105,16 @@ def test_exercise_without_muscles_counts_nothing() -> None:
 
 def test_no_workouts_no_weeks() -> None:
     assert weekly_sets([]) == {}
+
+
+class _NoOffset(tzinfo):
+    """Fuso que não sabe o próprio deslocamento: na prática, horário sem fuso."""
+
+    def utcoffset(self, dt: datetime | None) -> None:
+        return None
+
+
+def test_week_start_refuses_a_timezone_without_offset() -> None:
+    """Achado do teste de mutação (#54)."""
+    with pytest.raises(ValueError, match="^O horário precisa ter fuso"):
+        week_start(datetime(2026, 12, 2, 10, 0, tzinfo=_NoOffset()))

@@ -167,3 +167,26 @@ def test_records_come_ordered_by_exercise() -> None:
 def test_exercise_not_done_today_has_no_record() -> None:
     previous = {SUPINO: _bests("100", "133.333", {10: "100"})}
     assert broken_records(previous, current={}) == []
+
+
+# Achados do teste de mutação (#54): cada teste abaixo mata um mutante que sobrevivia.
+
+
+def test_1rm_of_zero_weight_is_zero() -> None:
+    assert estimated_1rm(Decimal(0), 5) == Decimal("0.000")
+
+
+def test_1rm_rounds_half_up_to_grams() -> None:
+    # Meio grama sobe (ROUND_HALF_UP); o padrão do Python (meio para o par) desceria.
+    assert estimated_1rm(Decimal("100.0025"), 1) == Decimal("100.003")
+    # 10,00125 × (30 + 30) / 30 = 20,0025
+    assert estimated_1rm(Decimal("10.00125"), 30) == Decimal("20.003")
+
+
+def test_1rm_error_says_what_is_wrong() -> None:
+    with pytest.raises(ValueError, match="^O 1RM precisa de pelo menos 1 repetição"):
+        estimated_1rm(Decimal(100), 0)
+
+
+def test_light_weight_and_single_rep_still_count() -> None:
+    assert counts_for_records(SetLog(SUPINO, Decimal("0.5"), 1))

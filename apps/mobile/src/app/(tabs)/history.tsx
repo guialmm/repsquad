@@ -23,6 +23,7 @@ export default function HistoryScreen() {
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
+        maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 32 }}
         contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
         ListHeaderComponent={
           <View style={{ gap: spacing.sm }}>

@@ -10,12 +10,16 @@ import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines
 import { createDraftStore } from "./draft";
 import { LiveSets } from "./live-sets";
 import type { Routine } from "./offline-cache";
+import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload } from "./outbox";
+import { useOutbox } from "./outbox-context";
+import { syncRestNotification } from "./rest-notification";
+import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
 import { useWorkoutStartData } from "./use-workout-start-data";
-import { buildWorkoutDraft, type WorkoutDraft } from "./workout-draft";
+import { buildWorkoutDraft, workoutToSend, type WorkoutDraft } from "./workout-draft";
 
 export function WorkoutStartScreen() {
   const { user, token, isLoading } = useAuth();
-  if (user && token) return <WorkoutStart key={user.id} ownerId={user.id} />;
+  if (user && token) return <WorkoutStart key={user.id} ownerId={user.id} token={token} />;
   return (
     <RoutinePage>
       <FlyerHeading title="Treino" />
@@ -24,15 +28,27 @@ export function WorkoutStartScreen() {
   );
 }
 
-function WorkoutStart({ ownerId }: { ownerId: number }) {
+function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
   const focused = useIsFocused();
+  const { add, pending, revision, retryWithoutRoutine } = useOutbox();
   const [store] = useState(() => createDraftStore<WorkoutDraft>(ownerId));
   const [draft, setDraft] = useState<WorkoutDraft | null>();
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [finished, setFinished] = useState<string>();
+  const [rejected, setRejected] = useState<OutboxItem<OutboxPayload>[]>([]);
+  const [recoveryError, setRecoveryError] = useState<string>();
+  const [recovering, setRecovering] = useState(false);
   const writing = useRef(false);
+  const [rest, setRest] = useState<ActiveRest | null>(null);
+
+  const deadline = rest?.endsAt ?? null;
+  useEffect(() => {
+    void syncRestNotification(deadline);
+    return () => { void syncRestNotification(null); };
+  }, [deadline]);
 
   useEffect(() => {
     let active = true;
@@ -43,23 +59,71 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
     return () => { active = false; };
   }, [attempt, store]);
 
-  async function write(makeDraft: () => WorkoutDraft | null, failure: string) {
+  useEffect(() => {
+    if (!focused) return;
+    let active = true;
+    void pending().then(
+      (items) => { if (active) setRejected(items.filter((item) => item.status === "rejected")); },
+      () => { if (active) setRecoveryError("Não foi possível ler a fila de treinos."); },
+    );
+    return () => { active = false; };
+  }, [focused, pending, revision]);
+
+  async function recover(clientId: string) {
+    setRecovering(true);
+    setRecoveryError(undefined);
+    try {
+      await retryWithoutRoutine(clientId, ownerId);
+    } catch {
+      setRecoveryError("Não foi possível colocar o treino na fila novamente.");
+    } finally {
+      setRecovering(false);
+    }
+  }
+
+  async function write(
+    makeDraft: () => WorkoutDraft | null | Promise<WorkoutDraft | null>,
+    failure: string,
+    nextRest?: { exercise: string; seconds: number },
+  ) {
     if (writing.current) return;
     writing.current = true;
     setBusy(true);
     setError(null);
     try {
-      const next = makeDraft();
+      const next = await makeDraft();
       if (next) await store.save(next);
       else await store.clear();
+      if (!next) setRest(null);
+      if (nextRest) setRest(nextRest.seconds > 0
+        ? { exercise: nextRest.exercise, endsAt: Date.now() + nextRest.seconds * 1000 }
+        : null);
       setDraft(next);
       setConfirmDiscard(false);
+      return true;
     } catch {
       setError(failure);
     } finally {
       writing.current = false;
       setBusy(false);
     }
+  }
+
+  function finish(current: WorkoutDraft) {
+    void write(async () => {
+      const endTime = current.finalized_at
+        ?? new Date(Math.max(Date.now(), Date.parse(current.start_time))).toISOString();
+      if (!current.finalized_at) {
+        const finalized = { ...current, finalized_at: endTime };
+        await store.save(finalized);
+        setDraft(finalized);
+        setRest(null);
+      }
+      await add(workoutToSend(current, endTime), ownerId);
+      return null;
+    }, "Não foi possível finalizar o treino. Tente novamente.").then((saved) => {
+      if (saved) setFinished(current.client_id);
+    });
   }
 
   return (
@@ -72,6 +136,21 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
           setAttempt((value) => value + 1);
         }} />
       ) : <RoutineText>Verificando treino salvo…</RoutineText>)}
+      {recoveryError && <RoutineText alert>{recoveryError}</RoutineText>}
+      {rejected.map((item) => (
+        <RoutineCard key={item.clientId}>
+          <RoutineText heading>{item.payload.name || "Treino finalizado"}</RoutineText>
+          <RoutineText alert>Treino recusado pela API. As séries estão guardadas neste aparelho.</RoutineText>
+          {item.lastError && <RoutineText>{item.lastError}</RoutineText>}
+          {canRetryWithoutRoutine(item) && (
+            <RoutineButton label="Reenviar sem rotina" disabled={recovering}
+              onPress={() => void recover(item.clientId)} />
+          )}
+        </RoutineCard>
+      ))}
+      {finished && draft === null && !rejected.some((item) => item.clientId === finished) && (
+        <RoutineText>Treino salvo na fila de envio.</RoutineText>
+      )}
       {draft === null && focused && (
         <StartChoices
           busy={busy}
@@ -81,13 +160,27 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
           )}
         />
       )}
-      {draft && (
+      {draft?.finalized_at && (
+        <RoutineCard>
+          <RoutineText heading>{draft.name}</RoutineText>
+          <RoutineText>O treino está pronto para ser enviado.</RoutineText>
+          <RoutineButton label="Tentar finalizar novamente" primary disabled={busy} onPress={() => finish(draft)} />
+        </RoutineCard>
+      )}
+      {draft && !draft.finalized_at && (
         <>
           <RoutineText heading>{draft.name}</RoutineText>
-          <LiveSets draft={draft} disabled={busy} onChange={(next) => void write(
-            () => next, "Não foi possível salvar as alterações. Tente novamente.",
+          {rest && (
+            <RestTimer rest={rest} onSkip={() => setRest(null)}
+              onAdjust={(direction) => setRest({
+                ...rest, endsAt: adjustRestEnd(rest.endsAt, direction, Date.now()),
+              })} />
+          )}
+          <LiveSets draft={draft} ownerId={ownerId} token={token} disabled={busy} onChange={(next, nextRest) => void write(
+            () => next, "Não foi possível salvar as alterações. Tente novamente.", nextRest,
           )} />
           <RoutineCard>
+            <RoutineButton label="Finalizar treino" primary disabled={busy || confirmDiscard} onPress={() => finish(draft)} />
             {confirmDiscard ? (
               <>
                 <RoutineText>Descartar este treino?</RoutineText>

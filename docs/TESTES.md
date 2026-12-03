@@ -26,6 +26,7 @@ A dificuldade é para quem nunca escreveu aquele tipo de teste. Com a infraestru
 |---|---|---|---|---|
 | **Unitário** | API e app | Uma função dá o resultado certo, sem banco nem rede | `pytest` / `jest-expo` | 🟢 fácil |
 | **Propriedades** | API | Uma regra vale para **qualquer** entrada, não só os exemplos (ex.: 1RM nunca é menor que a carga; o parser nunca quebra) | `hypothesis` | 🟡 média |
+| **Mutação** | API | Os testes dos cálculos pegam de verdade um erro no código: o mutmut muda o código (troca `>` por `>=`, `+` por `-`) e algum teste precisa falhar | `mutmut` | 🔴 difícil |
 | **Integração** | API | O endpoint funciona de ponta a ponta com o **Postgres de verdade**: resposta, banco, erros | `pytest` + `httpx` + Postgres | 🟡 média |
 | **Migração** | API | As migrações sobem, descem e batem com os models | `alembic` no CI | 🟡 média |
 | **Segurança** | API | Ninguém acessa sem login, nem vê os dados de outro usuário; sem dependência vulnerável | `pytest`, `ruff` (regras S), `pip-audit`, `npm audit` | 🟡 média |
@@ -189,14 +190,84 @@ Se ele achar uma falha, a saída mostra um `curl` para reproduzir. A correção 
 - **500:** é bug da API. Exemplos já achados: página gigante na busca de exercícios e o caractere NUL no `q`.
 - **Status não documentado:** acrescente o `responses=` na rota. O 401 de quem usa o token e o 400 de corpo ilegível já entram sozinhos (`app/openapi_responses.py`).
 
+## Teste de mutação (mutmut)
+
+A cobertura diz que uma linha **rodou** num teste, não que um teste **conferiu** o resultado dela. O mutmut faz centenas de cópias dos cálculos, cada uma com um pequeno erro (o "mutante"): troca `>` por `>=`, `ROUND_HALF_UP` por nada, `continue` por `break`. Depois, roda os testes de cada cópia:
+- **morto:** algum teste falhou. Ótimo, os testes pegaram o erro;
+- **sobrevivente:** todos passaram. Falta um teste que confira aquilo.
+
+A nota é `mortos / (mortos + sobreviventes)` e precisa passar de **85% em cada módulo**: um módulo bem testado não esconde outro fraco, e um módulo sem resultado avaliado também falha. Hoje ele olha os três módulos de cálculo: recordes (`app/workouts/records.py`), estatísticas (`app/workouts/stats.py`) e parser da ficha (`app/routines/sheet_parser.py`). A lista fica no `[tool.mutmut]` do `pyproject.toml`.
+
+Rodar na máquina (só testes unitários, sem banco; leva uns 10 minutos):
+
+```
+cd apps/api
+uv run mutmut run
+uv run mutmut results                 # lista os sobreviventes
+uv run mutmut show <nome-do-mutante>  # mostra o que ele mudou no código
+```
+
+No GitHub, ele roda toda segunda-feira e quando alguém pede: Actions → **Teste de mutação** → Run workflow. A nota de cada módulo aparece no resumo da execução, e o passo falha se algum ficar abaixo de 85%.
+
+Achou um sobrevivente? Escreva um teste que falharia com aquela mudança. Alguns mutantes não mudam o comportamento: por exemplo, trocar um `or` por `and` numa conferência que a linha seguinte repete. Esses podem ficar, desde que a nota continue acima do mínimo.
+
 ## Quando cada coisa roda
 
 | Momento | O que roda |
 |---|---|
 | Cada push em PR | lint, tipos, unitários, propriedades, integração, componentes, migração, segurança estática, cobertura |
 | Cada merge na `main` | tudo acima + deploy no Render + smoke pós-deploy |
-| Toda semana (agendado) e antes de cada APK | contrato (Schemathesis), E2E (Maestro), auditoria de dependências |
+| Toda semana (agendado) e antes de cada APK | contrato (Schemathesis), mutação (mutmut), E2E (Maestro), auditoria de dependências |
 | Sob demanda | carga (Locust), roteiro manual offline com modo avião |
+
+### Teste de carga local com Locust
+
+Use um Postgres descartável. O teste cria 30 contas sintéticas, uma rotina para cada
+conta e treinos a cada volta. Também zera as métricas SQL desse contêiner antes da medição.
+O servidor da API e o banco ficam em portas de loopback fixas. O teste não segue
+redirecionamentos.
+
+Na raiz, suba um Postgres 16 separado com a extensão de métricas:
+
+```sh
+docker run -d --name repsquad-locust-33 -p 127.0.0.1:55439:5432 \
+  -e POSTGRES_USER=treinos -e POSTGRES_PASSWORD=treinos -e POSTGRES_DB=treinos_load \
+  postgres:16 -c shared_preload_libraries=pg_stat_statements
+docker exec repsquad-locust-33 pg_isready -U treinos -d treinos_load
+docker exec repsquad-locust-33 psql -U treinos -d treinos_load \
+  -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+```
+
+Em `apps/api`, configure o ambiente, aplique as migrações, carregue a biblioteca e
+deixe a API rodando com um processo:
+
+```sh
+export DATABASE_URL=postgresql+psycopg://treinos:treinos@127.0.0.1:55439/treinos_load
+export ENVIRONMENT=development SENTRY_DSN= RESEND_API_KEY= MIN_APP_VERSION=
+uv run --locked alembic upgrade head
+uv run --locked python -m app.seed.exercises
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18033
+```
+
+No PowerShell, configure cada variável com `$env:NOME = 'valor'` e rode os comandos
+Docker em uma linha, sem as barras de continuação. Em outro terminal, em `apps/api`:
+
+```sh
+uv run --locked --with locust==2.48.0 python tools/load_test.py
+```
+
+O Locust faz login uma vez por conta, lista rotinas, busca exercícios, finaliza um treino
+e consulta as séries semanais calculadas a partir dos treinos gravados. A API ainda não
+expõe o histórico individual neste cenário. O Locust inicia seis sessões por segundo.
+Os usuários aguardam o 30º login bem-sucedido e então executam o cenário por 60 segundos.
+A meta nessa janela é zero erros e pelo menos 95% das respostas em menos de 300 ms.
+Requisições que terminam após o prazo ficam fora da medição. A subida tem um relatório
+separado com o tempo e as falhas de login. O comando sai com código 1 se não autenticar
+as 30 sessões ou se ficar fora da meta. A saída também lista as cinco consultas de maior
+tempo acumulado no Postgres durante a subida, a janela e o encerramento.
+
+Para repetir em uma base limpa, pare a API e remova apenas o contêiner descartável com
+`docker rm -f -v repsquad-locust-33` antes de recriá-lo.
 
 ## Quem cuida de quê
 

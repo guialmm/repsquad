@@ -34,50 +34,74 @@ type WorkoutList = {
 };
 type Pagination = { token: string; controller: AbortController; page: number; busy: boolean };
 
+function olderWorkouts(items: Schemas["WorkoutSummary"][], firstPage: Schemas["WorkoutSummary"][]) {
+  const boundary = firstPage.at(-1);
+  if (!boundary) return [];
+  const time = Date.parse(boundary.start_time);
+  return items.filter((item) => {
+    const startedAt = Date.parse(item.start_time);
+    return startedAt < time || (startedAt === time && item.id < boundary.id);
+  });
+}
+
 export function useWorkoutHistoryPages() {
   const { token, isLoading } = useAuth();
   const [state, setState] = useState<WorkoutList>();
   const pagination = useRef<Pagination | null>(null);
 
-  const loadMore = useCallback(async () => {
+  const load = useCallback(async (refresh: boolean) => {
     const request = pagination.current;
     if (!request || request.busy || request.controller.signal.aborted) return;
 
     request.busy = true;
     const { signal } = request.controller;
-    setState((current) => current && { ...current, loading: true, error: false });
+    setState((current) => current && { ...current, loading: true, error: refresh && current.error });
     try {
       const page = await requestJson<Schemas["WorkoutPage"]>(
-        "/workouts?limit=20&page=" + request.page, request.token, signal,
+        "/workouts?limit=20&page=" + (refresh ? 1 : request.page), request.token, signal,
       );
       if (signal.aborted) return;
-      request.page++;
+      const keepOlder = refresh && request.page > 2 && page.has_more;
+      request.page = refresh ? (keepOlder ? request.page : 2) : request.page + 1;
       setState((current) => {
         const items = current?.items ?? [];
         const known = new Set(items.map((item) => item.id));
+        const updated = refresh
+          ? [...page.items, ...(keepOlder ? olderWorkouts(items, page.items) : [])]
+          : [...items, ...page.items.filter((item) => !known.has(item.id))];
         return {
           token: request.token,
-          items: [...items, ...page.items.filter((item) => !known.has(item.id))],
-          hasMore: page.has_more,
+          items: updated,
+          hasMore: keepOlder ? current?.hasMore ?? page.has_more : page.has_more,
           loading: false,
-          error: false,
+          error: keepOlder && Boolean(current?.error),
         };
       });
     } catch {
-      if (!signal.aborted) setState((current) => current && { ...current, loading: false, error: true });
+      if (!signal.aborted) {
+        setState((current) => current && { ...current, loading: false, error: !refresh || current.error });
+      }
     } finally {
       request.busy = false;
     }
   }, []);
 
   useFocusEffect(useCallback(() => {
-    if (!token) return;
+    if (!token) {
+      pagination.current = null;
+      setState(undefined);
+      return;
+    }
     const controller = new AbortController();
-    pagination.current = { token, controller, page: 1, busy: false };
-    setState({ token, hasMore: false, loading: true, error: false });
-    void loadMore();
+    const previous = pagination.current;
+    const page = previous?.token === token ? previous.page : 1;
+    pagination.current = { token, controller, page, busy: false };
+    if (page === 1) setState({ token, hasMore: false, loading: true, error: false });
+    void load(page > 1);
     return () => controller.abort();
-  }, [token, loadMore]));
+  }, [token, load]));
+
+  const loadMore = useCallback(() => load(false), [load]);
 
   const current = state?.token === token ? state : undefined;
   return { ...current, loadMore, signedOut: !isLoading && !token };

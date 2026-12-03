@@ -8,11 +8,15 @@ import { useAuth } from "@/auth/auth-context";
 import { mockApi } from "./helpers/mock-api";
 
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
+let mockFocused = true;
+
 jest.mock("expo-router", () => ({
   router: { push: jest.fn() },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => ({ id: "7" }),
-  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+  useFocusEffect: (effect: () => void) => require("react").useEffect(
+    () => mockFocused ? effect() : undefined, [effect, mockFocused],
+  ),
 }));
 
 const LIST = "GET /workouts?limit=20&page=1";
@@ -21,6 +25,7 @@ const workout = {
 };
 
 beforeEach(() => {
+  mockFocused = true;
   jest.mocked(useAuth).mockReturnValue({
     token: "token", user: null, isLoading: false,
     signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
@@ -71,4 +76,42 @@ test("detalhe usa nome, volume bilateral e recorde gravados", async () => {
   expect(await screen.findByText("Supino")).toBeOnTheScreen();
   expect(screen.getAllByText("360 kg").length).toBeGreaterThan(0);
   expect(screen.getByText("Novo recorde")).toBeOnTheScreen();
+});
+
+test("voltar do detalhe atualiza só a primeira página e mantém as páginas carregadas", async () => {
+  const newest = { ...workout, exercise_count: 1, volume_kg: "360" };
+  const firstPage = jest.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ items: [newest], has_more: true })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [{ ...newest, id: 8, name: "Pernas" }, newest], has_more: true,
+    })));
+  const secondPage = jest.fn(async () => new Response(JSON.stringify({
+    items: [{ ...newest, id: 6, name: "Costas" }], has_more: true,
+  })));
+  const thirdPage = jest.fn(async () => new Response(JSON.stringify({
+    items: [{ ...newest, id: 5, name: "Ombros" }], has_more: false,
+  })));
+  mockApi({
+    [LIST]: firstPage,
+    "GET /workouts?limit=20&page=2": secondPage,
+    "GET /workouts?limit=20&page=3": thirdPage,
+  });
+  const { rerender } = await render(<HistoryScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Carregar mais treinos" }));
+  expect(await screen.findByText("Costas")).toBeOnTheScreen();
+
+  mockFocused = false;
+  await rerender(<HistoryScreen />);
+  mockFocused = true;
+  await rerender(<HistoryScreen />);
+
+  expect(screen.getByText("Costas")).toBeOnTheScreen();
+  expect(await screen.findByText("Pernas")).toBeOnTheScreen();
+  expect(screen.getAllByText("Peito")).toHaveLength(1);
+  expect(firstPage).toHaveBeenCalledTimes(2);
+  expect(secondPage).toHaveBeenCalledTimes(1);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Carregar mais treinos" }));
+  expect(await screen.findByText("Ombros")).toBeOnTheScreen();
+  expect(thirdPage).toHaveBeenCalledTimes(1);
 });

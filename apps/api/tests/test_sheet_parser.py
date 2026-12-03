@@ -389,3 +389,34 @@ def test_full_sheet_with_three_routines_and_the_real_library() -> None:
         ("FICHA - HIPERTROFIA", None),
         ("Alongamento 10 min", 2),
     ]
+
+
+# Achados do teste de mutação (#54): cada teste abaixo mata um mutante que sobrevivia.
+
+
+def test_index_skips_an_empty_main_name_and_keeps_the_aliases() -> None:
+    assert build_name_index({SUPINO: ["   ", "supino"]}) == {"supino": SUPINO}
+
+
+def test_unknown_item_does_not_hide_the_ones_after_it() -> None:
+    result = parse_sheet("Remada improvisada 3x10, Supino 4x10", INDEX)
+
+    assert [_ids(r) for r in result.routines] == [[SUPINO]]
+    assert [item.text for item in result.unrecognized] == ["Remada improvisada 3x10"]
+
+
+def test_header_splits_at_the_first_colon() -> None:
+    result = parse_sheet("A: Supino 4x10, Crucifixo: 3x12", INDEX)
+
+    assert [(r.name, _ids(r)) for r in result.routines] == [("A", [SUPINO, CRUCIFIXO])]
+
+
+@pytest.mark.parametrize("line", ["Treino B:", "Treino B –", "Treino B -"])
+def test_header_loses_the_punctuation_at_the_end(line: str) -> None:
+    assert [r.name for r in parse_sheet(line, INDEX).routines] == ["Treino B"]
+
+
+def test_text_after_a_dash_is_a_note_about_the_exercise() -> None:
+    result = parse_sheet("Supino reto - pausa no peito 4x8", INDEX)
+
+    assert [_ids(r) for r in result.routines] == [[SUPINO]]

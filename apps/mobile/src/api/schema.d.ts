@@ -104,6 +104,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Preferences */
+        get: operations["read_preferences_me_preferences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Preferences */
+        patch: operations["update_preferences_me_preferences_patch"];
+        trace?: never;
+    };
     "/exercises": {
         parameters: {
             query?: never;
@@ -342,6 +360,26 @@ export interface paths {
          * @description Copia o modelo para a conta: uma pasta nova com as rotinas, na ordem do modelo.
          */
         post: operations["use_template_routine_templates__template_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts/previous-sets/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Previous Sets
+         * @description Séries da sessão mais recente da conta com este exercício e modo de carga.
+         */
+        get: operations["previous_sets_workouts_previous_sets__exercise_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -918,6 +956,50 @@ export interface components {
         OrderInput: {
             /** Ids */
             ids: number[];
+        };
+        /** PreferencesOut */
+        PreferencesOut: {
+            /**
+             * Weight Unit
+             * @description Como o app mostra a carga; o banco é em kg.
+             * @enum {string}
+             */
+            weight_unit: "kg" | "lb";
+            /**
+             * Default Rest Seconds
+             * @description De 0 a 3600 (1 hora).
+             */
+            default_rest_seconds: number;
+        };
+        /**
+         * PreferencesUpdate
+         * @description Só os campos enviados mudam. Campo desconhecido ou nulo é recusado (422).
+         *
+         *     O `None` é só o "não veio": ele fica fora do schema publicado (`SkipJsonSchema`).
+         */
+        PreferencesUpdate: {
+            /**
+             * Weight Unit
+             * @enum {string}
+             */
+            weight_unit?: "kg" | "lb";
+            /**
+             * Default Rest Seconds
+             * @description De 0 a 3600 (1 hora).
+             */
+            default_rest_seconds?: number;
+        };
+        /** PreviousExerciseOccurrence */
+        PreviousExerciseOccurrence: {
+            /** Sets */
+            sets: components["schemas"]["PreviousSet"][];
+        };
+        /** PreviousSet */
+        PreviousSet: {
+            /** Weight Kg */
+            weight_kg: string | null;
+            /** Reps */
+            reps: number | null;
         };
         /** RankingEntryOut */
         RankingEntryOut: {
@@ -1649,6 +1731,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
+    read_preferences_me_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
+    update_preferences_me_preferences_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
@@ -2819,6 +2999,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    previous_sets_workouts_previous_sets__exercise_id__get: {
+        parameters: {
+            query?: {
+                load_mode?: "total" | "per_side";
+            };
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviousExerciseOccurrence"][];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Exercício não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
                 };
             };
         };
