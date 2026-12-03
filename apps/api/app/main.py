@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import readiness
+from app.app_version import document_update_required, require_min_app_version
 from app.auth.password_reset import router as password_reset_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
@@ -42,6 +43,12 @@ app = FastAPI(title="RepSquad API", lifespan=lifespan)
 app.add_exception_handler(RequestValidationError, validation_error_without_input)
 # O 500 inesperado também devolve o X-Request-ID (app/observability.py).
 app.add_exception_handler(Exception, server_error_with_request_id)
+
+# Antes do CORS: registrado antes, fica por dentro dele, e o 426 também leva os
+# cabeçalhos do CORS (senão o navegador do Expo web esconderia a resposta).
+app.middleware("http")(require_min_app_version)
+# O 426 sai do middleware: documenta no OpenAPI para os tipos do app o conhecerem.
+document_update_required(app)
 
 app.add_middleware(
     CORSMiddleware,
