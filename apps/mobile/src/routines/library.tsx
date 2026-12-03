@@ -174,7 +174,7 @@ function AccountLibrary({ token }: { token: string }) {
                             onPress={() => show({ kind: "routine", routine, folderId: folder?.id ?? null })}
                             style={({ pressed }) => [styles.routineName, { opacity: pressed ? 0.6 : 1 }]}
                           >
-                            <Text style={[styles.routineText, { color: colors.text }]} numberOfLines={1}>{routine.name}</Text>
+                            <Text style={[styles.routineText, { color: colors.text }]} numberOfLines={2}>{routine.name}</Text>
                           </Pressable>
                           <IconButton icon="chevron-up" label={`Subir rotina ${routine.name}`}
                             disabled={saving || index === 0} onPress={() => move(list, index, -1)} />
