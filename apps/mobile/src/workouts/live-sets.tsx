@@ -179,7 +179,6 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
   onSave: (set: LiveSet) => void;
 }) {
   const { colors, radius } = useTheme();
-  const fontsReady = useFontsReady();
   const [fields, setFields] = useState<DraftSet>(() => ({
     key: index, type: set.set_type, weight: formatSetWeight(set.weight_kg),
     reps: String(set.reps ?? ""), rpe: String(set.rpe ?? ""),
@@ -204,18 +203,6 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
       setError(failure instanceof Error ? failure.message : "Confira os dados da série.");
     }
   }
-
-  // Série aberta: campo com borda visível (3:1), para a carga vazia ser vista. Série feita: só o número.
-  const inputStyle = [
-    styles.input,
-    fontFor("600", fontsReady),
-    {
-      color: colors.text,
-      backgroundColor: set.completed ? "transparent" : colors.surface,
-      borderColor: set.completed ? "transparent" : colors.controlBorder,
-      borderRadius: radius.sm,
-    },
-  ];
 
   return (
     <View>
@@ -251,28 +238,12 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
         ) : (
           <Text style={[styles.colPrev, styles.previous, { color: colors.textMuted }]}>—</Text>
         )}
-        <TextInput
-          accessibilityLabel={`Carga (kg) da ${reference}`}
-          keyboardType="decimal-pad"
-          value={fields.weight}
-          editable={!disabled}
-          placeholder="—"
-          placeholderTextColor={colors.textMuted}
-          selectTextOnFocus
-          onChangeText={(weight) => setFields((current) => ({ ...current, weight }))}
-          style={[styles.colInput, ...inputStyle]}
-        />
-        <TextInput
-          accessibilityLabel={`Repetições da ${reference}`}
-          keyboardType="number-pad"
-          value={fields.reps}
-          editable={!disabled}
-          placeholder="—"
-          placeholderTextColor={colors.textMuted}
-          selectTextOnFocus
-          onChangeText={(reps) => setFields((current) => ({ ...current, reps }))}
-          style={[styles.colInput, ...inputStyle]}
-        />
+        <SetValueInput label={`Carga (kg) da ${reference}`} keyboardType="decimal-pad" value={fields.weight}
+          completed={set.completed} disabled={disabled}
+          onChange={(weight) => setFields((current) => ({ ...current, weight }))} />
+        <SetValueInput label={`Repetições da ${reference}`} keyboardType="number-pad" value={fields.reps}
+          completed={set.completed} disabled={disabled}
+          onChange={(reps) => setFields((current) => ({ ...current, reps }))} />
         <View style={styles.colCheck}>
           <Pressable
             accessibilityRole="button"
@@ -296,46 +267,93 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
       </View>
       {error && <View style={styles.rowNote}><RoutineText alert>{error}</RoutineText></View>}
       {options && (
-        <View style={[styles.options, { backgroundColor: colors.background, borderRadius: radius.md }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-            {TYPES.map(({ value, label }) => (
-              <RoutineButton key={value} compact label={label} selected={fields.type === value}
-                accessibilityLabel={`${label}, ${reference}`}
-                disabled={disabled} onPress={() => setFields((current) => ({ ...current, type: value }))} />
-            ))}
-          </ScrollView>
-          <View style={[routineStyles.row, { flexWrap: "nowrap" }]}>
-            <Text style={{ color: colors.textMuted, fontSize: 14 }}>RPE</Text>
-            <TextInput
-              accessibilityLabel={`RPE da ${reference}`}
-              keyboardType="decimal-pad"
-              value={fields.rpe}
-              editable={!disabled}
-              placeholder="—"
-              placeholderTextColor={colors.textMuted}
-              onChangeText={(rpe) => setFields((current) => ({ ...current, rpe }))}
-              style={[styles.rpe, fontFor("600", fontsReady), {
-                color: colors.text, backgroundColor: colors.surface,
-                borderColor: colors.controlBorder, borderRadius: radius.sm,
-              }]}
-            />
-            <View style={{ flex: 1 }} />
-            <RoutineButton compact primary label="Salvar série" accessibilityLabel={`Salvar ${reference}`}
-              disabled={disabled} onPress={() => save(set.completed)} />
-          </View>
-        </View>
+        <SetOptions fields={fields} reference={reference} disabled={disabled}
+          onChange={(change) => setFields((current) => ({ ...current, ...change }))}
+          onSave={() => save(set.completed)} />
       )}
     </View>
   );
 }
 
-function formatPrevious({ weight_kg, reps }: PreviousSet) {
-  const weight = formatSetWeight(weight_kg) || "—";
-  return "Anterior: " + weight + " kg × " + (reps ?? "—");
+/** Campo de carga ou de reps. Série aberta: borda visível (3:1), para o campo vazio ser visto. Série feita: só o número. */
+function SetValueInput({ label, keyboardType, value, completed, disabled, onChange }: {
+  label: string;
+  keyboardType: "decimal-pad" | "number-pad";
+  value: string;
+  completed: boolean;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const { colors, radius } = useTheme();
+  const fontsReady = useFontsReady();
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      keyboardType={keyboardType}
+      value={value}
+      editable={!disabled}
+      placeholder="—"
+      placeholderTextColor={colors.textMuted}
+      selectTextOnFocus
+      onChangeText={onChange}
+      style={[styles.colInput, styles.input, fontFor("600", fontsReady), {
+        color: colors.text,
+        backgroundColor: completed ? "transparent" : colors.surface,
+        borderColor: completed ? "transparent" : colors.controlBorder,
+        borderRadius: radius.sm,
+      }]}
+    />
+  );
+}
+
+/** Painel aberto pelo número da série: tipo da série, RPE e salvar. */
+function SetOptions({ fields, reference, disabled, onChange, onSave }: {
+  fields: DraftSet;
+  reference: string;
+  disabled: boolean;
+  onChange: (change: Partial<DraftSet>) => void;
+  onSave: () => void;
+}) {
+  const { colors, radius } = useTheme();
+  const fontsReady = useFontsReady();
+  return (
+    <View style={[styles.options, { backgroundColor: colors.background, borderRadius: radius.md }]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {TYPES.map(({ value, label }) => (
+          <RoutineButton key={value} compact label={label} selected={fields.type === value}
+            accessibilityLabel={`${label}, ${reference}`}
+            disabled={disabled} onPress={() => onChange({ type: value })} />
+        ))}
+      </ScrollView>
+      <View style={[routineStyles.row, { flexWrap: "nowrap" }]}>
+        <Text style={{ color: colors.textMuted, fontSize: 14 }}>RPE</Text>
+        <TextInput
+          accessibilityLabel={`RPE da ${reference}`}
+          keyboardType="decimal-pad"
+          value={fields.rpe}
+          editable={!disabled}
+          placeholder="—"
+          placeholderTextColor={colors.textMuted}
+          onChangeText={(rpe) => onChange({ rpe })}
+          style={[styles.rpe, fontFor("600", fontsReady), {
+            color: colors.text, backgroundColor: colors.surface,
+            borderColor: colors.controlBorder, borderRadius: radius.sm,
+          }]}
+        />
+        <View style={{ flex: 1 }} />
+        <RoutineButton compact primary label="Salvar série" accessibilityLabel={`Salvar ${reference}`}
+          disabled={disabled} onPress={onSave} />
+      </View>
+    </View>
+  );
 }
 
 function formatPreviousShort({ weight_kg, reps }: PreviousSet) {
   return (formatSetWeight(weight_kg) || "—") + " kg × " + (reps ?? "—");
+}
+
+function formatPrevious(previous: PreviousSet) {
+  return "Anterior: " + formatPreviousShort(previous);
 }
 
 const styles = StyleSheet.create({
