@@ -69,6 +69,14 @@ def _membership(db: Session, group_id: int, user_id: int) -> GroupMember | None:
     )
 
 
+def _active_member_count(db: Session, group_id: int) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(GroupMember)
+        .where(GroupMember.group_id == group_id, GroupMember.deleted_at.is_(None))
+    )
+
+
 def find_group(db: Session, group_id: int, user_id: int) -> Group:
     """O grupo, se a pessoa está nele. Senão, 404."""
     group = db.scalar(select(Group).where(Group.id == group_id, Group.deleted_at.is_(None)))
@@ -165,12 +173,7 @@ def join_group(data: JoinInput, db: Db, user: CurrentUser):
         select(GroupMember).where(GroupMember.group_id == group.id, GroupMember.user_id == user.id)
     )
     if membership is None or membership.deleted_at is not None:
-        members = db.scalar(
-            select(func.count())
-            .select_from(GroupMember)
-            .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
-        )
-        if members >= MAX_MEMBERS:
+        if _active_member_count(db, group.id) >= MAX_MEMBERS:
             raise HTTPException(status.HTTP_409_CONFLICT, GROUP_FULL)
     if membership is None:
         db.add(GroupMember(group_id=group.id, user_id=user.id))
@@ -219,16 +222,9 @@ def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
     current = week_start(moment)
     _, week_end = week_bounds(current)
     first_start, _ = week_bounds(current - timedelta(weeks=STREAK_MAX_WEEKS - 1))
-    workouts = db.execute(
-        select(Workout.owner_id, Workout.start_time).where(
-            Workout.owner_id.in_([member_id for member_id, _ in members]),
-            Workout.deleted_at.is_(None),
-            Workout.start_time >= first_start,
-            Workout.start_time < week_end,
-            # Treino com data no futuro (relógio errado, digitação) não adianta a meta.
-            Workout.end_time <= moment,
-        )
-    ).all()
+    workouts = _finished_workouts(
+        db, [member_id for member_id, _ in members], first_start, week_end, moment
+    )
     per_week = workouts_per_week(start for _, start in workouts)
     this_week = Counter(owner for owner, start in workouts if week_start(start) == current)
     done = per_week.get(current, 0)
@@ -244,6 +240,46 @@ def group_week(group_id: ResourceId, db: Db, user: CurrentUser):
             for member_id, name in members
         ],
     )
+
+
+def _finished_workouts(
+    db: Session, member_ids: list[int], start: datetime, end: datetime, moment: datetime
+) -> list[tuple[int, datetime]]:
+    """(dono, início) dos treinos dos membros que começaram entre `start` e `end` e já
+    terminaram em `moment`."""
+    rows = db.execute(
+        select(Workout.owner_id, Workout.start_time).where(
+            Workout.owner_id.in_(member_ids),
+            Workout.deleted_at.is_(None),
+            Workout.start_time >= start,
+            Workout.start_time < end,
+            # Treino com data no futuro (relógio errado, digitação) não adianta a meta.
+            Workout.end_time <= moment,
+        )
+    ).all()
+    return [(owner_id, start_time) for owner_id, start_time in rows]
+
+
+def _member_sets(db: Session, member_ids: list[int], exercise_id: int) -> dict[int, list[SetLog]]:
+    """Séries de cada membro no exercício, só de treinos já terminados."""
+    rows = db.execute(
+        select(Workout.owner_id, WorkoutSet.weight_kg, WorkoutSet.reps, WorkoutSet.set_type)
+        .join(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
+        .join(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .where(
+            Workout.owner_id.in_(member_ids),
+            WorkoutExercise.exercise_id == exercise_id,
+            Workout.deleted_at.is_(None),
+            # Como na meta semanal: só treinos já terminados (data no futuro não vale marca).
+            Workout.end_time <= now(),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutSet.deleted_at.is_(None),
+        )
+    ).all()
+    sets_by_member: dict[int, list[SetLog]] = {}
+    for owner_id, weight, reps, set_type in rows:
+        sets_by_member.setdefault(owner_id, []).append(SetLog(exercise_id, weight, reps, set_type))
+    return sets_by_member
 
 
 @router.get(
@@ -275,23 +311,7 @@ def group_ranking(
     if exercise is None:
         raise HTTPException(404, EXERCISE_NOT_FOUND)
     members = _members(db, group)
-    rows = db.execute(
-        select(Workout.owner_id, WorkoutSet.weight_kg, WorkoutSet.reps, WorkoutSet.set_type)
-        .join(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
-        .join(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
-        .where(
-            Workout.owner_id.in_([member_id for member_id, _ in members]),
-            WorkoutExercise.exercise_id == exercise_id,
-            Workout.deleted_at.is_(None),
-            # Como na meta semanal: só treinos já terminados (data no futuro não vale marca).
-            Workout.end_time <= now(),
-            WorkoutExercise.deleted_at.is_(None),
-            WorkoutSet.deleted_at.is_(None),
-        )
-    ).all()
-    sets_by_member: dict[int, list[SetLog]] = {}
-    for owner_id, weight, reps, set_type in rows:
-        sets_by_member.setdefault(owner_id, []).append(SetLog(exercise_id, weight, reps, set_type))
+    sets_by_member = _member_sets(db, [member_id for member_id, _ in members], exercise_id)
     contenders = []
     for member_id, name in members:
         bests = best_by_exercise(sets_by_member.get(member_id, [])).get(exercise_id)
@@ -325,12 +345,7 @@ def leave_group(group_id: ResourceId, db: Db, user: CurrentUser):
         raise HTTPException(404, GROUP_NOT_FOUND)
     membership.deleted_at = left_at
     db.flush()
-    remaining = db.scalar(
-        select(func.count())
-        .select_from(GroupMember)
-        .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
-    )
-    if remaining == 0:
+    if _active_member_count(db, group.id) == 0:
         group.deleted_at = left_at
     db.commit()
     return Response(status_code=204)
