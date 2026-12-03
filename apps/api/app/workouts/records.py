@@ -38,6 +38,16 @@ class ExerciseBests:
     estimated_1rm_kg: Decimal
     weight_by_reps: dict[int, Decimal] = field(default_factory=dict)
 
+    def copy(self) -> "ExerciseBests":
+        return ExerciseBests(self.max_weight_kg, self.estimated_1rm_kg, dict(self.weight_by_reps))
+
+    def absorb(self, other: "ExerciseBests") -> None:
+        """Junta as marcas de `other` a estas, ficando com a maior de cada uma."""
+        self.max_weight_kg = max(self.max_weight_kg, other.max_weight_kg)
+        self.estimated_1rm_kg = max(self.estimated_1rm_kg, other.estimated_1rm_kg)
+        for reps, weight in other.weight_by_reps.items():
+            self.weight_by_reps[reps] = max(self.weight_by_reps.get(reps, weight), weight)
+
 
 @dataclass(frozen=True)
 class BrokenRecord:
@@ -81,15 +91,12 @@ def best_by_exercise(sets: Iterable[SetLog]) -> dict[int, ExerciseBests]:
         weight, reps = logged.weight_kg, logged.reps
         if weight is None or reps is None or not counts_for_records(logged):
             continue
-        one_rm = estimated_1rm(weight, reps)
-
+        this_set = ExerciseBests(weight, estimated_1rm(weight, reps), {reps: weight})
         current = bests.get(logged.exercise_id)
         if current is None:
-            bests[logged.exercise_id] = ExerciseBests(weight, one_rm, {reps: weight})
-            continue
-        current.max_weight_kg = max(current.max_weight_kg, weight)
-        current.estimated_1rm_kg = max(current.estimated_1rm_kg, one_rm)
-        current.weight_by_reps[reps] = max(current.weight_by_reps.get(reps, weight), weight)
+            bests[logged.exercise_id] = this_set
+        else:
+            current.absorb(this_set)
     return bests
 
 
@@ -138,14 +145,9 @@ def _keep_best(running: dict[int, ExerciseBests], today: Mapping[int, ExerciseBe
     for exercise_id, bests in today.items():
         current = running.get(exercise_id)
         if current is None:
-            running[exercise_id] = ExerciseBests(
-                bests.max_weight_kg, bests.estimated_1rm_kg, dict(bests.weight_by_reps)
-            )
-            continue
-        current.max_weight_kg = max(current.max_weight_kg, bests.max_weight_kg)
-        current.estimated_1rm_kg = max(current.estimated_1rm_kg, bests.estimated_1rm_kg)
-        for reps, weight in bests.weight_by_reps.items():
-            current.weight_by_reps[reps] = max(current.weight_by_reps.get(reps, weight), weight)
+            running[exercise_id] = bests.copy()
+        else:
+            current.absorb(bests)
 
 
 def replay_records(

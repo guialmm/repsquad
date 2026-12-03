@@ -103,18 +103,19 @@ def workout_history(db: Db, user: CurrentUser, page: Page = 1, limit: Limit = 20
         )
     }
     return WorkoutPage(
-        items=[
-            WorkoutSummary(
-                id=item.id,
-                name=item.name,
-                start_time=item.start_time,
-                end_time=item.end_time,
-                exercise_count=metrics.get(item.id, (0, 0))[0],
-                volume_kg=metrics.get(item.id, (0, 0))[1],
-            )
-            for item in entries[:limit]
-        ],
+        items=[_summary(item, *metrics.get(item.id, (0, 0))) for item in entries[:limit]],
         has_more=len(entries) > limit,
+    )
+
+
+def _summary(workout: Workout, exercise_count: int, volume_kg: Decimal) -> WorkoutSummary:
+    return WorkoutSummary(
+        id=workout.id,
+        name=workout.name,
+        start_time=workout.start_time,
+        end_time=workout.end_time,
+        exercise_count=exercise_count,
+        volume_kg=volume_kg,
     )
 
 
