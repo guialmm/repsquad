@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { Redirect } from "expo-router";
 
 import { useAuth } from "@/auth/auth-context";
 import { barFraction, formatSets, sortWeeksNewestFirst, weekLabel } from "@/stats/format";
@@ -7,6 +8,7 @@ import { WeeklySets } from "@/stats/weekly-sets";
 import { mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
+jest.mock("expo-router", () => ({ Redirect: jest.fn(() => null) }));
 
 const URL = "GET /stats/weekly-sets";
 const older = { week_start: "2026-11-23", groups: [{ group: "Costas", sets: 10 }] };
@@ -50,6 +52,15 @@ describe("funções do gráfico", () => {
   ])("barFraction(%d de %d) = %d", (sets, max, expected) => {
     expect(barFraction(sets, max)).toBe(expected);
   });
+});
+
+test("sem login, manda para a tela de login", async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    token: null, user: null, isLoading: false,
+    signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
+  });
+  await render(<WeeklySets />);
+  expect(jest.mocked(Redirect).mock.calls[0][0]).toEqual({ href: "/login" });
 });
 
 test("mostra o carregamento", async () => {

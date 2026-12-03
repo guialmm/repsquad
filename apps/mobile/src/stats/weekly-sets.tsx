@@ -1,3 +1,4 @@
+import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
@@ -11,9 +12,11 @@ import { barFraction, formatSets, sortWeeksNewestFirst, weekLabel, type WeekSets
 
 export function WeeklySets() {
   const { token, isLoading } = useAuth();
-  if (isLoading || !token) {
+  if (isLoading) {
     return <RoutinePage><RoutineText>Carregando estatísticas…</RoutineText></RoutinePage>;
   }
+  // A rota fica fora das abas: sem login, vai para o login como as abas fazem.
+  if (!token) return <Redirect href="/login" />;
   return <AccountStats key={token} token={token} />;
 }
 
