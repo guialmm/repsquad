@@ -61,7 +61,7 @@ export default function ExercisesScreen() {
                   styles.searchBox,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.border,
+                    borderColor: colors.controlBorder,
                     borderRadius: radius.md,
                     paddingHorizontal: spacing.sm + 4,
                   },
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     gap: 8,
     minHeight: 44,
   },
