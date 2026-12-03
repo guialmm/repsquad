@@ -81,6 +81,21 @@ A dificuldade é para quem nunca escreveu aquele tipo de teste. Com a infraestru
 | `factories.py` | `make_exercise(db, ...)` e `make_user(db, ...)` criam um registro válido mudando só o que importa no teste. Cada tabela nova ganha a sua fábrica ali. Para testar "outro usuário recebe 404", crie o segundo com `make_user(db)` |
 | `test_normalize_alias_properties.py` | modelo de teste de propriedades com Hypothesis |
 
+### Autenticação e isolamento entre contas
+
+`test_api_security.py` percorre as rotas HTTP montadas no FastAPI, inclusive as que não
+aparecem no OpenAPI. Toda rota privada deve responder 401 sem token, com token inválido
+e com token vencido. Ao adicionar uma rota pública, registre o método e o caminho em
+`PUBLIC_ROUTES`. A suíte também confere as respostas, os logs e o hash da senha.
+
+Os testes de acesso entre contas ficam junto de cada recurso. As pastas e rotinas
+têm testes de leitura, edição e exclusão. Exercícios personalizados têm testes de
+visibilidade na busca e no detalhe. Treinos têm testes de isolamento no reenvio por
+`client_id`, nos recordes e nas referências a rotinas e exercícios de outra conta.
+A API ainda não oferece rotas individuais de leitura, edição ou exclusão de treinos
+nem rotas de edição ou exclusão de exercícios personalizados. Acrescente os casos
+de acesso por outra conta aos testes de integração quando essas rotas forem criadas.
+
 ### Modelo de teste de integração
 
 ```python

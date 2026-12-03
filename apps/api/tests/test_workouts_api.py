@@ -126,7 +126,11 @@ def test_same_client_id_from_another_user_is_a_different_workout(auth_client, db
     )
     db.flush()
 
-    assert auth_client.post(URL, json=data).status_code == 201
+    response = auth_client.post(URL, json=data)
+
+    assert response.status_code == 201
+    assert response.json()["name"] == data["name"]
+    assert auth_client.post(URL, json=data).json() == response.json()
 
 
 @pytest.mark.parametrize(
