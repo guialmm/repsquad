@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { View } from "react-native";
 
-import { setInput, type DraftSet } from "@/routines/draft";
+import {
+  canGroupWithNext, groupWithNext, moveExercise, setInput, ungroup, type DraftSet,
+} from "@/routines/draft";
 import { ExercisePicker } from "@/routines/exercise-picker";
 import { SetFields } from "@/routines/targets";
 import { RoutineButton, RoutineCard, RoutineText, routineStyles } from "@/routines/ui";
 
 import { DEFAULT_REST_SECONDS } from "./rest-timer";
-import type { WorkoutDraft } from "./workout-draft";
+import { orderedExercises, pickWorkoutExercise, type WorkoutDraft } from "./workout-draft";
 
 type LiveSet = WorkoutDraft["exercises"][number]["sets"][number];
 
@@ -16,9 +18,18 @@ export function LiveSets({ draft, disabled, onChange }: {
   disabled: boolean;
   onChange: (draft: WorkoutDraft, rest?: { exercise: string; seconds: number }) => void;
 }) {
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<"add" | number | null>(null);
+  const entries = orderedExercises(draft);
+  const locked = disabled || picking !== null;
 
-  function changeExercise(position: number, change: (sets: LiveSet[]) => LiveSet[], startRest = false) {
+  function saveOrder(order: typeof entries) {
+    onChange({
+      ...draft,
+      exercises: order.map(({ exercise, superset }) => ({ ...exercise, superset_id: superset })),
+    });
+  }
+
+  function changeSets(position: number, change: (sets: LiveSet[]) => LiveSet[], startRest = false) {
     const exercise = draft.exercises[position];
     onChange({
       ...draft,
@@ -31,34 +42,53 @@ export function LiveSets({ draft, disabled, onChange }: {
   return (
     <>
       {draft.exercises.length === 0 && <RoutineText>Nenhum exercício no treino.</RoutineText>}
-      {draft.exercises.map((exercise, position) => (
-        <RoutineCard key={`${exercise.exercise_id}:${position}`}>
+      {entries.map(({ exercise, superset }, position) => (
+        <RoutineCard key={exercise.local_key}>
           <RoutineText heading>{exercise.name}</RoutineText>
+          {superset !== null && <RoutineText>{`Superset ${superset}`}</RoutineText>}
+          <View style={routineStyles.row}>
+            {([-1, 1] as const).map((direction) => {
+              const moved = moveExercise(entries, position, direction);
+              return (
+                <RoutineButton key={direction} label={direction === -1 ? "↑" : "↓"}
+                  accessibilityLabel={`Mover ${exercise.name} para ${direction === -1 ? "cima" : "baixo"}`}
+                  disabled={locked || moved === entries} onPress={() => saveOrder(moved)} />
+              );
+            })}
+            <RoutineButton label="Trocar exercício" disabled={locked}
+              accessibilityLabel={`Trocar ${exercise.name}`} onPress={() => setPicking(position)} />
+          </View>
+          {canGroupWithNext(entries, position) && (
+            <RoutineButton label="Agrupar com o próximo" disabled={locked}
+              accessibilityLabel={`Agrupar ${exercise.name} com o próximo`}
+              onPress={() => saveOrder(groupWithNext(entries, position))} />
+          )}
+          {superset !== null && entries[position - 1]?.superset !== superset && (
+            <RoutineButton label="Desfazer superset" disabled={locked}
+              onPress={() => saveOrder(ungroup(entries, superset))} />
+          )}
           {exercise.sets.map((set, index) => (
-            <LiveSetRow key={index} set={set} index={index} name={exercise.name} disabled={disabled}
-              onSave={(next) => changeExercise(position, (sets) =>
+            <LiveSetRow key={index} set={set} index={index} name={exercise.name} disabled={locked}
+              onSave={(next) => changeSets(position, (sets) =>
                 sets.map((item, i) => i === index ? next : item), next.completed && !set.completed)} />
           ))}
           <RoutineButton label="Adicionar série" accessibilityLabel={`Adicionar série a ${exercise.name}`}
-            disabled={disabled} onPress={() => changeExercise(position, (sets) =>
+            disabled={locked} onPress={() => changeSets(position, (sets) =>
               [...sets, { set_type: "normal", completed: false }])} />
         </RoutineCard>
       ))}
-      {picking ? (
-        <ExercisePicker onClose={() => setPicking(false)} onPick={(exercise) => {
-          onChange({
-            ...draft,
-            exercises: [...draft.exercises, {
-              exercise_id: Number(exercise.id), name: exercise.name, load_mode: "total",
-              sets: [{ set_type: "normal", completed: false }],
-            }],
-          });
-          setPicking(false);
+      {picking !== null ? (
+        <ExercisePicker onClose={() => setPicking(null)} onPick={(exercise) => {
+          if (disabled) return;
+          const next = pickWorkoutExercise(draft, exercise, picking);
+          if (next !== draft) onChange(next);
+          setPicking(null);
         }} />
-      ) : <RoutineButton label="Adicionar exercício" disabled={disabled} onPress={() => setPicking(true)} />}
+      ) : <RoutineButton label="Adicionar exercício" disabled={disabled} onPress={() => setPicking("add")} />}
     </>
   );
 }
+
 
 function LiveSetRow({ set, index, name, disabled, onSave }: {
   set: LiveSet;

@@ -30,7 +30,7 @@ const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
 const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 
-function mockRoutineApi(restSeconds = 90) {
+function mockRoutineApi(restSeconds = 90, supersetId: number | null = 1) {
   return mockApi({
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
     "GET /exercises?page=1&limit=100": {
@@ -46,8 +46,8 @@ function mockRoutineApi(restSeconds = 90) {
       body: {
         ...routine,
         exercises: [
-          { exercise_id: 10, superset_id: 1, rest_seconds: restSeconds, sets: [target] },
-          { exercise_id: 12, superset_id: 1, rest_seconds: null },
+          { exercise_id: 10, superset_id: supersetId, rest_seconds: restSeconds, sets: [target] },
+          { exercise_id: 12, superset_id: supersetId, rest_seconds: null },
         ],
       },
     },
@@ -199,7 +199,7 @@ test("adiciona o primeiro exercício e uma série a um treino livre", async () =
   await fireEvent.press(await screen.findByRole("button", { name: "Supino reto" }));
   expect(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" })).toBeOnTheScreen();
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises).toEqual([
-    { exercise_id: 10, name: "Supino reto", load_mode: "total", sets: [{ set_type: "normal", completed: false }] },
+    { local_key: 0, exercise_id: 10, name: "Supino reto", load_mode: "total", sets: [{ set_type: "normal", completed: false }] },
   ]);
 });
 
@@ -225,4 +225,52 @@ test("inicia o descanso da série salva, ajusta o prazo e cancela ao pular", asy
   expect(screen.queryByText("Descanso")).toBeNull();
   expect(syncRestNotification).toHaveBeenLastCalledWith(null);
   expect(screen.getByText("Série 1 · Feita")).toBeOnTheScreen();
+});
+
+test("agrupa, reordena e desfaz o superset sem trocar as séries de exercício", async () => {
+  mockRoutineApi(undefined, null);
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  const name = "Carga (kg) da série 1 de Supino reto";
+  await fireEvent.changeText(await screen.findByLabelText(name), "33");
+  await fireEvent.press(screen.getByRole("button", { name: "Agrupar Supino reto com o próximo" }));
+  expect(screen.getAllByText("Superset 1")).toHaveLength(2);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Mover Supino reto para baixo" }));
+  expect(screen.getByLabelText(name).props.value).toBe("33");
+  const reordered = JSON.parse(mockStorage.get(draftKey)!).draft;
+  expect(reordered.exercises.map((entry: { exercise_id: number }) => entry.exercise_id)).toEqual([12, 10]);
+  expect(reordered.exercises[1].sets[0]).toMatchObject(target);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Desfazer superset" }));
+  expect(screen.queryByText("Superset 1")).toBeNull();
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises).toMatchObject([
+    { exercise_id: 12, superset_id: null }, { exercise_id: 10, superset_id: null },
+  ]);
+});
+
+test("troca o exercício e mantém as séries concluídas no original", async () => {
+  mockRoutineApi(undefined, null);
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Adicionar série a Supino reto" }));
+  const exercise = {
+    id: 14, name: "Crucifixo", equipment: "dumbbell",
+    is_custom: false, primary_muscles: [], secondary_muscles: [],
+  };
+  mockApi({
+    "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
+    "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
+  });
+  await fireEvent.press(screen.getByRole("button", { name: "Trocar Supino reto" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Crucifixo" }));
+  expect(await screen.findByRole("button", { name: "Marcar série 1 de Crucifixo" })).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Desmarcar série 1 de Supino reto" })).toBeOnTheScreen();
+  const saved = JSON.parse(mockStorage.get(draftKey)!).draft;
+  expect(saved.exercises).toMatchObject([
+    { exercise_id: 10, sets: [{ completed: true, reps: 8 }] },
+    { exercise_id: 14, sets: [{ completed: false, weight_kg: null, rpe: null }] },
+    { exercise_id: 12, sets: [] },
+  ]);
 });
