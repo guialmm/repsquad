@@ -7,6 +7,7 @@ import { AuthProvider } from "@/auth/auth-context";
 import { BrandLoading } from "@/components/brand-loading";
 import { ExercisesProvider } from "@/exercises/exercises-context";
 import { initSentry } from "@/monitoring/sentry";
+import { PreferencesProvider } from "@/preferences/preferences-context";
 import { BrandFontContext, headingFontFamily, useTheme } from "@/theme";
 import { OutboxProvider } from "@/workouts/outbox-context";
 
@@ -31,30 +32,32 @@ function AppNavigator() {
 
   return (
     <AuthProvider>
-      <OutboxProvider>
-        <ApiHealthProvider>
-          <ExercisesProvider>
-            <StatusBar style="light" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                headerStyle: { backgroundColor: "#171717" },
-                headerTintColor: "#FBF8F1",
-                headerTitleStyle: { ...headingStyle, fontSize: 20 },
-                headerShadowVisible: false,
-              }}
-            >
-              <Stack.Screen name="exercises/[id]" options={{ headerShown: true }} />
-              <Stack.Screen name="exercises/new" options={{ headerShown: true }} />
-              <Stack.Screen name="history/[id]" options={{ headerShown: true }} />
-              <Stack.Screen name="history/exercise/[id]" options={{ headerShown: true }} />
-              <Stack.Screen name="groups/index" options={{ headerShown: true }} />
-              <Stack.Screen name="groups/[id]" options={{ headerShown: true }} />
-              <Stack.Screen name="stats" options={{ headerShown: true }} />
-            </Stack>
-          </ExercisesProvider>
-        </ApiHealthProvider>
-      </OutboxProvider>
+      <PreferencesProvider>
+        <OutboxProvider>
+          <ApiHealthProvider>
+            <ExercisesProvider>
+              <StatusBar style="light" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  headerStyle: { backgroundColor: "#171717" },
+                  headerTintColor: "#FBF8F1",
+                  headerTitleStyle: { ...headingStyle, fontSize: 20 },
+                  headerShadowVisible: false,
+                }}
+              >
+                <Stack.Screen name="exercises/[id]" options={{ headerShown: true }} />
+                <Stack.Screen name="exercises/new" options={{ headerShown: true }} />
+                <Stack.Screen name="history/[id]" options={{ headerShown: true }} />
+                <Stack.Screen name="history/exercise/[id]" options={{ headerShown: true }} />
+                <Stack.Screen name="groups/index" options={{ headerShown: true }} />
+                <Stack.Screen name="groups/[id]" options={{ headerShown: true }} />
+                <Stack.Screen name="stats" options={{ headerShown: true }} />
+              </Stack>
+            </ExercisesProvider>
+          </ApiHealthProvider>
+        </OutboxProvider>
+      </PreferencesProvider>
     </AuthProvider>
   );
 }
