@@ -4,6 +4,7 @@ import { requestJson } from "@/api/client";
 import type { components } from "@/api/schema";
 
 import { withOfflineCache } from "./offline-cache";
+import { useOutbox } from "./outbox-context";
 import { getLocalStorage } from "./storage";
 import type { WorkoutDraft } from "./workout-draft";
 
@@ -23,6 +24,7 @@ function previousKey(exercise: WorkoutDraft["exercises"][number]) {
 }
 
 export function usePreviousSets(draft: WorkoutDraft, ownerId: number, token: string) {
+  const { revision } = useOutbox();
   const key = [...new Set(draft.exercises.map(previousKey))].sort().join(",");
   const [result, setResult] = useState<{
     key: string;
@@ -51,7 +53,7 @@ export function usePreviousSets(draft: WorkoutDraft, ownerId: number, token: str
       }
     });
     return () => controller.abort();
-  }, [key, ownerId, token]);
+  }, [key, ownerId, token, revision]);
   if (result?.key !== key || result.token !== token) return undefined;
   const positions = new Map<string, number>();
   return draft.exercises.map((exercise) => {

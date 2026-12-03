@@ -409,6 +409,25 @@ test("série nova não mostra o anterior como preenchido nem marca vazia", async
   expect(await screen.findByRole("button", { name: "Desmarcar série 2 de Supino reto" })).toBeOnTheScreen();
 });
 
+test("atualiza o anterior quando o treino da fila termina de sincronizar", async () => {
+  const firstFetch = mockRoutineApi(undefined, null);
+  const { rerender } = await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await waitFor(() => expect(firstFetch).toHaveBeenCalledWith(
+    expect.stringContaining("/workouts/previous-sets/10?load_mode=total"), expect.anything(),
+  ));
+  expect(screen.queryByRole("button", { name: /Anterior:/ })).toBeNull();
+
+  mockRoutineApi(undefined, null, { previous: [{ sets: [{ weight_kg: "42.500", reps: 9 }] }] });
+  const outbox = jest.mocked(useOutbox).mock.results[0].value;
+  jest.mocked(useOutbox).mockReturnValue({ ...outbox, revision: 1 });
+  await rerender(<WorkoutScreen />);
+
+  await fireEvent.press(await screen.findByRole("button", { name: /Anterior: 42,5 kg × 9/ }));
+  expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("42,5");
+  expect(screen.getByLabelText("Repetições da série 1 de Supino reto").props.value).toBe("9");
+});
+
 test("cada ocorrência do exercício copia as próprias séries anteriores", async () => {
   mockRoutineApi(90, null, { secondExercise: 10, previous: [
     { sets: [{ weight_kg: "40.000", reps: 8 }] },
