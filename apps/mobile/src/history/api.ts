@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { ApiRequestError, requestJson } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -25,7 +25,63 @@ export async function readPages<T, P extends { items: T[]; has_more: boolean }>(
   return { ...first, items };
 }
 
-export const loadWorkouts = readPages<Schemas["WorkoutSummary"], Schemas["WorkoutPage"]>;
+type WorkoutList = {
+  token: string;
+  items?: Schemas["WorkoutSummary"][];
+  hasMore: boolean;
+  loading: boolean;
+  error: boolean;
+};
+type Pagination = { token: string; controller: AbortController; page: number; busy: boolean };
+
+export function useWorkoutHistoryPages() {
+  const { token, isLoading } = useAuth();
+  const [state, setState] = useState<WorkoutList>();
+  const pagination = useRef<Pagination | null>(null);
+
+  const loadMore = useCallback(async () => {
+    const request = pagination.current;
+    if (!request || request.busy || request.controller.signal.aborted) return;
+
+    request.busy = true;
+    const { signal } = request.controller;
+    setState((current) => current && { ...current, loading: true, error: false });
+    try {
+      const page = await requestJson<Schemas["WorkoutPage"]>(
+        "/workouts?limit=20&page=" + request.page, request.token, signal,
+      );
+      if (signal.aborted) return;
+      request.page++;
+      setState((current) => {
+        const items = current?.items ?? [];
+        const known = new Set(items.map((item) => item.id));
+        return {
+          token: request.token,
+          items: [...items, ...page.items.filter((item) => !known.has(item.id))],
+          hasMore: page.has_more,
+          loading: false,
+          error: false,
+        };
+      });
+    } catch {
+      if (!signal.aborted) setState((current) => current && { ...current, loading: false, error: true });
+    } finally {
+      request.busy = false;
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    pagination.current = { token, controller, page: 1, busy: false };
+    setState({ token, hasMore: false, loading: true, error: false });
+    void loadMore();
+    return () => controller.abort();
+  }, [token, loadMore]));
+
+  const current = state?.token === token ? state : undefined;
+  return { ...current, loadMore, signedOut: !isLoading && !token };
+}
 
 export function toSet(set: SetData, index: number): WorkoutSetItem {
   return {

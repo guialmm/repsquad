@@ -9,19 +9,19 @@ import {
   formatWorkoutDate,
   workoutDuration,
 } from "@/history/formatters";
-import { loadWorkouts, useHistoryRequest } from "@/history/api";
+import { useWorkoutHistoryPages } from "@/history/api";
 import { HistoryStatus } from "@/history/status";
 import { useTheme } from "@/theme";
 
 export default function HistoryScreen() {
   const { colors, spacing, fontSize, radius, headingStyle } = useTheme();
-  const { data, error, retry, signedOut } = useHistoryRequest("/workouts", loadWorkouts);
+  const { items, hasMore, loading, error, loadMore, signedOut } = useWorkoutHistoryPages();
   if (signedOut) return <Redirect href="/login" />;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
-        data={data?.items}
+        data={items}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={[styles.list, { padding: spacing.md, gap: spacing.sm }]}
         ListHeaderComponent={
@@ -40,9 +40,9 @@ export default function HistoryScreen() {
             </Pressable>
           </View>
         }
-        ListEmptyComponent={error ? (
-          <HistoryStatus message="Não foi possível carregar os treinos." retry={retry} />
-        ) : !data ? <HistoryStatus /> : (
+        ListEmptyComponent={error && !items ? (
+          <HistoryStatus message="Não foi possível carregar os treinos." retry={loadMore} />
+        ) : !items ? <HistoryStatus /> : (
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="time-outline" size={32} color={colors.textMuted} />
             <Text style={[styles.emptyTitle, { color: colors.text, fontSize: fontSize.md }]}>
@@ -53,6 +53,14 @@ export default function HistoryScreen() {
             </Text>
           </View>
         )}
+        ListFooterComponent={items && hasMore ? error ? (
+          <HistoryStatus message="Não foi possível carregar mais treinos." retry={loadMore} />
+        ) : (
+          <Pressable accessibilityRole="button" onPress={loadMore} disabled={loading}
+            style={[styles.statsButton, { alignSelf: "center" }]}>
+            <Text style={{ color: colors.primary }}>{loading ? "Carregando…" : "Carregar mais treinos"}</Text>
+          </Pressable>
+        ) : undefined}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push(`/history/${item.id}`)}

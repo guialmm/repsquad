@@ -15,7 +15,7 @@ jest.mock("expo-router", () => ({
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
 
-const LIST = "GET /workouts?limit=100";
+const LIST = "GET /workouts?limit=20&page=1";
 const workout = {
   id: 7, name: "Peito", start_time: "2026-10-02T12:00:00Z", end_time: "2026-10-02T12:45:00Z",
 };
@@ -35,13 +35,24 @@ test("histórico vazio mantém o atalho de séries por grupo muscular", async ()
   expect(router.push).toHaveBeenCalledWith("/stats");
 });
 
-test("lista os treinos de todas as páginas e abre o detalhe", async () => {
+test("acrescenta a próxima página e preserva a primeira após falha", async () => {
   const summary = { ...workout, exercise_count: 1, volume_kg: "360" };
+  const nextPage = jest.fn()
+    .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [{ ...summary, id: 8, name: "Costas" }], has_more: false,
+    })));
   mockApi({
     [LIST]: { body: { items: [summary], has_more: true } },
-    [LIST + "&page=2"]: { body: { items: [{ ...summary, id: 8, name: "Costas" }], has_more: false } },
+    "GET /workouts?limit=20&page=2": nextPage,
   });
   await render(<HistoryScreen />);
+  expect(await screen.findByText("Peito")).toBeOnTheScreen();
+  expect(nextPage).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole("button", { name: "Carregar mais treinos" }));
+  expect(await screen.findByText("Não foi possível carregar mais treinos.")).toBeOnTheScreen();
+  expect(screen.getByText("Peito")).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Tentar novamente" }));
   expect(await screen.findByText("Costas")).toBeOnTheScreen();
   expect(screen.getAllByText("45 min")).toHaveLength(2);
   expect(screen.getAllByText("360 kg")).toHaveLength(2);
