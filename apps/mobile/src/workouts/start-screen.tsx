@@ -1,11 +1,16 @@
 import { randomUUID } from "expo-crypto";
-import { useIsFocused } from "expo-router";
+import { router, useIsFocused } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
 import { ScreenHeader } from "@/components/screen-header";
 import type { Exercise } from "@/exercises/types";
+import { Text } from "@/components/text";
+import { formatVolumeKg } from "@/history/formatters";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
+import { useTheme } from "@/theme";
 
 import { createDraftStore } from "./draft";
 import { LiveSets } from "./live-sets";
@@ -96,7 +101,7 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
       else await store.clear();
       if (!next) setRest(null);
       if (nextRest) setRest(nextRest.seconds > 0
-        ? { exercise: nextRest.exercise, endsAt: Date.now() + nextRest.seconds * 1000 }
+        ? { exercise: nextRest.exercise, endsAt: Date.now() + nextRest.seconds * 1000, startedAt: Date.now() }
         : null);
       setDraft(next);
       setConfirmDiscard(false);
@@ -126,76 +131,123 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
     });
   }
 
+  const active = draft && !draft.finalized_at ? draft : null;
+
   return (
-    <RoutinePage>
-      <ScreenHeader title={draft ? "Treino em andamento" : "Treino"} />
-      {error && <RoutineText alert>{error}</RoutineText>}
-      {draft === undefined && (error ? (
-        <RoutineButton label="Tentar novamente" onPress={() => {
-          setError(null);
-          setAttempt((value) => value + 1);
-        }} />
-      ) : <RoutineText>Verificando treino salvo…</RoutineText>)}
-      {recoveryError && <RoutineText alert>{recoveryError}</RoutineText>}
-      {rejected.map((item) => (
-        <RoutineCard key={item.clientId}>
-          <RoutineText heading>{item.payload.name || "Treino finalizado"}</RoutineText>
-          <RoutineText alert>Treino recusado pela API. As séries estão guardadas neste aparelho.</RoutineText>
-          {item.lastError && <RoutineText>{item.lastError}</RoutineText>}
-          {canRetryWithoutRoutine(item) && (
-            <RoutineButton label="Reenviar sem rotina" disabled={recovering}
-              onPress={() => void recover(item.clientId)} />
-          )}
-        </RoutineCard>
-      ))}
-      {finished && draft === null && !rejected.some((item) => item.clientId === finished) && (
-        <RoutineText>Treino salvo na fila de envio.</RoutineText>
-      )}
-      {draft === null && focused && (
-        <StartChoices
-          busy={busy}
-          onStart={(routine, library) => void write(
-            () => buildWorkoutDraft(routine, library, randomUUID(), new Date()),
-            "Não foi possível salvar o treino. Tente novamente.",
-          )}
+    <View style={styles.screen}>
+      <RoutinePage>
+        <ScreenHeader
+          title={active ? active.name : "Treino"}
+          subtitle={active ? "Treino em andamento" : undefined}
         />
-      )}
-      {draft?.finalized_at && (
-        <RoutineCard>
-          <RoutineText heading>{draft.name}</RoutineText>
-          <RoutineText>O treino está pronto para ser enviado.</RoutineText>
-          <RoutineButton label="Tentar finalizar novamente" primary disabled={busy} onPress={() => finish(draft)} />
-        </RoutineCard>
-      )}
-      {draft && !draft.finalized_at && (
-        <>
-          <RoutineText heading>{draft.name}</RoutineText>
-          {rest && (
-            <RestTimer rest={rest} onSkip={() => setRest(null)}
-              onAdjust={(direction) => setRest({
-                ...rest, endsAt: adjustRestEnd(rest.endsAt, direction, Date.now()),
-              })} />
-          )}
-          <LiveSets draft={draft} ownerId={ownerId} token={token} disabled={busy} onChange={(next, nextRest) => void write(
-            () => next, "Não foi possível salvar as alterações. Tente novamente.", nextRest,
-          )} />
-          <RoutineCard>
-            <RoutineButton label="Finalizar treino" primary disabled={busy || confirmDiscard} onPress={() => finish(draft)} />
-            {confirmDiscard ? (
-              <>
-                <RoutineText>Descartar este treino?</RoutineText>
-                <RoutineButton label="Manter treino" onPress={() => setConfirmDiscard(false)} disabled={busy} />
-                <RoutineButton
-                  label="Confirmar descarte"
-                  onPress={() => void write(() => null, "Não foi possível descartar o treino. Tente novamente.")}
-                  disabled={busy}
-                />
-              </>
-            ) : <RoutineButton label="Descartar treino" onPress={() => setConfirmDiscard(true)} />}
+        {error && <RoutineText alert>{error}</RoutineText>}
+        {draft === undefined && (error ? (
+          <RoutineButton label="Tentar novamente" onPress={() => {
+            setError(null);
+            setAttempt((value) => value + 1);
+          }} />
+        ) : <RoutineText>Verificando treino salvo…</RoutineText>)}
+        {recoveryError && <RoutineText alert>{recoveryError}</RoutineText>}
+        {rejected.map((item) => (
+          <RoutineCard key={item.clientId}>
+            <RoutineText heading>{item.payload.name || "Treino finalizado"}</RoutineText>
+            <RoutineText alert>Treino recusado pela API. As séries estão guardadas neste aparelho.</RoutineText>
+            {item.lastError && <RoutineText>{item.lastError}</RoutineText>}
+            {canRetryWithoutRoutine(item) && (
+              <RoutineButton label="Reenviar sem rotina" disabled={recovering}
+                onPress={() => void recover(item.clientId)} />
+            )}
           </RoutineCard>
-        </>
+        ))}
+        {finished && draft === null && !rejected.some((item) => item.clientId === finished) && (
+          <RoutineText>Treino salvo na fila de envio.</RoutineText>
+        )}
+        {draft === null && focused && (
+          <StartChoices
+            busy={busy}
+            onStart={(routine, library) => void write(
+              () => buildWorkoutDraft(routine, library, randomUUID(), new Date()),
+              "Não foi possível salvar o treino. Tente novamente.",
+            )}
+          />
+        )}
+        {draft?.finalized_at && (
+          <RoutineCard>
+            <RoutineText heading>{draft.name}</RoutineText>
+            <RoutineText>O treino está pronto para ser enviado.</RoutineText>
+            <RoutineButton label="Tentar finalizar novamente" primary disabled={busy} onPress={() => finish(draft)} />
+          </RoutineCard>
+        )}
+        {active && (
+          <>
+            <WorkoutSummary draft={active} />
+            <LiveSets draft={active} ownerId={ownerId} token={token} disabled={busy} onChange={(next, nextRest) => void write(
+              () => next, "Não foi possível salvar as alterações. Tente novamente.", nextRest,
+            )} />
+            <View style={styles.footer}>
+              <RoutineButton label="Finalizar treino" primary disabled={busy || confirmDiscard} onPress={() => finish(active)} />
+              {confirmDiscard ? (
+                <RoutineCard>
+                  <RoutineText heading>Descartar este treino?</RoutineText>
+                  <RoutineText>As séries registradas serão apagadas deste aparelho.</RoutineText>
+                  <RoutineButton
+                    label="Confirmar descarte"
+                    danger
+                    onPress={() => void write(() => null, "Não foi possível descartar o treino. Tente novamente.")}
+                    disabled={busy}
+                  />
+                  <RoutineButton label="Manter treino" quiet onPress={() => setConfirmDiscard(false)} disabled={busy} />
+                </RoutineCard>
+              ) : <RoutineButton label="Descartar treino" quiet danger onPress={() => setConfirmDiscard(true)} />}
+            </View>
+          </>
+        )}
+        {/* Espaço para a barra de descanso não cobrir o fim da lista. */}
+        {active && rest && <View style={{ height: 96 }} />}
+      </RoutinePage>
+      {active && rest && (
+        <RestTimer rest={rest} onSkip={() => setRest(null)}
+          onAdjust={(direction) => setRest({
+            ...rest, endsAt: adjustRestEnd(rest.endsAt, direction, Date.now()),
+          })} />
       )}
-    </RoutinePage>
+    </View>
+  );
+}
+
+/** Resumo ao vivo do treino: duração, volume e séries feitas. */
+function WorkoutSummary({ draft }: { draft: WorkoutDraft }) {
+  const { colors, radius, spacing } = useTheme();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const done = draft.exercises.flatMap((exercise) => exercise.sets.filter((set) => set.completed));
+  const volume = done.reduce((total, set) => total + Number(set.weight_kg ?? 0) * (set.reps ?? 0), 0);
+  const elapsed = Math.max(0, Math.floor((now - Date.parse(draft.start_time)) / 1000));
+  const hours = Math.floor(elapsed / 3600);
+  const minutes = Math.floor((elapsed % 3600) / 60);
+  const seconds = String(elapsed % 60).padStart(2, "0");
+  const duration = hours ? `${hours}h ${String(minutes).padStart(2, "0")}min` : `${minutes}:${seconds}`;
+
+  return (
+    <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md }]}>
+      <Stat label="Duração" value={duration} accent />
+      <Stat label="Volume" value={formatVolumeKg(volume)} />
+      <Stat label="Séries" value={String(done.length)} />
+    </View>
+  );
+}
+
+function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.stat}>
+      <Text style={{ color: colors.textMuted, fontSize: 13 }}>{label}</Text>
+      <Text style={[styles.statValue, { color: accent ? colors.accent : colors.text }]}>{value}</Text>
+    </View>
   );
 }
 
@@ -210,27 +262,81 @@ function StartChoices({ busy, onStart }: {
   const routines = data.status === "ready" ? data.routines : null;
   const library = data.status === "ready" ? data.exercises?.data ?? [] : [];
 
+  const names = new Map(library.map(({ id, name }) => [id, name]));
+
   return (
     <>
-      <RoutineButton label="Começar treino vazio" primary onPress={() => onStart(null, [])} disabled={busy} />
-      <RoutineText heading>Começar de uma rotina</RoutineText>
+      <RoutineButton label="Começar treino vazio" primary onPress={() => onStart(null, [])} disabled={busy}
+        icon={<Plus />} />
+      <View style={styles.sectionHeader}>
+        <RoutineText heading>Rotinas</RoutineText>
+        {data.status !== "loading" && routines?.data.routines.length !== 0 && (
+          <RoutineButton label="Atualizar rotinas" quiet compact onPress={data.retry} disabled={busy} />
+        )}
+      </View>
       {data.status === "loading" ? <RoutineText>Carregando rotinas…</RoutineText> : (
         <>
           {!routines && <RoutineText alert>Não foi possível carregar as rotinas.</RoutineText>}
           {routines?.fromCache && <RoutineText>Mostrando as rotinas salvas no celular.</RoutineText>}
-          {routines?.data.routines.length === 0 && <RoutineText>Você ainda não tem rotinas.</RoutineText>}
-          {routines?.data.routines.map((routine) => (
-            <RoutineButton
-              key={routine.id}
-              label={routine.name}
-              accessibilityLabel={`Começar ${routine.name}`}
-              onPress={() => onStart(routine, library)}
-              disabled={busy}
-            />
-          ))}
-          <RoutineButton label="Atualizar rotinas" onPress={data.retry} disabled={busy} />
+          {routines?.data.routines.length === 0 && <EmptyRoutines />}
+          {routines?.data.routines.map((routine) => {
+            const preview = routine.exercises
+              .map(({ exercise_id }) => names.get(String(exercise_id)))
+              .filter(Boolean)
+              .join(", ");
+            return (
+              <RoutineCard key={routine.id}>
+                <View style={{ gap: 4 }}>
+                  <RoutineText heading>{routine.name}</RoutineText>
+                  <RoutineText>
+                    {preview || `${routine.exercises.length} ${routine.exercises.length === 1 ? "exercício" : "exercícios"}`}
+                  </RoutineText>
+                </View>
+                <RoutineButton
+                  label="Começar rotina"
+                  accessibilityLabel={`Começar ${routine.name}`}
+                  onPress={() => onStart(routine, library)}
+                  disabled={busy}
+                />
+              </RoutineCard>
+            );
+          })}
         </>
       )}
     </>
   );
 }
+
+/** Sem rotinas: explica o ganho e leva direto para criar a primeira. */
+function EmptyRoutines() {
+  const { colors } = useTheme();
+  return (
+    <RoutineCard>
+      <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
+        <Ionicons name="list" size={22} color={colors.text} />
+      </View>
+      <View style={{ gap: 4 }}>
+        <RoutineText heading>Nenhuma rotina ainda</RoutineText>
+        <RoutineText>
+          Monte sua rotina uma vez e comece cada treino com os exercícios e as séries já prontos.
+        </RoutineText>
+      </View>
+      <RoutineButton label="Criar rotina" onPress={() => router.push("/routines")} />
+    </RoutineCard>
+  );
+}
+
+function Plus() {
+  const { colors } = useTheme();
+  return <Ionicons name="add" size={20} color={colors.primaryText} />;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  summary: { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth },
+  stat: { flex: 1, gap: 2 },
+  statValue: { fontSize: 20, fontWeight: "700", letterSpacing: -0.4, fontVariant: ["tabular-nums"] },
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
+  footer: { gap: 4, marginTop: 8 },
+  emptyIcon: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+});

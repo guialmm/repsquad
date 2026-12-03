@@ -209,6 +209,7 @@ test("edita e marca uma série da rotina e recupera os dados ao reabrir", async 
 
   await fireEvent.changeText(weight, "32,5");
   await fireEvent.changeText(screen.getByLabelText("Repetições da série 1 de Supino reto"), "10");
+  await fireEvent.press(screen.getByRole("button", { name: "Opções da série 1 de Supino reto" }));
   const rpe = screen.getByLabelText("RPE da série 1 de Supino reto");
   await fireEvent.changeText(rpe, "11");
   await fireEvent.press(mark);
@@ -221,7 +222,7 @@ test("edita e marca uma série da rotina e recupera os dados ao reabrir", async 
     set_type: "drop", weight_kg: 32.5, reps: 10, rpe: 8.5, completed: false,
   });
   await fireEvent.press(mark);
-  await screen.findByText("Série 1 · Feita");
+  await screen.findByRole("button", { name: "Desmarcar série 1 de Supino reto" });
   await fireEvent.press(screen.getByRole("button", { name: "Adicionar série a Supino reto" }));
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets).toMatchObject([
     { set_type: "drop", completed: true }, { set_type: "normal", completed: false },
@@ -264,7 +265,8 @@ test("inicia o descanso da série salva, ajusta o prazo e cancela ao pular", asy
   mockRoutineApi(60);
   await render(<WorkoutScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
-  await fireEvent.press(await screen.findByRole("button", { name: "Salvar série 1 de Supino reto" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Opções da série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Salvar série 1 de Supino reto" }));
   expect(screen.queryByText("Descanso")).toBeNull();
 
   await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
@@ -279,7 +281,7 @@ test("inicia o descanso da série salva, ajusta o prazo e cancela ao pular", asy
   await fireEvent.press(screen.getByRole("button", { name: "Pular descanso" }));
   expect(screen.queryByText("Descanso")).toBeNull();
   expect(syncRestNotification).toHaveBeenLastCalledWith(null);
-  expect(screen.getByText("Série 1 · Feita")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Desmarcar série 1 de Supino reto" })).toBeOnTheScreen();
 });
 
 test("agrupa, reordena e desfaz o superset sem trocar as séries de exercício", async () => {
@@ -288,6 +290,7 @@ test("agrupa, reordena e desfaz o superset sem trocar as séries de exercício",
   await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
   const name = "Carga (kg) da série 1 de Supino reto";
   await fireEvent.changeText(await screen.findByLabelText(name), "33");
+  await fireEvent.press(screen.getByRole("button", { name: "Opções de Supino reto" }));
   await fireEvent.press(screen.getByRole("button", { name: "Agrupar Supino reto com o próximo" }));
   expect(screen.getAllByText("Superset 1")).toHaveLength(2);
 
@@ -297,6 +300,7 @@ test("agrupa, reordena e desfaz o superset sem trocar as séries de exercício",
   expect(reordered.exercises.map((entry: { exercise_id: number }) => entry.exercise_id)).toEqual([12, 10]);
   expect(reordered.exercises[1].sets[0]).toMatchObject(target);
 
+  await fireEvent.press(screen.getByRole("button", { name: "Opções de Exercício #12" }));
   await fireEvent.press(screen.getByRole("button", { name: "Desfazer superset" }));
   expect(screen.queryByText("Superset 1")).toBeNull();
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises).toMatchObject([
@@ -321,6 +325,7 @@ test("troca o exercício e mantém as séries concluídas no original", async ()
     "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
     "GET /workouts/previous-sets/14?load_mode=total": { body: [] },
   });
+  await fireEvent.press(screen.getByRole("button", { name: "Opções de Supino reto" }));
   await fireEvent.press(screen.getByRole("button", { name: "Trocar Supino reto" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Crucifixo" }));
   expect(await screen.findByRole("button", { name: "Marcar série 1 de Crucifixo" })).toBeOnTheScreen();
@@ -383,6 +388,27 @@ test("preenche carga e repetições com o anterior em um toque e recupera os dad
   expect(await screen.findByRole("button", { name })).toBeOnTheScreen();
 });
 
+test("série nova não mostra o anterior como preenchido nem marca vazia", async () => {
+  mockRoutineApi(undefined, null, { previous: [{ sets: [{ weight_kg: "45.000", reps: 12 }] }] });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Adicionar série a Supino reto" }));
+
+  const weight = screen.getByLabelText("Carga (kg) da série 2 de Supino reto");
+  const reps = screen.getByLabelText("Repetições da série 2 de Supino reto");
+  expect([weight.props.value, weight.props.placeholder]).toEqual(["", "—"]);
+  expect([reps.props.value, reps.props.placeholder]).toEqual(["", "—"]);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" }));
+  expect(screen.getByText("Preencha a carga ou as repetições antes de marcar a série.")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" })).toBeOnTheScreen();
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[1]).toMatchObject({ completed: false });
+
+  await fireEvent.changeText(reps, "10");
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" }));
+  expect(await screen.findByRole("button", { name: "Desmarcar série 2 de Supino reto" })).toBeOnTheScreen();
+});
+
 test("cada ocorrência do exercício copia as próprias séries anteriores", async () => {
   mockRoutineApi(90, null, { secondExercise: 10, previous: [
     { sets: [{ weight_kg: "40.000", reps: 8 }] },
@@ -403,7 +429,8 @@ test("usa o descanso padrão das preferências quando a rotina não define um", 
   await render(<PreferencesProvider><WorkoutScreen /></PreferencesProvider>);
   await waitFor(() => expect(mockStorage.get("preferences:4")).toBe(JSON.stringify(preferences)));
   await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
-  await fireEvent.press(await screen.findByRole("button", { name: "Salvar série 1 de Supino reto" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Opções da série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Salvar série 1 de Supino reto" }));
   await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
   expect(await screen.findByText("2:00")).toBeOnTheScreen();
   expect(syncRestNotification).toHaveBeenLastCalledWith(now + 120_000);

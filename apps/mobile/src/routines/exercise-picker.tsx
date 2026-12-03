@@ -1,8 +1,12 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AuthField } from "@/components/auth-field";
 import { useExerciseLibrary } from "@/exercises/use-exercise-library";
 import type { Exercise } from "@/exercises/types";
+import { Text } from "@/components/text";
+import { useTheme } from "@/theme";
 
 import { RoutineButton, RoutineCard, RoutineText } from "./ui";
 
@@ -12,6 +16,7 @@ export function ExercisePicker({ onPick, onClose }: {
 }) {
   const [search, setSearch] = useState("");
   const library = useExerciseLibrary({ search, muscle: null, equipment: null });
+  const { colors } = useTheme();
   return (
     <RoutineCard>
       <RoutineText heading>Biblioteca de exercícios</RoutineText>
@@ -24,9 +29,28 @@ export function ExercisePicker({ onPick, onClose }: {
         </>
       ) : null}
       {library.page?.items.length === 0 ? <RoutineText>Nenhum exercício encontrado.</RoutineText> : null}
-      {library.page?.items.map((exercise) => (
-        <RoutineButton key={exercise.id} label={exercise.name} onPress={() => onPick(exercise)} />
-      ))}
+      <View>
+        {library.page?.items.map((exercise, index) => (
+          <Pressable
+            key={exercise.id}
+            accessibilityRole="button"
+            accessibilityLabel={exercise.name}
+            onPress={() => onPick(exercise)}
+            style={({ pressed }) => [
+              styles.item,
+              { borderTopColor: colors.border, borderTopWidth: index ? StyleSheet.hairlineWidth : 0, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.name, { color: colors.text }]}>{exercise.name}</Text>
+              {exercise.equipment ? (
+                <Text style={{ color: colors.textMuted, fontSize: 13 }}>{exercise.equipment}</Text>
+              ) : null}
+            </View>
+            <Ionicons name="add-circle" size={24} color={colors.accent} />
+          </Pressable>
+        ))}
+      </View>
       {library.hasMore ? (
         <RoutineButton
           label={library.loadingMore ? "Carregando…" : library.pageError ? "Tentar carregar mais" : "Carregar mais"}
@@ -34,7 +58,12 @@ export function ExercisePicker({ onPick, onClose }: {
           disabled={library.loadingMore}
         />
       ) : null}
-      <RoutineButton label="Fechar biblioteca" onPress={onClose} />
+      <RoutineButton label="Fechar biblioteca" quiet onPress={onClose} />
     </RoutineCard>
   );
 }
+
+const styles = StyleSheet.create({
+  item: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 8 },
+  name: { fontSize: 16, fontWeight: "600" },
+});
