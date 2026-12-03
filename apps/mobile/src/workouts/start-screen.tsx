@@ -8,6 +8,7 @@ import type { Exercise } from "@/exercises/types";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 
 import { createDraftStore } from "./draft";
+import { LiveSets } from "./live-sets";
 import type { Routine } from "./offline-cache";
 import { useWorkoutStartData } from "./use-workout-start-data";
 import { buildWorkoutDraft, type WorkoutDraft } from "./workout-draft";
@@ -81,24 +82,25 @@ function WorkoutStart({ ownerId }: { ownerId: number }) {
         />
       )}
       {draft && (
-        <RoutineCard>
+        <>
           <RoutineText heading>{draft.name}</RoutineText>
-          {draft.exercises.length === 0 && <RoutineText>Nenhum exercício no treino.</RoutineText>}
-          {draft.exercises.map((exercise, index) => (
-            <RoutineText key={`${exercise.exercise_id}:${index}`}>{exercise.name}</RoutineText>
-          ))}
-          {confirmDiscard ? (
-            <>
-              <RoutineText>Descartar este treino?</RoutineText>
-              <RoutineButton label="Manter treino" onPress={() => setConfirmDiscard(false)} disabled={busy} />
-              <RoutineButton
-                label="Confirmar descarte"
-                onPress={() => void write(() => null, "Não foi possível descartar o treino. Tente novamente.")}
-                disabled={busy}
-              />
-            </>
-          ) : <RoutineButton label="Descartar treino" onPress={() => setConfirmDiscard(true)} />}
-        </RoutineCard>
+          <LiveSets draft={draft} disabled={busy} onChange={(next) => void write(
+            () => next, "Não foi possível salvar as alterações. Tente novamente.",
+          )} />
+          <RoutineCard>
+            {confirmDiscard ? (
+              <>
+                <RoutineText>Descartar este treino?</RoutineText>
+                <RoutineButton label="Manter treino" onPress={() => setConfirmDiscard(false)} disabled={busy} />
+                <RoutineButton
+                  label="Confirmar descarte"
+                  onPress={() => void write(() => null, "Não foi possível descartar o treino. Tente novamente.")}
+                  disabled={busy}
+                />
+              </>
+            ) : <RoutineButton label="Descartar treino" onPress={() => setConfirmDiscard(true)} />}
+          </RoutineCard>
+        </>
       )}
     </RoutinePage>
   );
