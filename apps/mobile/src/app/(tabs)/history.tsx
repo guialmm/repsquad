@@ -10,7 +10,7 @@ import {
   workoutDuration,
 } from "@/history/formatters";
 import { useWorkoutHistoryPages } from "@/history/api";
-import { HistoryStatus } from "@/history/status";
+import { ScreenStatus } from "@/components/screen-status";
 import { useTheme } from "@/theme";
 import { Text } from "@/components/text";
 
@@ -51,8 +51,8 @@ export default function HistoryScreen() {
           </View>
         }
         ListEmptyComponent={error && !items ? (
-          <HistoryStatus message="Não foi possível carregar os treinos." retry={loadMore} />
-        ) : !items ? <HistoryStatus /> : (
+          <ScreenStatus loadingLabel="Carregando histórico" message="Não foi possível carregar os treinos." retry={loadMore} />
+        ) : !items ? <ScreenStatus loadingLabel="Carregando histórico" /> : (
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="time-outline" size={32} color={colors.textMuted} />
             <Text style={[styles.emptyTitle, { color: colors.text, fontSize: fontSize.md }]}>
@@ -64,7 +64,7 @@ export default function HistoryScreen() {
           </View>
         )}
         ListFooterComponent={items && hasMore ? error ? (
-          <HistoryStatus message="Não foi possível carregar mais treinos." retry={loadMore} />
+          <ScreenStatus loadingLabel="Carregando histórico" message="Não foi possível carregar mais treinos." retry={loadMore} />
         ) : (
           <Pressable accessibilityRole="button" onPress={loadMore} disabled={loading}
             style={[styles.statsButton, { alignSelf: "center" }]}>

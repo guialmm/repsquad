@@ -3,7 +3,16 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 import { useTheme } from "@/theme";
 import { Text } from "@/components/text";
 
-export function HistoryStatus({ message, retry }: { message?: string; retry?: () => void }) {
+/**
+ * Tela inteira de "carregando" ou de aviso, com "Tentar novamente" opcional.
+ *
+ * Sem `message`, mostra o indicador de carregamento (`loadingLabel` é o que o leitor de tela fala).
+ */
+export function ScreenStatus({ message, retry, loadingLabel }: {
+  message?: string;
+  retry?: () => void;
+  loadingLabel: string;
+}) {
   const { colors, spacing, fontSize } = useTheme();
   return (
     <View style={{
@@ -15,7 +24,7 @@ export function HistoryStatus({ message, retry }: { message?: string; retry?: ()
           {message}
         </Text>
       ) : (
-        <ActivityIndicator accessibilityLabel="Carregando histórico" color={colors.primary} />
+        <ActivityIndicator accessibilityLabel={loadingLabel} color={colors.primary} />
       )}
       {retry && (
         <Pressable accessibilityRole="button" onPress={retry} style={{ padding: spacing.sm }}>

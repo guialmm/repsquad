@@ -2,9 +2,10 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { ScreenStatus } from "@/components/screen-status";
 import { useExerciseDetail } from "@/exercises/use-exercise-detail";
 import { useTheme } from "@/theme";
 import { Text } from "@/components/text";
@@ -18,21 +19,11 @@ export default function ExerciseDetailScreen() {
 
   if (!detail || "message" in detail) {
     return (
-      <View style={[styles.notFound, { backgroundColor: colors.background, padding: spacing.lg }]}>
+      <>
         <Stack.Screen options={{ title: "Exercício" }} />
-        {detail ? (
-          <>
-            <Text style={{ color: colors.textMuted, fontSize: fontSize.md }}>{detail.message}</Text>
-            {detail.retryable ? (
-              <Pressable accessibilityRole="button" onPress={retry}>
-                <Text style={{ color: colors.primary, marginTop: spacing.sm }}>Tentar novamente</Text>
-              </Pressable>
-            ) : null}
-          </>
-        ) : (
-          <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando exercício" />
-        )}
-      </View>
+        <ScreenStatus loadingLabel="Carregando exercício" message={detail?.message}
+          retry={detail?.retryable ? retry : undefined} />
+      </>
     );
   }
 
@@ -149,11 +140,6 @@ export default function ExerciseDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  notFound: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   container: {
     paddingBottom: 32,
   },
