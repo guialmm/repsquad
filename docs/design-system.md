@@ -9,6 +9,7 @@ O RepSquad é usado no meio do treino, com pressa e às vezes com a mão suada. 
 | `background` | `#F2F3F5` giz | `#0E0F12` | Fundo das telas |
 | `surface` | `#FFFFFF` | `#17191E` | Blocos (exercício, ficha, cartão de treino) |
 | `surfaceAlt` | `#E9EBEF` | `#22252C` | Campos, botões secundários, linhas alternadas |
+| `controlBorder` | `#7D8390` | `#6B7180` | Borda de campos editáveis (contraste 3:1 para o campo vazio aparecer) |
 | `text` / `textMuted` | `#14161B` / `#5B616E` | `#F2F3F5` / `#A0A5B1` | Texto principal e de apoio |
 | `primary` | ferro `#14161B` | giz `#F2F3F5` | Ação principal da tela. Uma por tela, de preferência |
 | `accent` | azul `#2747CC` | `#8AA2FF` | Links, nome do exercício, progresso, aba ativa |
@@ -18,7 +19,7 @@ O RepSquad é usado no meio do treino, com pressa e às vezes com a mão suada. 
 
 `plates` (vermelho, azul, amarelo) é só para a marca: logo e ícone. Não use essas cores em botões.
 
-Toda cor de texto passa no contraste AA. Ao mudar uma cor, rode `npm test -- theme-contrast`.
+Toda cor de texto passa no contraste AA, e `controlBorder` passa nos 3:1 de componentes. Ao mudar uma cor, rode `npm test -- theme-contrast`.
 
 ## Tipografia
 
@@ -34,6 +35,8 @@ Uma família só: **Inter** (`@expo-google-fonts/inter`).
 | Números (timer, volume, séries) | 20–26 | 700, `tabular-nums` |
 
 Sem rótulos em caixa alta. Importe `Text` de `@/components/text`: ele troca o `fontWeight` pelo arquivo certo da Inter.
+
+Enquanto a Inter carrega (ou se falhar), o app usa a fonte do sistema com o mesmo peso. Fora do `Text`, como em `TextInput` e cabeçalhos, use `fontFor(peso, useFontsReady())` em vez de escrever `fontFamily: "Inter_..."`.
 
 ## Forma e espaço
 

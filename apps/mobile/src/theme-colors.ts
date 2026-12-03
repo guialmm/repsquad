@@ -10,6 +10,8 @@ export type ThemeColors = {
   text: string;
   textMuted: string;
   border: string;
+  /** Borda de campos editáveis: precisa de 3:1 contra o fundo para o campo vazio ser visto (WCAG 1.4.11). */
+  controlBorder: string;
   /** Botão principal: ferro no tema claro, giz no escuro. */
   primary: string;
   primaryText: string;
@@ -40,6 +42,7 @@ export const lightColors: ThemeColors = {
   text: "#14161B",
   textMuted: "#5B616E",
   border: "#E0E3E8",
+  controlBorder: "#7D8390",
   primary: "#14161B",
   primaryText: "#FFFFFF",
   accent: "#2747CC",
@@ -59,6 +62,7 @@ export const darkColors: ThemeColors = {
   text: "#F2F3F5",
   textMuted: "#A0A5B1",
   border: "#2A2E36",
+  controlBorder: "#6B7180",
   primary: "#F2F3F5",
   primaryText: "#0E0F12",
   accent: "#8AA2FF",
