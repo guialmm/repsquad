@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import func, select
 
-from app.models import PersonalRecord, Workout
+from app.models import PersonalRecord, Workout, WorkoutExercise, WorkoutSet
 from app.workouts import router as workouts_router
 from tests.factories import make_exercise, make_user
 
@@ -21,6 +21,28 @@ def payload(exercise_id: int, sets: list[dict], **data) -> dict:
         "end_time": "2026-12-01T08:45:00-03:00",
         "exercises": [{"exercise_id": exercise_id, "sets": sets}],
     } | data
+
+
+def old_workout(db, owner, exercise, weight: str, reps: int, deleted: bool = False) -> Workout:
+    """Treino gravado direto no banco, sem linhas em personal_record: como os de antes da #14."""
+    workout = Workout(
+        owner_id=owner.id,
+        client_id=uuid4(),
+        name="Treino antigo",
+        start_time=datetime(2026, 11, 20, 10, 0, tzinfo=UTC),
+        end_time=datetime(2026, 11, 20, 11, 0, tzinfo=UTC),
+        deleted_at=datetime(2026, 11, 21, tzinfo=UTC) if deleted else None,
+    )
+    db.add(workout)
+    db.flush()
+    entry = WorkoutExercise(workout_id=workout.id, exercise_id=exercise.id, position=0)
+    db.add(entry)
+    db.flush()
+    db.add(
+        WorkoutSet(workout_exercise_id=entry.id, position=0, weight_kg=Decimal(weight), reps=reps)
+    )
+    db.flush()
+    return workout
 
 
 def summary(records: list[dict]) -> list[tuple]:
@@ -79,43 +101,58 @@ def test_workout_without_new_marks_has_no_records(auth_client, db):
     assert db.scalar(select(func.count()).select_from(PersonalRecord)) == 3
 
 
-def test_deleted_record_does_not_count_as_previous_mark(auth_client, db):
+def test_workout_saved_before_records_existed_counts_as_previous_mark(auth_client, db, user):
+    """Treinos gravados antes da #14 não têm linhas em personal_record: valem as séries."""
     bench = make_exercise(db)
-    first = auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "100", "reps": 1}]))
-    for row in db.scalars(
-        select(PersonalRecord).where(PersonalRecord.workout_id == first.json()["id"])
-    ):
-        row.deleted_at = datetime.now(UTC)
-    db.flush()
+    old_workout(db, user, bench, "100", 5)
+
+    lighter = auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "90", "reps": 5}]))
+    heavier = auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "105", "reps": 5}]))
+
+    assert lighter.json()["records"] == []
+    # 100 × (1 + 5/30) = 116,667
+    assert summary(heavier.json()["records"]) == [
+        ("max_weight", None, "105.000", "100.000"),
+        ("estimated_1rm", None, "122.500", "116.667"),
+        ("weight_for_reps", 5, "105.000", "100.000"),
+    ]
+
+
+def test_deleted_workout_does_not_count_as_previous_mark(auth_client, db, user):
+    bench = make_exercise(db)
+    old_workout(db, user, bench, "100", 1, deleted=True)
 
     body = auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "90", "reps": 1}])).json()
 
     assert summary(body["records"])[0] == ("max_weight", None, "90.000", None)
 
 
-def test_another_users_marks_do_not_count(auth_client, client, db):
+def test_account_is_locked_before_reading_the_previous_marks(auth_client, db, monkeypatch):
+    """Dois treinos diferentes da mesma pessoa ao mesmo tempo: o segundo espera a trava da
+    conta e só então lê as marcas, já com as séries do primeiro."""
     bench = make_exercise(db)
-    other = make_user(db)
-    other_workout = Workout(
-        owner_id=other.id,
-        client_id=uuid4(),
-        name="Treino de outro",
-        start_time=datetime(2026, 11, 30, 10, 0, tzinfo=UTC),
-        end_time=datetime(2026, 11, 30, 11, 0, tzinfo=UTC),
-    )
-    db.add(other_workout)
-    db.flush()
-    db.add(
-        PersonalRecord(
-            owner_id=other.id,
-            workout_id=other_workout.id,
-            exercise_id=bench.id,
-            kind="max_weight",
-            value_kg=Decimal(200),
-            achieved_at=other_workout.end_time,
-        )
-    )
-    db.flush()
+    calls: list[str] = []
+    real_lock, real_bests = workouts_router.lock_owner, workouts_router._previous_bests
+
+    def lock(*args):
+        calls.append("lock")
+        return real_lock(*args)
+
+    def bests(*args):
+        calls.append("previous marks")
+        return real_bests(*args)
+
+    monkeypatch.setattr(workouts_router, "lock_owner", lock)
+    monkeypatch.setattr(workouts_router, "_previous_bests", bests)
+
+    auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "80", "reps": 8}]))
+
+    assert calls == ["lock", "previous marks"]
+
+
+def test_another_users_marks_do_not_count(auth_client, db):
+    bench = make_exercise(db)
+    old_workout(db, make_user(db), bench, "200", 1)
 
     body = auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "90", "reps": 1}])).json()
 

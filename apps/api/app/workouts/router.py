@@ -1,18 +1,16 @@
-from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.dependencies import CurrentUser
 from app.models import Exercise, PersonalRecord, Routine, Workout, WorkoutExercise, WorkoutSet
-from app.routines.folders import Db
+from app.routines.folders import Db, lock_owner
 from app.routines.schemas import SetInput
 from app.workouts.records import (
     BrokenRecord,
     ExerciseBests,
-    RecordKind,
     SetLog,
     best_by_exercise,
     broken_records,
@@ -97,39 +95,28 @@ def _details(db: Db, workout: Workout) -> WorkoutOut:
     )
 
 
-def _previous_bests(db: Db, owner_id: int, exercise_ids: set[int]) -> dict[int, ExerciseBests]:
-    """As marcas atuais da pessoa: a maior linha não apagada de cada (exercício, tipo, reps)."""
+def _previous_bests(db: Db, workout: Workout, exercise_ids: set[int]) -> dict[int, ExerciseBests]:
+    """As melhores marcas de antes deste treino, tiradas das séries já gravadas.
+
+    As séries são a fonte, e não a tabela personal_record: os treinos gravados antes da #14
+    não têm linhas de recorde, e um treino apagado deixa de contar sozinho.
+    """
     rows = db.execute(
         select(
-            PersonalRecord.exercise_id,
-            PersonalRecord.kind,
-            PersonalRecord.reps,
-            func.max(PersonalRecord.value_kg),
+            WorkoutExercise.exercise_id, WorkoutSet.weight_kg, WorkoutSet.reps, WorkoutSet.set_type
         )
+        .join(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .join(Workout, Workout.id == WorkoutExercise.workout_id)
         .where(
-            PersonalRecord.owner_id == owner_id,
-            PersonalRecord.exercise_id.in_(exercise_ids),
-            PersonalRecord.deleted_at.is_(None),
+            Workout.owner_id == workout.owner_id,
+            Workout.id != workout.id,
+            Workout.deleted_at.is_(None),
+            WorkoutExercise.deleted_at.is_(None),
+            WorkoutSet.deleted_at.is_(None),
+            WorkoutExercise.exercise_id.in_(exercise_ids),
         )
-        .group_by(PersonalRecord.exercise_id, PersonalRecord.kind, PersonalRecord.reps)
     ).all()
-    marks: dict[int, dict[tuple[str, int | None], Decimal]] = {}
-    for exercise_id, kind, reps, value in rows:
-        marks.setdefault(exercise_id, {})[(kind, reps)] = value
-    bests = {}
-    for exercise_id, found in marks.items():
-        by_reps = {
-            reps: value
-            for (kind, reps), value in found.items()
-            if kind == RecordKind.WEIGHT_FOR_REPS and reps is not None
-        }
-        # As três marcas são gravadas juntas; se faltar alguma, 0 faz a de hoje ser recorde.
-        bests[exercise_id] = ExerciseBests(
-            max_weight_kg=found.get((RecordKind.MAX_WEIGHT, None), Decimal(0)),
-            estimated_1rm_kg=found.get((RecordKind.ESTIMATED_1RM, None), Decimal(0)),
-            weight_by_reps=by_reps,
-        )
-    return bests
+    return best_by_exercise(SetLog(*row) for row in rows)
 
 
 def _save_records(db: Db, workout: Workout, data: WorkoutInput) -> None:
@@ -141,7 +128,10 @@ def _save_records(db: Db, workout: Workout, data: WorkoutInput) -> None:
     current = best_by_exercise(logs)
     if not current:
         return
-    previous = _previous_bests(db, workout.owner_id, set(current))
+    # Trava a conta até o commit: dois treinos diferentes enviados juntos comparam um depois
+    # do outro, e o segundo já enxerga as séries do primeiro.
+    lock_owner(db, workout.owner_id)
+    previous = _previous_bests(db, workout, set(current))
     db.add_all(_record_row(workout, record) for record in broken_records(previous, current))
     db.flush()
 
@@ -154,8 +144,7 @@ def _record_row(workout: Workout, record: BrokenRecord) -> PersonalRecord:
         kind=record.kind,
         reps=record.reps,
         value_kg=record.value_kg,
-        # Marca 0 é a que faltava no banco: para o app, é a primeira vez.
-        previous_kg=record.previous_kg or None,
+        previous_kg=record.previous_kg,
         achieved_at=workout.end_time,
     )
 
