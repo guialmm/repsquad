@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { API_URL } from "@/api/client";
 import RoutinesScreen from "@/app/(tabs)/routines";
@@ -180,4 +180,31 @@ test("importa uma ficha pelo texto e recarrega a lista", async () => {
 
   await waitFor(() => expect(screen.queryByText("Revisar ficha")).toBeNull());
   await screen.findByText("Você ainda não tem fichas nem rotinas.");
+});
+
+test("o Voltar do Android não fecha a importação enquanto ela grava", async () => {
+  let finishSave: (response: Response) => void = () => {};
+  const imported = {
+    folder, unrecognized: [],
+    routines: [{ id: 4, name: "Treino A", exercises: [{ exercise_id: 10, name: "Supino reto", text: "Supino reto 4x10", sets: [] }] }],
+  };
+  mockApi({
+    [folders]: { body: [] }, [unfiled]: { body: [] },
+    "POST /routines/import/preview": { body: { ...imported, folder: null } },
+    "POST /routines/import": () => new Promise<Response>((resolve) => { finishSave = resolve; }),
+  });
+  await render(<RoutinesScreen />);
+  await screen.findByText("Você ainda não tem fichas nem rotinas.");
+  await fireEvent.press(button("Importar ficha"));
+  await fireEvent.changeText(screen.getByLabelText("Texto da ficha"), "Treino A\nSupino reto 4x10");
+  await fireEvent.press(button("Revisar ficha"));
+  await fireEvent.press(await screen.findByRole("button", { name: "Salvar ficha" }));
+
+  // Voltar do Android: o Modal chama onRequestClose.
+  const [modal] = screen.container.queryAll((node) => typeof node.props.onRequestClose === "function");
+  await act(() => modal.props.onRequestClose());
+  expect(screen.getByRole("button", { name: "Salvar ficha" })).toBeOnTheScreen();
+
+  await act(async () => finishSave(new Response(JSON.stringify(imported), { status: 201 })));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Salvar ficha" })).toBeNull());
 });

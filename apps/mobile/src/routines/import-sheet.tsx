@@ -34,10 +34,12 @@ function importRequest(path: string, data: object, token: string, signal: AbortS
   });
 }
 
-export function ImportSheet({ token, onSaved, onCancel }: {
+export function ImportSheet({ token, onSaved, onCancel, onBusyChange }: {
   token: string;
   onSaved: () => void;
   onCancel: () => void;
+  /** Avisa quem abriu a tela, para o Voltar do Android não fechar no meio do envio. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [folderName, setFolderName] = useState(DEFAULT_FOLDER_NAME);
   const [text, setText] = useState("");
@@ -48,6 +50,7 @@ export function ImportSheet({ token, onSaved, onCancel }: {
   const data = { text, folder_name: folderName.trim() || DEFAULT_FOLDER_NAME };
 
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
   async function send(path: string, failure: string, done: (result: ImportResult) => void) {
     if (request.current) return;
