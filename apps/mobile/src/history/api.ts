@@ -6,6 +6,7 @@ import type { components } from "@/api/schema";
 import { useAuth } from "@/auth/auth-context";
 
 import { workoutDuration } from "./formatters";
+import { isRecordSet } from "./records";
 import type { WorkoutRecord, WorkoutSetItem } from "./types";
 
 type Schemas = components["schemas"];
@@ -129,18 +130,7 @@ export const loadWorkout: Loader<WorkoutRecord> = async (path, token, signal) =>
       exerciseName: workout.exercise_names[exercise.exercise_id] ?? "Exercício",
       sets: exercise.sets.map((series, index) => {
         const set = toSet(series, index);
-        const { weightKg, reps } = set;
-        const isPr = weightKg != null && weightKg > 0 && reps != null && reps > 0 &&
-          set.setType !== "warmup" && workout.records.some((record) => {
-            if (record.exercise_id !== exercise.exercise_id) return false;
-            const recordKg = Number(record.value_kg);
-            if (record.kind === "estimated_1rm") {
-              const estimate = reps === 1 ? weightKg : weightKg * (1 + reps / 30);
-              return Math.abs(estimate - recordKg) <= 0.000501;
-            }
-            return weightKg === recordKg && (record.kind === "max_weight" || reps === record.reps);
-          });
-        return { ...set, isPr };
+        return { ...set, isPr: isRecordSet(set, exercise.exercise_id, workout.records) };
       }),
       loadMultiplier: exercise.load_mode === "per_side" ? 2 : 1,
     })),
