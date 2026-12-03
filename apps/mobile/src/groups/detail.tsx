@@ -105,7 +105,11 @@ function AccountGroup({ id, token }: { id: number; token: string }) {
       {confirmLeave ? (
         <RoutineCard>
           <RoutineText heading>{`Sair de ${group.name}?`}</RoutineText>
-          <RoutineText>Para voltar depois, é só entrar de novo com o código.</RoutineText>
+          <RoutineText>
+            {group.members.length <= 1
+              ? "Você é a última pessoa do grupo. Ao sair, o grupo é encerrado e o código de convite para de valer."
+              : "Para voltar depois, é só entrar de novo com o código."}
+          </RoutineText>
           {leaveError ? <RoutineText alert>{leaveError}</RoutineText> : null}
           <RoutineButton label="Confirmar saída" primary disabled={leaving} onPress={() => void leave()} />
           <RoutineButton label="Cancelar" disabled={leaving} onPress={() => setConfirmLeave(false)} />
