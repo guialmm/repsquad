@@ -388,6 +388,27 @@ test("preenche carga e repetições com o anterior em um toque e recupera os dad
   expect(await screen.findByRole("button", { name })).toBeOnTheScreen();
 });
 
+test("série nova não mostra o anterior como preenchido nem marca vazia", async () => {
+  mockRoutineApi(undefined, null, { previous: [{ sets: [{ weight_kg: "45.000", reps: 12 }] }] });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Adicionar série a Supino reto" }));
+
+  const weight = screen.getByLabelText("Carga (kg) da série 2 de Supino reto");
+  const reps = screen.getByLabelText("Repetições da série 2 de Supino reto");
+  expect([weight.props.value, weight.props.placeholder]).toEqual(["", "—"]);
+  expect([reps.props.value, reps.props.placeholder]).toEqual(["", "—"]);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" }));
+  expect(screen.getByText("Preencha a carga ou as repetições antes de marcar a série.")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" })).toBeOnTheScreen();
+  expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[1]).toMatchObject({ completed: false });
+
+  await fireEvent.changeText(reps, "10");
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" }));
+  expect(await screen.findByRole("button", { name: "Desmarcar série 2 de Supino reto" })).toBeOnTheScreen();
+});
+
 test("cada ocorrência do exercício copia as próprias séries anteriores", async () => {
   mockRoutineApi(90, null, { secondExercise: 10, previous: [
     { sets: [{ weight_kg: "40.000", reps: 8 }] },

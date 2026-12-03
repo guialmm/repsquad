@@ -101,7 +101,7 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
       else await store.clear();
       if (!next) setRest(null);
       if (nextRest) setRest(nextRest.seconds > 0
-        ? { exercise: nextRest.exercise, endsAt: Date.now() + nextRest.seconds * 1000 }
+        ? { exercise: nextRest.exercise, endsAt: Date.now() + nextRest.seconds * 1000, startedAt: Date.now() }
         : null);
       setDraft(next);
       setConfirmDiscard(false);

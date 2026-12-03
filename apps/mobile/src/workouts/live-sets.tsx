@@ -193,6 +193,11 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
   function save(completed: boolean) {
     try {
       const data = setInput(fields, index);
+      // A sugestão do treino anterior fica na coluna "Anterior"; marcar exige um valor digitado.
+      if (completed && data.weight_kg == null && data.reps == null) {
+        setError("Preencha a carga ou as repetições antes de marcar a série.");
+        return;
+      }
       setError(null);
       onSave({ ...data, completed });
     } catch (failure) {
@@ -251,7 +256,7 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
           keyboardType="decimal-pad"
           value={fields.weight}
           editable={!disabled}
-          placeholder={previous?.weight_kg != null ? formatSetWeight(previous.weight_kg) : "0"}
+          placeholder="—"
           placeholderTextColor={colors.textMuted}
           selectTextOnFocus
           onChangeText={(weight) => setFields((current) => ({ ...current, weight }))}
@@ -262,7 +267,7 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
           keyboardType="number-pad"
           value={fields.reps}
           editable={!disabled}
-          placeholder={previous?.reps != null ? String(previous.reps) : "0"}
+          placeholder="—"
           placeholderTextColor={colors.textMuted}
           selectTextOnFocus
           onChangeText={(reps) => setFields((current) => ({ ...current, reps }))}

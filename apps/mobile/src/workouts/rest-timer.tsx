@@ -6,7 +6,8 @@ import { useTheme } from "@/theme";
 
 const STEP_SECONDS = 15;
 
-export type ActiveRest = { exercise: string; endsAt: number };
+/** `startedAt` identifica cada descanso: uma série nova começa outro, e a barra volta cheia. */
+export type ActiveRest = { exercise: string; endsAt: number; startedAt: number };
 
 export function secondsLeft(endsAt: number, now: number) {
   return Math.max(0, Math.ceil((endsAt - now) / 1000));
@@ -39,7 +40,10 @@ export function RestTimer({ rest, onAdjust, onSkip }: {
   const remaining = secondsLeft(rest.endsAt, now);
   const time = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
   const { colors, radius } = useTheme();
-  const [total] = useState(() => Math.max(1, remaining));
+  // Referência da barra: a duração do descanso atual. Os ajustes de +15 s só aumentam a referência.
+  const [base, setBase] = useState(() => ({ startedAt: rest.startedAt, total: Math.max(1, remaining) }));
+  if (base.startedAt !== rest.startedAt) setBase({ startedAt: rest.startedAt, total: Math.max(1, remaining) });
+  const total = base.startedAt === rest.startedAt ? base.total : remaining;
   const progress = Math.min(1, remaining / Math.max(total, remaining, 1));
 
   return (
@@ -47,7 +51,13 @@ export function RestTimer({ rest, onAdjust, onSkip }: {
       style={[styles.bar, { backgroundColor: colors.primary, borderRadius: radius.lg }]}
       accessibilityLiveRegion="polite"
     >
-      <View style={[styles.track, { backgroundColor: colors.primaryText + "26" }]}>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel="Tempo de descanso restante"
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+        style={[styles.track, { backgroundColor: colors.primaryText + "26" }]}
+      >
         <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: colors.accent }]} />
       </View>
       <View style={styles.captionRow}>

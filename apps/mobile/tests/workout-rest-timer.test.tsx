@@ -26,13 +26,34 @@ test("mostra que o descanso terminou pelo relógio do aparelho", async () => {
   jest.useFakeTimers();
   try {
     const { unmount } = await render(
-      <RestTimer rest={{ exercise: "Supino", endsAt: Date.now() + 2000 }}
+      <RestTimer rest={{ exercise: "Supino", endsAt: Date.now() + 2000, startedAt: Date.now() }}
         onAdjust={jest.fn()} onSkip={jest.fn()} />,
     );
     expect(screen.getByText("0:02")).toBeOnTheScreen();
     await act(() => jest.advanceTimersByTime(2000));
     expect(screen.getByText("Descanso concluído")).toBeOnTheScreen();
     await unmount();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a barra volta cheia quando começa outro descanso", async () => {
+  jest.useFakeTimers();
+  try {
+    const props = { onAdjust: jest.fn(), onSkip: jest.fn() };
+    const progress = () => screen.getByRole("progressbar").props.accessibilityValue.now;
+    const first = { exercise: "Supino", endsAt: Date.now() + 180_000, startedAt: Date.now() };
+    const { rerender } = await render(<RestTimer rest={first} {...props} />);
+    expect(progress()).toBe(100);
+
+    // Marca a próxima série (60 s) sem pular o descanso de 180 s.
+    await act(() => jest.advanceTimersByTime(10_000));
+    await rerender(<RestTimer rest={{ exercise: "Remada", endsAt: Date.now() + 60_000, startedAt: Date.now() }} {...props} />);
+    expect(progress()).toBe(100);
+
+    await act(() => jest.advanceTimersByTime(30_000));
+    expect(progress()).toBe(50);
   } finally {
     jest.useRealTimers();
   }
