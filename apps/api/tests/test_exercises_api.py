@@ -1,8 +1,10 @@
 """Integração: GET /exercises (busca, filtros e paginação)."""
 
+import re
 from datetime import UTC, datetime
 
 import pytest
+from sqlalchemy import event
 
 from app.exercises.catalog import IMAGE_BASE_URL
 from tests.factories import make_exercise
@@ -154,6 +156,39 @@ def test_pagination_first_last_and_empty_page(client, library):
 
     empty = client.get("/exercises", params={"limit": 4, "page": 3}).json()
     assert empty == {"items": [], "total": 6, "page": 3, "limit": 4}
+
+
+def _exercise_queries(db, client, params):
+    """Faz a busca e devolve (corpo, consultas que leem a tabela exercise)."""
+    connection = db.connection()
+    queries: list[str] = []
+
+    def record_sql(conn, cursor, statement, parameters, context, executemany):
+        if re.search(r"FROM exercise\b", statement):
+            queries.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record_sql)
+    try:
+        body = client.get("/exercises", params=params).json()
+    finally:
+        event.remove(connection, "before_cursor_execute", record_sql)
+    return body, queries
+
+
+def test_page_with_results_counts_in_the_same_query(client, db, library):
+    """A contagem vinha numa consulta à parte, que repetia a busca inteira."""
+    body, queries = _exercise_queries(db, client, {"q": "supino", "limit": 1})
+
+    assert body["total"] == 2
+    assert [i["name"] for i in body["items"]] == ["Supino inclinado com barra"]
+    assert len(queries) == 1
+
+
+def test_page_after_the_end_still_reports_the_total(client, db, library):
+    body, queries = _exercise_queries(db, client, {"q": "supino", "page": 5})
+
+    assert body == {"items": [], "total": 2, "page": 5, "limit": 20}
+    assert len(queries) == 2
 
 
 def test_deleted_exercise_and_alias_are_hidden(client, db, library):
