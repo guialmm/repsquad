@@ -34,8 +34,11 @@ Opções consideradas:
 ## Decisão
 
 Subir a API com 2 processos: `fastapi run ... --workers ${WEB_CONCURRENCY:-2}` no
-`render.yaml`, nos dois serviços (dev e produção). O número pode mudar pela variável
-`WEB_CONCURRENCY` no painel do Render, sem PR.
+`render.yaml`, nos dois serviços (dev e produção), com `WEB_CONCURRENCY: "2"` declarada
+nas variáveis de cada serviço. Ela precisa ficar explícita porque o Render preenche
+`WEB_CONCURRENCY` sozinho conforme a CPU do plano (1 na classe de 0,5 CPU), e aí o
+`:-2` do comando nunca seria usado. O `:-2` continua valendo para quem roda o comando
+fora do Render. Para mudar o número, altere o valor no `render.yaml`.
 
 Nada na API guarda estado na memória do processo. O limite de tentativas de login fica
 no banco, e o `/ready` tem uma trava por processo, que continua funcionando com dois.
@@ -49,11 +52,16 @@ no banco, e o `/ready` tem uma trava por processo, que continua funcionando com 
 - **Memória:** cada processo usou cerca de 100 a 160 MB, e o processo que vigia os dois
   cerca de 30 MB. São perto de 300 MB, dentro dos 512 MB do plano grátis do Render, mas
   com menos sobra. Se aparecer falta de memória no Render (o serviço reinicia sozinho),
-  ponha `WEB_CONCURRENCY=1` no painel e volte a discutir.
+  ponha `WEB_CONCURRENCY=1` no painel como medida de emergência, abra um PR mudando o
+  `render.yaml` e volte a discutir.
 - **Conexões com o banco:** cada processo tem o próprio pool de conexões, então o
   máximo de conexões dobra. A URL "pooled" do Neon aguenta isso com folga.
 - **CPU do Render:** o plano grátis divide uma fração de CPU. Na máquina de
   desenvolvimento os dois processos rodam em núcleos diferentes; no Render o ganho pode
-  ser menor. Vale medir de novo depois do deploy, com a carga apontando para a API de dev.
+  ser menor. O teste de carga continua só no ambiente local, como pede a #33 (rodar no
+  Render grátis criaria contas e treinos falsos no serviço hospedado e gastaria o
+  limite). Depois do deploy, o que se faz no dev é um teste rápido de uso (entrar,
+  salvar um treino, abrir o histórico) e acompanhar no painel do Render se os dois
+  processos subiram, a memória e o tempo de resposta.
 - **Subida:** cada processo carrega o app, então a subida depois de dormir fica um
   pouco mais lenta.

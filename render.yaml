@@ -16,7 +16,7 @@ services:
     region: virginia # perto do Neon em us-east-1 (cada consulta ao banco cruza menos chão)
     rootDir: apps/api # o Python vem do apps/api/.python-version (3.12)
     buildCommand: uv sync --locked --no-dev
-    # 2 processos atendem juntos (ADR 0023). Para mudar sem PR: WEB_CONCURRENCY no painel.
+    # 2 processos atendem juntos (ADR 0023). O número vem de WEB_CONCURRENCY, fixada abaixo.
     startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000} --workers ${WEB_CONCURRENCY:-2}
     healthCheckPath: /ready # só aceita a versão nova se o banco responde
     autoDeployTrigger: "off"
@@ -29,6 +29,11 @@ services:
         generateValue: true
       - key: JWT_EXPIRE_DAYS
         value: "30"
+      # Quantos processos da API sobem (ADR 0023). Fica explícita porque o Render
+      # preenche WEB_CONCURRENCY sozinho (1 na classe de 0,5 CPU) e o fallback do
+      # startCommand nunca seria usado.
+      - key: WEB_CONCURRENCY
+        value: "2"
       # Relatório de erros. O DSN do projeto da API no Sentry (docs/monitoramento.md).
       # Sem ele, a API sobe normal e não envia nada.
       - key: SENTRY_DSN
@@ -43,7 +48,7 @@ services:
     region: virginia
     rootDir: apps/api
     buildCommand: uv sync --locked --no-dev
-    # 2 processos, como no serviço dev (ADR 0023).
+    # 2 processos, como no serviço dev (ADR 0023). WEB_CONCURRENCY fixada abaixo.
     startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000} --workers ${WEB_CONCURRENCY:-2}
     healthCheckPath: /ready # só aceita a versão nova se o banco responde
     autoDeployTrigger: "off"
@@ -57,6 +62,11 @@ services:
         generateValue: true
       - key: JWT_EXPIRE_DAYS
         value: "30"
+      # Quantos processos da API sobem (ADR 0023). Fica explícita porque o Render
+      # preenche WEB_CONCURRENCY sozinho (1 na classe de 0,5 CPU) e o fallback do
+      # startCommand nunca seria usado.
+      - key: WEB_CONCURRENCY
+        value: "2"
       - key: SENTRY_DSN
         sync: false
       - key: SENTRY_ENVIRONMENT
