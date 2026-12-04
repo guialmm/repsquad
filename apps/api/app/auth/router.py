@@ -16,7 +16,7 @@ from app.auth.schemas import (
 )
 from app.db import get_session
 from app.models import User
-from app.security import create_access_token, hash_password, verify_password
+from app.security import create_access_token, hash_password, verify_password_and_update
 
 router = APIRouter(prefix="/auth", tags=["autenticação"])
 # /me fica fora do /auth: é "o meu usuário" (a #59, de LGPD, traz exportar e apagar).
@@ -74,13 +74,14 @@ def login(
     # E-mail inválido não vira 422: segue como "não achei", e a resposta é o mesmo 401.
     email = canonical_email(data.email)
     ip = request.client.host if request.client else "unknown"
-    ip_counter, email_counter = rate_limit.lock_counters(
-        session, ip, email or data.email.strip().casefold()
-    )
+    counted_email = email or data.email.strip().casefold()
     now = rate_limit.login_now()
-    wait = rate_limit.retry_after(ip_counter, email_counter, now)
+    wait = rate_limit.reserve_login(session, ip, counted_email, now)
     if wait:
+        session.rollback()
         raise HTTPException(429, TOO_MANY_ATTEMPTS, headers={"Retry-After": str(wait)})
+    # Solta a trava dos contadores antes do Argon2, que é lento de propósito (#165).
+    session.commit()
 
     user = (
         session.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
@@ -88,18 +89,19 @@ def login(
         else None
     )
 
-    password_ok = verify_password(data.password, user.password_hash if user else _DUMMY_HASH)
-    if user is None or not password_ok:
-        rate_limit.record_failure(ip_counter, now)
-        rate_limit.record_failure(email_counter, now)
-        session.commit()
+    password_ok, new_hash = verify_password_and_update(
+        data.password, user.password_hash if user else _DUMMY_HASH
+    )
+    if user is None or not password_ok:  # a tentativa já foi contada na reserva
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             WRONG_CREDENTIALS,
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if new_hash:  # hash com os parâmetros antigos do Argon2: grava o novo (ADR 0022)
+        user.password_hash = new_hash
     result = _token_response(user)
-    rate_limit.reset_email(email_counter, now)
+    rate_limit.release_login(session, ip, counted_email, now)
     session.commit()
     return result
 

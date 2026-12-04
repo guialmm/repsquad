@@ -11,12 +11,17 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
 
 from app.config import settings
 
 ALGORITHM = "HS256"
 
-_password_hash = PasswordHash.recommended()
+# Mínimo recomendado pela OWASP para o Argon2id: 19 MiB, 2 passadas e 1 linha (ADR 0022).
+# O padrão da biblioteca (64 MiB, 3 passadas, 4 linhas) fazia 30 logins simultâneos
+# levarem quase 1 s cada (#165). Os hashes antigos continuam valendo e são refeitos com
+# estes parâmetros no próximo login certo (`verify_password_and_update`).
+_password_hash = PasswordHash((Argon2Hasher(time_cost=2, memory_cost=19456, parallelism=1),))
 
 
 class InvalidTokenError(Exception):
@@ -32,6 +37,15 @@ def verify_password(password: str, hashed: str) -> bool:
         return _password_hash.verify(password, hashed)
     except Exception:  # hash corrompido ou de outro formato: trata como senha errada
         return False
+
+
+def verify_password_and_update(password: str, hashed: str) -> tuple[bool, str | None]:
+    """Confere a senha e, se ela estiver certa e o hash usar parâmetros antigos, devolve
+    o hash novo para gravar no lugar. Senha errada ou hash atual: o segundo valor é None."""
+    try:
+        return _password_hash.verify_and_update(password, hashed)
+    except Exception:  # hash corrompido ou de outro formato: trata como senha errada
+        return False, None
 
 
 def create_access_token(

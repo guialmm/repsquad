@@ -37,3 +37,4 @@ como é, sem precisar perguntar.
 | [0019](0019-identidade-do-rascunho-de-treino.md) | Identidade do rascunho de treino | proposto |
 | [0020](0020-aviso-local-do-descanso.md) | Aviso local do descanso no treino | proposto |
 | [0021](0021-identidade-visual-anilha.md) | Identidade visual "Anilha" e fonte Inter | proposto |
+| [0022](0022-custo-do-argon2.md) | Custo do Argon2 no mínimo recomendado pela OWASP | aceito |
