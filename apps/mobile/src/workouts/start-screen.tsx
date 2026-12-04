@@ -21,6 +21,7 @@ import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload, type Worko
 import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
 import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
+import { RoutineUpdatePrompt } from "./routine-update-prompt";
 import { useWorkoutStartData } from "./use-workout-start-data";
 import { buildWorkoutDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
 
@@ -135,6 +136,10 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
 
   const active = draft && !draft.finalized_at ? draft : null;
   const confirmed = receipt && receipt.clientId === finished?.client_id ? receipt : undefined;
+  const completedExercises = finished
+    ? workoutToSend(finished, finished.finalized_at).exercises?.map(({ exercise_id, superset_id, rest_seconds, sets }) =>
+      ({ exercise_id, superset_id, rest_seconds, sets })) ?? []
+    : [];
 
   return (
     <View style={styles.screen}>
@@ -159,6 +164,10 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
             {confirmed ? <ConfirmedRecords draft={finished} records={confirmed.records} />
               : !rejected.some((item) => item.clientId === finished.client_id) &&
                 <RoutineText>Treino salvo na fila de envio.</RoutineText>}
+            {finished.routine_id !== null && completedExercises.length > 0 && (
+              <RoutineUpdatePrompt key={token} id={finished.routine_id} token={token} original={finished.routine_signature}
+                exercises={completedExercises} />
+            )}
             <RoutineButton label="Voltar para treinos" onPress={() => setFinished(undefined)} />
           </>
         )}
