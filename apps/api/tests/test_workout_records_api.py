@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.models import PersonalRecord, Workout, WorkoutExercise, WorkoutSet
 from app.workouts import router as workouts_router
@@ -170,3 +170,25 @@ def test_simultaneous_resend_returns_the_saved_workout(auth_client, db, user, mo
     assert response.status_code == 200, response.text
     assert response.json() == first
     assert db.scalar(select(func.count()).select_from(Workout)) == 1
+
+
+def test_new_workout_is_saved_with_few_round_trips(auth_client, db):
+    """Cada ida ao banco custa uns 2 ms na carga (#170): o envio de um treino fazia 16."""
+    bench = make_exercise(db)
+    connection = db.connection()
+    statements: list[str] = []
+
+    def record_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record_sql)
+    try:
+        response = auth_client.post(URL, json=payload(bench.id, [{"weight_kg": "80", "reps": 8}]))
+    finally:
+        event.remove(connection, "before_cursor_execute", record_sql)
+
+    assert response.status_code == 201, response.text
+    # O commit do teste solta o savepoint da fixture; o treino não pode abrir outro.
+    assert not [s for s in statements if s.startswith("SAVEPOINT")]
+    queries = [s for s in statements if "SAVEPOINT" not in s]
+    assert len(queries) == 12, "\n\n".join(queries)
