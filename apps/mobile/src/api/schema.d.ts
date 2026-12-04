@@ -452,7 +452,14 @@ export interface paths {
         delete: operations["delete_workout_workouts__workout_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Workout
+         * @description Corrige um treino já finalizado: nome, horários ou a lista de exercícios e séries.
+         *
+         *     Mudar as séries ou o horário refaz os recordes dos exercícios envolvidos, deste treino e
+         *     dos seguintes (o horário muda a ordem: quem veio antes de quem).
+         */
+        patch: operations["update_workout_workouts__workout_id__patch"];
         trace?: never;
     };
     "/workouts/exercises/{exercise_id}": {
@@ -1532,6 +1539,30 @@ export interface components {
             exercise_count: number;
             /** Volume Kg */
             volume_kg: string;
+        };
+        /**
+         * WorkoutUpdate
+         * @description Editar treino do histórico (#67). Só os campos enviados mudam; campo desconhecido ou
+         *     nulo dá 422. `exercises`, se vier, troca a lista inteira de exercícios e séries.
+         */
+        WorkoutUpdate: {
+            /** Name */
+            name?: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time?: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time?: string;
+            /**
+             * Exercises
+             * @description A lista completa, já corrigida: substitui a que estava gravada.
+             */
+            exercises?: components["schemas"]["WorkoutExerciseInput-Input"][];
         };
         /**
          * UpdateRequired
@@ -3404,6 +3435,77 @@ export interface operations {
                 };
             };
             /** @description Treino não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Esta versão do app não funciona mais. Atualize o app para continuar. */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRequired"];
+                };
+            };
+        };
+    };
+    update_workout_workouts__workout_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutOut"];
+                };
+            };
+            /** @description O corpo da requisição não pôde ser lido como JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Faça login para continuar. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Treino não encontrado. Ou: exercício não encontrado. */
             404: {
                 headers: {
                     [name: string]: unknown;

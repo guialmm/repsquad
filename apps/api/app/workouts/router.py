@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import groupby
-from typing import Literal
+from typing import Literal, NoReturn
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -22,7 +23,13 @@ from app.workouts.records import (
     broken_records,
     replay_records,
 )
-from app.workouts.schemas import RecordOut, WorkoutExerciseInput, WorkoutInput, WorkoutOut
+from app.workouts.schemas import (
+    RecordOut,
+    WorkoutExerciseInput,
+    WorkoutInput,
+    WorkoutOut,
+    WorkoutUpdate,
+)
 
 router = APIRouter(prefix="/workouts", tags=["treinos"])
 WORKOUT_NOT_FOUND = "Treino não encontrado."
@@ -124,7 +131,11 @@ def _validate_references(db: Db, owner_id: int, data: WorkoutInput) -> None:
         )
         if routine is None:
             raise HTTPException(404, "Rotina não encontrada.")
-    ids = {entry.exercise_id for entry in data.exercises}
+    _validate_exercises(db, owner_id, data.exercises)
+
+
+def _validate_exercises(db: Db, owner_id: int, exercises: list[WorkoutExerciseInput]) -> None:
+    ids = {entry.exercise_id for entry in exercises}
     if ids:
         visible = set(
             db.scalars(
@@ -170,6 +181,25 @@ def workout_details(db: Db, workout: Workout) -> WorkoutOut:
             "records": [RecordOut.model_validate(row, from_attributes=True) for row in records],
         }
     )
+
+
+def _add_exercises(db: Db, workout: Workout, exercises: list[WorkoutExerciseInput]) -> None:
+    entries = [
+        WorkoutExercise(
+            workout_id=workout.id, position=position, **entry.model_dump(exclude={"sets"})
+        )
+        for position, entry in enumerate(exercises)
+    ]
+    db.add_all(entries)
+    db.flush()
+    db.add_all(
+        [
+            WorkoutSet(workout_exercise_id=row.id, position=position, **item.model_dump())
+            for row, entry in zip(entries, exercises, strict=True)
+            for position, item in enumerate(entry.sets)
+        ]
+    )
+    db.flush()
 
 
 def _before(workout: Workout):
@@ -297,22 +327,7 @@ def finish_workout(data: WorkoutInput, db: Db, user: CurrentUser, response: Resp
             raise
         response.status_code = status.HTTP_200_OK
         return workout_details(db, saved)
-    entries = [
-        WorkoutExercise(
-            workout_id=workout.id, position=position, **entry.model_dump(exclude={"sets"})
-        )
-        for position, entry in enumerate(data.exercises)
-    ]
-    db.add_all(entries)
-    db.flush()
-    db.add_all(
-        [
-            WorkoutSet(workout_exercise_id=row.id, position=position, **item.model_dump())
-            for row, entry in zip(entries, data.exercises, strict=True)
-            for position, item in enumerate(entry.sets)
-        ]
-    )
-    db.flush()
+    _add_exercises(db, workout, data.exercises)
     _save_records(db, workout, data)
     result = workout_details(db, workout)
     db.commit()
@@ -377,28 +392,101 @@ def recalculate_records(db: Db, owner_id: int, exercise_ids: set[int]) -> None:
     db.flush()
 
 
+def _refuse_end_time(message: str, kind: str) -> NoReturn:
+    # Mesmo formato do 422 de validação, como declara o OpenAPI.
+    raise RequestValidationError([{"loc": ("body", "end_time"), "msg": message, "type": kind}])
+
+
+def _locked_workout(db: Db, owner_id: int, workout_id: int) -> Workout:
+    """Trava a conta (como o finalizar treino) e busca o treino dela que não foi apagado."""
+    lock_owner(db, owner_id)
+    workout = db.scalar(
+        select(Workout).where(
+            Workout.id == workout_id, Workout.owner_id == owner_id, Workout.deleted_at.is_(None)
+        )
+    )
+    if workout is None:
+        raise HTTPException(404, WORKOUT_NOT_FOUND)
+    return workout
+
+
+def _entries(db: Db, workout: Workout) -> list[WorkoutExercise]:
+    return list(
+        db.scalars(
+            select(WorkoutExercise).where(
+                WorkoutExercise.workout_id == workout.id, WorkoutExercise.deleted_at.is_(None)
+            )
+        )
+    )
+
+
+@router.patch(
+    "/{workout_id}",
+    response_model=WorkoutOut,
+    responses={404: {"description": f"{WORKOUT_NOT_FOUND} Ou: exercício não encontrado."}},
+)
+def update_workout(workout_id: ResourceId, data: WorkoutUpdate, db: Db, user: CurrentUser):
+    """Corrige um treino já finalizado: nome, horários ou a lista de exercícios e séries.
+
+    Mudar as séries ou o horário refaz os recordes dos exercícios envolvidos, deste treino e
+    dos seguintes (o horário muda a ordem: quem veio antes de quem).
+    """
+    workout = _locked_workout(db, user.id, workout_id)
+    start = data.start_time or workout.start_time
+    end = data.end_time or workout.end_time
+    if end < start:
+        _refuse_end_time("O treino não pode terminar antes de começar.", "end_before_start")
+    # O histórico só mostra treino que já terminou: um fim no futuro esconderia o treino, e a
+    # pessoa perderia o caminho para desfazer a edição pelo app.
+    if data.end_time is not None and end > datetime.now(UTC):
+        _refuse_end_time("O treino não pode terminar no futuro.", "end_in_future")
+    if data.exercises is not None:
+        _validate_exercises(db, user.id, data.exercises)
+    # Reenviar o mesmo PATCH (a resposta do primeiro pode ter se perdido) não recria nada: só
+    # muda o que for diferente do que já está gravado. A comparação é pelo valor, então
+    # "110" e "110.000" kg, ou o mesmo instante em outro fuso, contam como iguais.
+    saved = workout_details(db, workout).exercises
+    exercises_changed = data.exercises is not None and [
+        entry.model_dump() for entry in data.exercises
+    ] != [entry.model_dump() for entry in saved]
+    times_changed = (start, end) != (workout.start_time, workout.end_time)
+    exercise_ids: set[int] = set()
+    if exercises_changed:
+        now = datetime.now(UTC)
+        old = _entries(db, workout)
+        for item in db.scalars(
+            select(WorkoutSet).where(
+                WorkoutSet.workout_exercise_id.in_([entry.id for entry in old]),
+                WorkoutSet.deleted_at.is_(None),
+            )
+        ):
+            item.deleted_at = now
+        for entry in old:
+            entry.deleted_at = now
+        db.flush()
+        _add_exercises(db, workout, data.exercises or [])
+        exercise_ids = {entry.exercise_id for entry in old}
+    for name, value in data.model_dump(exclude_unset=True, exclude={"exercises"}).items():
+        if getattr(workout, name) != value:
+            setattr(workout, name, value)
+    db.flush()
+    if exercises_changed or times_changed:
+        exercise_ids |= {entry.exercise_id for entry in _entries(db, workout)}
+        recalculate_records(db, user.id, exercise_ids)
+    result = workout_details(db, workout)
+    db.commit()
+    return result
+
+
 @router.delete(
     "/{workout_id}", status_code=204, responses={404: {"description": WORKOUT_NOT_FOUND}}
 )
 def delete_workout(workout_id: ResourceId, db: Db, user: CurrentUser) -> Response:
     """Apaga o treino (exclusão lógica). Some do histórico, das estatísticas e do ranking, e
     os recordes dos exercícios dele são recalculados sem ele."""
-    lock_owner(db, user.id)
-    workout = db.scalar(
-        select(Workout).where(
-            Workout.id == workout_id, Workout.owner_id == user.id, Workout.deleted_at.is_(None)
-        )
-    )
-    if workout is None:
-        raise HTTPException(404, WORKOUT_NOT_FOUND)
+    workout = _locked_workout(db, user.id, workout_id)
     workout.deleted_at = datetime.now(UTC)
-    exercise_ids = set(
-        db.scalars(
-            select(WorkoutExercise.exercise_id).where(
-                WorkoutExercise.workout_id == workout.id, WorkoutExercise.deleted_at.is_(None)
-            )
-        )
-    )
+    exercise_ids = {entry.exercise_id for entry in _entries(db, workout)}
     db.flush()
     recalculate_records(db, user.id, exercise_ids)
     db.commit()
