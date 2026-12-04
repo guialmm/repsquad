@@ -54,3 +54,16 @@ def test_ip_limit_is_shared_across_emails(client, db, clock):
     assert login(client, "second@example.com").status_code == 429
     clock[0] += timedelta(minutes=15)
     assert login(client, "second@example.com").status_code == 401
+
+
+def test_blocked_attempt_is_not_counted_anywhere(client, db, user, clock):
+    """O 429 não soma no IP: a conta bloqueada não gasta as tentativas dos outros e-mails."""
+    for _ in range(5):
+        assert login(client, user.email).status_code == 401
+    ip_counter, email_counter = rate_limit.lock_counters(db, "testclient", user.email)
+    assert (ip_counter.failures, email_counter.failures) == (5, 5)
+
+    assert login(client, user.email).status_code == 429
+
+    ip_counter, email_counter = rate_limit.lock_counters(db, "testclient", user.email)
+    assert (ip_counter.failures, email_counter.failures) == (5, 5)

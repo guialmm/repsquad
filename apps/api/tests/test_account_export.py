@@ -76,3 +76,32 @@ def test_export_contains_only_the_authenticated_accounts_data(auth_client, db, u
 
 def test_export_requires_login(client):
     assert client.get("/me/export").status_code == 401
+
+
+def test_export_resolves_only_exercise_names_used_by_the_account(auth_client, db, user):
+    other = make_user(db)
+    translated = make_exercise(db, name="Bench press", name_pt="Supino reto")
+    original = make_exercise(db, name="Deadlift")
+    unrelated = make_exercise(db, name="Exercício de outro treino")
+    routine = Routine(owner_id=user.id, name="Minha rotina", position=0)
+    db.add(routine)
+    db.flush()
+    db.add(RoutineExercise(routine_id=routine.id, exercise_id=translated.id, position=0))
+    workout = make_workout(db, user, WHEN)
+    other_workout = make_workout(db, other, WHEN)
+    db.add_all(
+        [
+            WorkoutExercise(workout_id=workout.id, exercise_id=translated.id, position=0),
+            WorkoutExercise(workout_id=workout.id, exercise_id=original.id, position=1),
+            WorkoutExercise(workout_id=other_workout.id, exercise_id=unrelated.id, position=0),
+        ]
+    )
+    db.flush()
+
+    response = auth_client.get("/me/export")
+
+    assert response.status_code == 200
+    assert response.json()["exercise_names"] == {
+        str(translated.id): "Supino reto",
+        str(original.id): "Deadlift",
+    }

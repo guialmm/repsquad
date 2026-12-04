@@ -4,6 +4,7 @@ import { requestJson } from "@/api/client";
 import type { components } from "@/api/schema";
 import { AuthField } from "@/components/auth-field";
 import { ScreenHeader } from "@/components/screen-header";
+import { countLabel } from "@/format";
 
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "./ui";
 
@@ -16,7 +17,7 @@ const MAX_SHEET_LENGTH = 20_000;
 
 /** "4 séries de 10 reps", "3 séries até a falha", "2 séries (12, 10 reps)". */
 export function describeSets(sets: ImportedSet[]): string {
-  const count = `${sets.length} ${sets.length === 1 ? "série" : "séries"}`;
+  const count = countLabel(sets.length, "série", "séries");
   if (sets.length > 0 && sets.every((set) => set.set_type === "failure" && set.reps === null)) {
     return `${count} até a falha`;
   }

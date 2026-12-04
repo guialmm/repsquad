@@ -1,6 +1,9 @@
 import { apiFetch } from "@/api/client";
+import { errorMessage } from "@/format";
 
-import { MISSING_EXERCISE, MISSING_ROUTINE, type OutboxPayload, type SendResult } from "./outbox";
+import {
+  apiStatusMessage, MISSING_EXERCISE, MISSING_ROUTINE, type OutboxPayload, type SendResult,
+} from "./outbox";
 
 /**
  * O Render grátis dorme sem uso e leva cerca de 1 minuto para acordar (ADR 0008). O envio
@@ -39,7 +42,7 @@ export async function sendWorkout(payload: OutboxPayload, token: string): Promis
     // 409: a API já tinha salvo este client_id (a resposta do primeiro envio se perdeu).
     if (response.ok || response.status === 409) return { kind: "sent" };
     if (isRetryable(response.status)) {
-      return { kind: "retry", reason: `API respondeu ${response.status}` };
+      return { kind: "retry", reason: apiStatusMessage(response.status) };
     }
     if (response.status === 404) {
       const body = await response.json().catch(() => null);
@@ -49,7 +52,7 @@ export async function sendWorkout(payload: OutboxPayload, token: string): Promis
     }
     return { kind: "rejected", status: response.status };
   } catch (error) {
-    return { kind: "retry", reason: error instanceof Error ? error.message : String(error) };
+    return { kind: "retry", reason: errorMessage(error) };
   } finally {
     clearTimeout(timeout);
   }

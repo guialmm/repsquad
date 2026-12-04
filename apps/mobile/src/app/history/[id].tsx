@@ -13,7 +13,7 @@ import {
   formatWorkoutDate,
 } from "@/history/formatters";
 import { historyPath, loadWorkout, useHistoryRequest } from "@/history/api";
-import { HistoryStatus } from "@/history/status";
+import { ScreenStatus } from "@/components/screen-status";
 import type { WorkoutExerciseItem } from "@/history/types";
 import { useTheme } from "@/theme";
 import { Text } from "@/components/text";
@@ -32,7 +32,7 @@ export default function WorkoutDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: "Treino" }} />
-        <HistoryStatus message={message} retry={error === "failed" ? retry : undefined} />
+        <ScreenStatus loadingLabel="Carregando histórico" message={message} retry={error === "failed" ? retry : undefined} />
       </>
     );
   }

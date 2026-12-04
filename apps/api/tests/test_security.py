@@ -6,6 +6,8 @@ import jwt
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
 
 from app.config import settings as app_settings
 from app.security import (
@@ -14,6 +16,7 @@ from app.security import (
     decode_access_token,
     hash_password,
     verify_password,
+    verify_password_and_update,
 )
 
 # --- Senha ---------------------------------------------------------------
@@ -31,6 +34,33 @@ def test_verify_accepts_the_right_password_and_refuses_a_wrong_one():
 
     assert verify_password("senha-forte-123", hashed) is True
     assert verify_password("senha-forte-124", hashed) is False
+
+
+# Hash com os parâmetros de antes do ADR 0022 (o padrão do pwdlib: 64 MiB, 3 passadas, 4 linhas).
+OLD_HASH = PasswordHash((Argon2Hasher(),)).hash("senha-forte-123")
+
+
+def test_new_hashes_use_the_owasp_minimum():
+    """ADR 0022: 19 MiB, 2 passadas e 1 linha, o mínimo recomendado pela OWASP para Argon2id."""
+    assert hash_password("senha-forte-123").startswith("$argon2id$v=19$m=19456,t=2,p=1$")
+
+
+def test_right_password_with_an_old_hash_gives_a_new_hash():
+    ok, new_hash = verify_password_and_update("senha-forte-123", OLD_HASH)
+
+    assert ok is True
+    assert new_hash is not None
+    assert new_hash.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
+    assert verify_password("senha-forte-123", new_hash) is True
+
+
+def test_no_new_hash_for_a_wrong_password_or_a_current_hash():
+    assert verify_password_and_update("senha-errada", OLD_HASH) == (False, None)
+    assert verify_password_and_update("senha-forte-123", hash_password("senha-forte-123")) == (
+        True,
+        None,
+    )
+    assert verify_password_and_update("senha-forte-123", "não é um hash") == (False, None)
 
 
 def test_same_password_gives_different_hashes():

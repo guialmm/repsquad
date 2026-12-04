@@ -2367,6 +2367,104 @@
       }
     },
     "/workouts/{workout_id}": {
+      "patch": {
+        "tags": [
+          "treinos"
+        ],
+        "summary": "Update Workout",
+        "description": "Corrige um treino já finalizado: nome, horários ou a lista de exercícios e séries.\n\nMudar as séries ou o horário refaz os recordes dos exercícios envolvidos, deste treino e\ndos seguintes (o horário muda a ordem: quem veio antes de quem).",
+        "operationId": "update_workout_workouts__workout_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "exclusiveMinimum": 0,
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Treino não encontrado. Ou: exercício não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Faça login para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "O corpo da requisição não pôde ser lido como JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "treinos"
@@ -3454,6 +3552,13 @@
             "type": "array",
             "title": "Personal Records"
           },
+          "exercise_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Exercise Names"
+          },
           "exercises": {
             "items": {
               "additionalProperties": {
@@ -3516,6 +3621,7 @@
           "workout_exercises",
           "workout_sets",
           "personal_records",
+          "exercise_names",
           "exercises",
           "exercise_muscles",
           "exercise_aliases",
@@ -5632,6 +5738,38 @@
           "volume_kg"
         ],
         "title": "WorkoutSummary"
+      },
+      "WorkoutUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutExerciseInput-Input"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "description": "A lista completa, já corrigida: substitui a que estava gravada."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WorkoutUpdate",
+        "description": "Editar treino do histórico (#67). Só os campos enviados mudam; campo desconhecido ou\nnulo dá 422. `exercises`, se vier, troca a lista inteira de exercícios e séries."
       },
       "UpdateRequired": {
         "description": "Corpo do 426: o app mostra a tela \"Atualize o app\".",

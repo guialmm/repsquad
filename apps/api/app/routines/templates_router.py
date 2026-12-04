@@ -10,12 +10,11 @@ from sqlalchemy.orm import selectinload
 from app.auth.dependencies import CurrentUser
 from app.db import Db
 from app.exercises.search import display_name
-from app.models import Exercise, Routine, RoutineFolder
-from app.routines.folders import FolderOut, lock_owner
-from app.routines.ordering import ordered_folders
-from app.routines.router import _add_children
+from app.models import Exercise
+from app.routines.folders import FolderOut
 from app.routines.schemas import ExerciseInput, RoutineSummary, SetInput
 from app.routines.templates import RoutineTemplate, all_templates
+from app.routines.writer import create_folder_with_routines
 
 router = APIRouter(prefix="/routine-templates", tags=["rotinas prontas"])
 
@@ -118,31 +117,25 @@ def use_template(template_id: TemplateId, db: Db, user: CurrentUser):
         # Sem o seed rodado não dá para montar as rotinas: melhor não criar nada pela metade.
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, LIBRARY_MISSING)
 
-    lock_owner(db, user.id)
-    folder = RoutineFolder(
-        owner_id=user.id, name=template.name, position=len(ordered_folders(db, user.id))
+    folder, routines = create_folder_with_routines(
+        db,
+        user.id,
+        template.name,
+        (
+            (
+                item.name,
+                [
+                    ExerciseInput(
+                        exercise_id=library[e.source_id].id,
+                        rest_seconds=e.rest_seconds,
+                        sets=[SetInput(reps=e.reps) for _ in range(e.sets)],
+                    )
+                    for e in item.exercises
+                ],
+            )
+            for item in template.routines
+        ),
     )
-    db.add(folder)
-    db.flush()
-    routines: list[Routine] = []
-    for position, item in enumerate(template.routines):
-        routine = Routine(owner_id=user.id, name=item.name, folder_id=folder.id, position=position)
-        db.add(routine)
-        db.flush()
-        _add_children(
-            db,
-            routine.id,
-            [
-                ExerciseInput(
-                    exercise_id=library[e.source_id].id,
-                    rest_seconds=e.rest_seconds,
-                    sets=[SetInput(reps=e.reps) for _ in range(e.sets)],
-                )
-                for e in item.exercises
-            ],
-        )
-        routines.append(routine)
-    db.flush()
     result = UsedTemplateOut(
         folder=FolderOut.model_validate(folder),
         routines=[RoutineSummary.model_validate(r) for r in routines],

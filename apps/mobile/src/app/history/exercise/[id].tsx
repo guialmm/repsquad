@@ -3,10 +3,11 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { countLabel } from "@/format";
 import { historyPath, useHistoryRequest } from "@/history/api";
 import { loadProgress } from "@/history/progress-api";
 import { formatVolumeKg } from "@/history/formatters";
-import { HistoryStatus } from "@/history/status";
+import { ScreenStatus } from "@/components/screen-status";
 import type { LoadMode } from "@/history/types";
 import { RoutineButton } from "@/routines/ui";
 import { useTheme } from "@/theme";
@@ -30,7 +31,7 @@ export default function ExerciseProgressScreen() {
     return (
       <>
         <Stack.Screen options={{ title: "Evolução" }} />
-        <HistoryStatus message={message} retry={error === "failed" ? retry : undefined} />
+        <ScreenStatus loadingLabel="Carregando histórico" message={message} retry={error === "failed" ? retry : undefined} />
       </>
     );
   }
@@ -126,7 +127,7 @@ export default function ExerciseProgressScreen() {
         {repRecords.map((record) => (
           <View key={record.reps} style={styles.recordRow}>
             <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: "600" }}>
-              {record.reps} {record.reps === 1 ? "rep" : "reps"}
+              {countLabel(record.reps, "rep", "reps")}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: fontSize.xs }}>{record.dateLabel}</Text>
             <Text style={{ color: colors.primary, fontSize: fontSize.sm, fontWeight: "700" }}>

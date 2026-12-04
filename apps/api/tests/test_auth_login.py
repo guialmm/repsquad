@@ -3,6 +3,8 @@
 from datetime import UTC, datetime
 
 import pytest
+from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
 
 import app.auth.router as auth_router
 from app.security import decode_access_token
@@ -65,9 +67,11 @@ def test_unknown_email_still_checks_a_password(client, user, monkeypatch):
     """Sem isso, "e-mail não existe" responde bem mais rápido que "senha errada", e o
     tempo de resposta contaria quem tem conta. O Argon2 roda nos dois casos."""
     calls = []
-    original = auth_router.verify_password
+    original = auth_router.verify_password_and_update
     monkeypatch.setattr(
-        auth_router, "verify_password", lambda *args: calls.append(args) or original(*args)
+        auth_router,
+        "verify_password_and_update",
+        lambda *args: calls.append(args) or original(*args),
     )
 
     login(client, email="ninguem@exemplo.com")
@@ -106,3 +110,19 @@ def test_login_uses_the_same_email_normalization_as_register(client, login_email
     assert registered.status_code == 201, registered.text
 
     assert login(client, email=login_email).status_code == 200
+
+
+def test_login_moves_an_old_hash_to_the_current_parameters(client, db, user):
+    """ADR 0022: quem tinha o hash antigo ganha o novo no primeiro login certo."""
+    user.password_hash = PasswordHash((Argon2Hasher(),)).hash(PASSWORD)
+    db.flush()
+    old_hash = user.password_hash
+
+    assert login(client, password="senha-errada-123").status_code == 401
+    db.refresh(user)
+    assert user.password_hash == old_hash
+
+    assert login(client).status_code == 200
+    db.refresh(user)
+    assert user.password_hash.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
+    assert login(client).status_code == 200

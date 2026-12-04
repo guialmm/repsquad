@@ -6,6 +6,7 @@ from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic.json_schema import JsonDict, SkipJsonSchema
 
 from app.routines.folders import Name, ResourceId
 from app.routines.schemas import NonNegativeInt, SetInput, valid_supersets
@@ -45,6 +46,39 @@ class WorkoutInput(BaseModel):
         if self.end_time < self.start_time:
             raise ValueError("O treino não pode terminar antes de começar.")
         if not valid_supersets([entry.superset_id for entry in self.exercises]):
+            raise ValueError("Cada superset precisa de pelo menos dois exercícios consecutivos.")
+        return self
+
+
+def _no_default(schema: JsonDict) -> None:
+    """Tira o `"default": null` do schema: o campo é opcional, mas nunca nulo."""
+    schema.pop("default", None)
+
+
+def _optional(**extra):
+    return Field(None, json_schema_extra=_no_default, **extra)
+
+
+class WorkoutUpdate(BaseModel):
+    """Editar treino do histórico (#67). Só os campos enviados mudam; campo desconhecido ou
+    nulo dá 422. `exercises`, se vier, troca a lista inteira de exercícios e séries."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name | SkipJsonSchema[None] = _optional()
+    start_time: AwareDatetime | SkipJsonSchema[None] = _optional()
+    end_time: AwareDatetime | SkipJsonSchema[None] = _optional()
+    exercises: list[WorkoutExerciseInput] | SkipJsonSchema[None] = _optional(
+        description="A lista completa, já corrigida: substitui a que estava gravada."
+    )
+
+    @model_validator(mode="after")
+    def check_values(self) -> Self:
+        if any(getattr(self, name) is None for name in self.model_fields_set):
+            raise ValueError("Envie um valor ou deixe o campo de fora.")
+        if self.exercises is not None and not valid_supersets(
+            [entry.superset_id for entry in self.exercises]
+        ):
             raise ValueError("Cada superset precisa de pelo menos dois exercícios consecutivos.")
         return self
 

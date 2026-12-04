@@ -2,12 +2,13 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, select
 
 from app.auth.dependencies import CurrentUser
 from app.db import Db
+from app.exercises.access import usable_exercises
 from app.ids import ResourceId
-from app.models import Exercise, Routine, RoutineExercise, RoutineFolder, RoutineSet
+from app.models import Exercise, Routine, RoutineExercise, RoutineSet
 from app.routines.folders import (
     FOLDER_NOT_FOUND,
     FolderOut,
@@ -19,7 +20,6 @@ from app.routines.importer import read_sheet
 from app.routines.ordering import (
     ITEM_NOT_FOUND,
     assign_positions,
-    ordered_folders,
     ordered_routines,
     reorder_items,
 )
@@ -32,6 +32,7 @@ from app.routines.schemas import (
     RoutineSummary,
     SetInput,
 )
+from app.routines.writer import add_children, create_folder_with_routines, remove_children
 
 router = APIRouter(prefix="/routines", tags=["rotinas"])
 
@@ -60,27 +61,6 @@ def _find(db: Db, owner_id: int, routine_id: int) -> Routine:
     if routine is None:
         raise HTTPException(404, ROUTINE_NOT_FOUND)
     return routine
-
-
-def _children(db: Db, routine_id: int) -> tuple[list[RoutineExercise], list[RoutineSet]]:
-    entries = list(
-        db.scalars(
-            select(RoutineExercise)
-            .where(RoutineExercise.routine_id == routine_id, RoutineExercise.deleted_at.is_(None))
-            .order_by(RoutineExercise.position, RoutineExercise.id)
-        )
-    )
-    sets = list(
-        db.scalars(
-            select(RoutineSet)
-            .where(
-                RoutineSet.routine_exercise_id.in_([entry.id for entry in entries]),
-                RoutineSet.deleted_at.is_(None),
-            )
-            .order_by(RoutineSet.position, RoutineSet.id)
-        )
-    )
-    return entries, sets
 
 
 def _details(db: Db, owner_id: int, routine_id: int) -> RoutineOut:
@@ -131,36 +111,12 @@ def _validate_references(db: Db, owner_id: int, data: RoutineInput) -> None:
                 select(Exercise.id).where(
                     Exercise.id.in_(ids),
                     Exercise.deleted_at.is_(None),
-                    or_(Exercise.source_id.is_not(None), Exercise.owner_id == owner_id),
+                    usable_exercises(owner_id),
                 )
             )
         )
         if visible != ids:
             raise HTTPException(404, EXERCISE_NOT_FOUND)
-
-
-def _remove_children(db: Db, routine_id: int, now: datetime) -> None:
-    entries, sets = _children(db, routine_id)
-    for item in [*entries, *sets]:
-        item.deleted_at = now
-
-
-def _add_children(db: Db, routine_id: int, entries: list[ExerciseInput]) -> None:
-    new_entries = [
-        RoutineExercise(
-            routine_id=routine_id, position=position, **entry.model_dump(exclude={"sets"})
-        )
-        for position, entry in enumerate(entries)
-    ]
-    db.add_all(new_entries)
-    db.flush()
-    db.add_all(
-        [
-            RoutineSet(routine_exercise_id=row.id, position=position, **item.model_dump())
-            for row, entry in zip(new_entries, entries, strict=True)
-            for position, item in enumerate(entry.sets)
-        ]
-    )
 
 
 @router.get("", response_model=list[RoutineSummary], responses=FOLDER_404)
@@ -178,7 +134,7 @@ def create_routine(data: RoutineInput, db: Db, user: CurrentUser):
     routine = Routine(owner_id=user.id, name=data.name, folder_id=data.folder_id, position=position)
     db.add(routine)
     db.flush()
-    _add_children(db, routine.id, data.exercises)
+    add_children(db, routine.id, data.exercises)
     db.flush()
     result = _details(db, user.id, routine.id)
     db.commit()
@@ -208,25 +164,20 @@ def import_sheet(data: ImportInput, db: Db, user: CurrentUser):
             ]
         )
 
-    lock_owner(db, user.id)
-    folder = RoutineFolder(
-        owner_id=user.id, name=data.folder_name, position=len(ordered_folders(db, user.id))
+    folder, routines = create_folder_with_routines(
+        db,
+        user.id,
+        data.folder_name,
+        (
+            (
+                imported.name,
+                [ExerciseInput(exercise_id=e.exercise_id, sets=e.sets) for e in imported.exercises],
+            )
+            for imported in result.routines
+        ),
     )
-    db.add(folder)
-    db.flush()
-    for position, imported in enumerate(result.routines):
-        routine = Routine(
-            owner_id=user.id, name=imported.name, folder_id=folder.id, position=position
-        )
-        db.add(routine)
-        db.flush()
-        _add_children(
-            db,
-            routine.id,
-            [ExerciseInput(exercise_id=e.exercise_id, sets=e.sets) for e in imported.exercises],
-        )
+    for imported, routine in zip(result.routines, routines, strict=True):
         imported.id = routine.id
-    db.flush()
     result.folder = FolderOut.model_validate(folder)
     db.commit()
     return result
@@ -258,8 +209,8 @@ def update_routine(routine_id: ResourceId, data: RoutineInput, db: Db, user: Cur
         routine.position = len(ordered_routines(db, user.id, data.folder_id))
         routine.folder_id = data.folder_id
     routine.name = data.name
-    _remove_children(db, routine.id, datetime.now(UTC))
-    _add_children(db, routine.id, data.exercises)
+    remove_children(db, routine.id, datetime.now(UTC))
+    add_children(db, routine.id, data.exercises)
     db.flush()
     result = _details(db, user.id, routine.id)
     db.commit()
@@ -272,7 +223,7 @@ def delete_routine(routine_id: ResourceId, db: Db, user: CurrentUser) -> Respons
     routine = _find(db, user.id, routine_id)
     now = datetime.now(UTC)
     routine.deleted_at = now
-    _remove_children(db, routine.id, now)
+    remove_children(db, routine.id, now)
     previous = ordered_routines(db, user.id, routine.folder_id)
     assign_positions([item for item in previous if item.id != routine.id])
     db.commit()

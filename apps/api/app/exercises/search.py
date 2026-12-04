@@ -100,8 +100,6 @@ def search_exercises(
     if equipment:
         conditions.append(Exercise.equipment.in_([e.value for e in equipment]))
 
-    total = session.scalar(select(func.count()).select_from(Exercise).where(*conditions)) or 0
-
     pt_name = (
         select(ExerciseTranslation.name)
         .where(
@@ -112,12 +110,18 @@ def search_exercises(
         .limit(1)
         .scalar_subquery()
     )
+    # O total vem na mesma consulta da página (count(*) OVER ()), para não repetir a busca.
     statement = (
-        select(Exercise)
+        select(Exercise, func.count().over())
         .where(*conditions)
         .order_by(func.lower(func.coalesce(pt_name, Exercise.name)), Exercise.id)
         .offset((page - 1) * limit)
         .limit(limit)
         .options(selectinload(Exercise.translations), selectinload(Exercise.muscles))
     )
-    return list(session.scalars(statement)), total
+    rows = session.execute(statement).all()
+    if rows:
+        return [exercise for exercise, _ in rows], rows[0][1]
+    # Página depois do fim não traz linha nenhuma, então o total precisa da contagem à parte.
+    total = session.scalar(select(func.count()).select_from(Exercise).where(*conditions)) or 0
+    return [], total
