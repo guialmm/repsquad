@@ -712,6 +712,10 @@ export interface components {
             personal_records: {
                 [key: string]: components["schemas"]["JsonValue"];
             }[];
+            /** Exercise Names */
+            exercise_names: {
+                [key: string]: string;
+            };
             /** Exercises */
             exercises: {
                 [key: string]: components["schemas"]["JsonValue"];
