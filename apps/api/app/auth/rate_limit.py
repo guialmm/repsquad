@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from math import ceil
 
-from sqlalchemy import and_, case, func, or_, select, update
+from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,11 @@ def window_failures(failures: int, expires_at: datetime, now: datetime) -> int:
 
 def _key(scope: str, value: str) -> str:
     return f"{scope}:{sha256(value.encode()).hexdigest()}"
+
+
+def clear_account_email(session: Session, email: str) -> None:
+    keys = [_key("email", f"{scope}{email}") for scope in ("", "forgot:", "reset:", "delete:")]
+    session.execute(delete(LoginAttempt).where(LoginAttempt.key.in_(keys)))
 
 
 def _lock_counter(session: Session, scope: str, value: str) -> LoginAttempt:
