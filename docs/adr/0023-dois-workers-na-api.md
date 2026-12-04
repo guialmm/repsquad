@@ -33,12 +33,19 @@ Opções consideradas:
 
 ## Decisão
 
-Subir a API com 2 processos: `fastapi run ... --workers ${WEB_CONCURRENCY:-2}` no
-`render.yaml`, nos dois serviços (dev e produção), com `WEB_CONCURRENCY: "2"` declarada
-nas variáveis de cada serviço. Ela precisa ficar explícita porque o Render preenche
-`WEB_CONCURRENCY` sozinho conforme a CPU do plano (1 na classe de 0,5 CPU), e aí o
-`:-2` do comando nunca seria usado. O `:-2` continua valendo para quem roda o comando
-fora do Render. Para mudar o número, altere o valor no `render.yaml`.
+Subir a API com 2 processos (`fastapi run ... --workers ${WEB_CONCURRENCY}`), começando
+só pelo serviço dev:
+
+- **dev:** `WEB_CONCURRENCY: "2"` nas variáveis do serviço, no `render.yaml`;
+- **produção:** continua com `WEB_CONCURRENCY: "1"`. Ela passa para `"2"` num PR
+  próprio, depois que o dev rodar com 2 processos sem falta de memória nem reinícios
+  no painel do Render.
+
+A variável fica explícita no `render.yaml` porque o Render preenche `WEB_CONCURRENCY`
+sozinho conforme a CPU do plano (1 na classe de 0,5 CPU), e aí o valor padrão do
+comando (`:-2` no dev, `:-1` na produção) nunca seria usado. Esse padrão só vale para
+quem roda o comando fora do Render. Para mudar o número, altere o valor no
+`render.yaml`.
 
 Nada na API guarda estado na memória do processo. O limite de tentativas de login fica
 no banco, e o `/ready` tem uma trava por processo, que continua funcionando com dois.
@@ -56,12 +63,14 @@ no banco, e o `/ready` tem uma trava por processo, que continua funcionando com 
   `render.yaml` e volte a discutir.
 - **Conexões com o banco:** cada processo tem o próprio pool de conexões, então o
   máximo de conexões dobra. A URL "pooled" do Neon aguenta isso com folga.
-- **CPU do Render:** o plano grátis divide uma fração de CPU. Na máquina de
-  desenvolvimento os dois processos rodam em núcleos diferentes; no Render o ganho pode
-  ser menor. O teste de carga continua só no ambiente local, como pede a #33 (rodar no
+- **CPU do Render:** o plano grátis tem só 0,1 CPU. Na máquina de desenvolvimento os
+  dois processos rodam em núcleos diferentes; no Render eles disputam o mesmo pedaço
+  de processador, então o ganho medido aqui pode não aparecer lá. A memória, por outro
+  lado, dobra com certeza. É por isso que a produção só recebe os 2 processos depois
+  do dev. O teste de carga continua só no ambiente local, como pede a #33 (rodar no
   Render grátis criaria contas e treinos falsos no serviço hospedado e gastaria o
   limite). Depois do deploy, o que se faz no dev é um teste rápido de uso (entrar,
   salvar um treino, abrir o histórico) e acompanhar no painel do Render se os dois
-  processos subiram, a memória e o tempo de resposta.
+  processos subiram, a memória, a CPU, os reinícios e o tempo de resposta.
 - **Subida:** cada processo carrega o app, então a subida depois de dormir fica um
   pouco mais lenta.
