@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-05
 - **Status:** proposto
-- **PR:** a preencher
+- **PR:** #207
 - **Issue:** [#203](https://github.com/guialmm/repsquad/issues/203)
 
 ## Contexto
