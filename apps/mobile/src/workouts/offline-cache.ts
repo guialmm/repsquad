@@ -5,6 +5,10 @@
  * Com internet, busca na API e atualiza o cache. Sem internet (ou com a API fora), usa
  * a última cópia gravada. Se não houver cópia, o erro da API segue para a tela.
  *
+ * Enquanto a API demora (o Render grátis leva cerca de 1 minuto para acordar), a tela pode
+ * mostrar a cópia antes (`onCached`), e a biblioteca, que muda pouco, nem é buscada de novo
+ * se a cópia for recente (`maxAgeMs`). Issue #201.
+ *
  * As séries da última sessão são buscadas por exercício em use-previous-sets.ts.
  */
 import { ApiRequestError, requestJson as request } from "@/api/client";
@@ -21,8 +25,18 @@ export type RoutineFolder = components["schemas"]["FolderOut"];
 export type RoutineLibrary = { folders: RoutineFolder[]; routines: Routine[] };
 type RoutineSummary = components["schemas"]["RoutineSummary"];
 
-/** O que a tela recebe: os dados, de quando são e se vieram do cache. */
-export type Cached<T> = { data: T; savedAt: string; fromCache: boolean };
+/**
+ * O que a tela recebe: os dados, de quando são e se vieram do cache. `recent`: a cópia
+ * era nova o bastante e a API nem foi chamada (não quer dizer que a API está fora).
+ */
+export type Cached<T> = { data: T; savedAt: string; fromCache: boolean; recent?: boolean };
+
+export type CacheOptions<T> = {
+  /** Chamada com a cópia do celular se ela for lida antes de a API responder. */
+  onCached?: (cached: Cached<T>) => void;
+  /** Se a cópia tiver menos que isso (em ms), é usada sem chamar a API. */
+  maxAgeMs?: number;
+};
 
 type CacheEntry<T> = { version: 1; savedAt: string; data: T };
 
@@ -67,7 +81,7 @@ export function isTemporaryFailure(error: unknown): boolean {
 
 /**
  * Busca na API e grava no cache. Se a busca falhar por um motivo passageiro (sem internet,
- * API fora), devolve o que estava gravado.
+ * API fora), devolve o que estava gravado. Veja `CacheOptions` para mostrar a cópia antes.
  */
 export async function withOfflineCache<T>(
   storage: KeyValueStorage,
@@ -76,17 +90,37 @@ export async function withOfflineCache<T>(
   isValid: (data: unknown) => data is T,
   now: () => Date = () => new Date(),
   signal?: AbortSignal,
+  { onCached, maxAgeMs }: CacheOptions<T> = {},
 ): Promise<Cached<T>> {
+  if (maxAgeMs !== undefined) {
+    const cached = await readCache(storage, key, isValid);
+    const age = cached ? now().getTime() - Date.parse(cached.savedAt) : Infinity;
+    if (cached && age >= 0 && age < maxAgeMs) {
+      return { data: cached.data, savedAt: cached.savedAt, fromCache: true, recent: true };
+    }
+  }
+
+  // Com `onCached`, a cópia é lida enquanto a API é chamada; a mesma leitura serve de reserva.
+  let answered = false;
+  const reading = onCached ? readCache(storage, key, isValid) : null;
+  void reading?.then((cached) => {
+    if (cached && !answered && !signal?.aborted) {
+      onCached?.({ data: cached.data, savedAt: cached.savedAt, fromCache: true });
+    }
+  });
+
   let data: T;
   try {
     data = await fetcher();
   } catch (error) {
+    answered = true;
     // A tela saiu e cancelou a busca: ninguém vai usar o resultado, então nem lê o cache.
     if (signal?.aborted || !isTemporaryFailure(error)) throw error;
-    const cached = await readCache(storage, key, isValid);
+    const cached = await (reading ?? readCache(storage, key, isValid));
     if (!cached) throw error;
     return { data: cached.data, savedAt: cached.savedAt, fromCache: true };
   }
+  answered = true;
 
   const savedAt = now().toISOString();
   const entry: CacheEntry<T> = { version: CACHE_VERSION, savedAt, data };
@@ -103,6 +137,45 @@ function isExerciseList(data: unknown): data is Exercise[] {
     Array.isArray(data) &&
     data.every((item) => typeof item?.id === "string" && typeof item?.name === "string")
   );
+}
+
+/**
+ * Alguma rotina usa um exercício que não está na biblioteca (por exemplo, um exercício
+ * próprio criado depois da cópia): aí a cópia recente não serve e a biblioteca é buscada.
+ */
+export function hasUnknownExercises(library: readonly Exercise[], routines: RoutineLibrary) {
+  const known = new Set(library.map(({ id }) => id));
+  return routines.routines.some((routine) =>
+    routine.exercises.some(({ exercise_id }) => !known.has(String(exercise_id))),
+  );
+}
+
+/** Nome de exercício: o que o rascunho do treino precisa da biblioteca. */
+export type ExerciseName = Pick<Exercise, "id" | "name">;
+
+/**
+ * A biblioteca para começar uma rotina: se a biblioteca ainda não chegou (ou não tem algum
+ * exercício da rotina), busca só os nomes que faltam, um pedido por exercício. Se um pedido
+ * falhar, o rascunho usa "Exercício #id", como antes.
+ */
+export async function withRoutineNames(
+  routine: Routine,
+  library: readonly ExerciseName[],
+  token: string,
+  signal: AbortSignal,
+): Promise<ExerciseName[]> {
+  const known = new Set(library.map(({ id }) => id));
+  const missing = [...new Set(routine.exercises.map(({ exercise_id }) => String(exercise_id)))]
+    .filter((id) => !known.has(id));
+  const found = await Promise.all(
+    missing.map((id) =>
+      request<{ id: number; name: string }>(`/exercises/${id}`, token, signal).then(
+        ({ name }) => [{ id, name }],
+        () => [],
+      ),
+    ),
+  );
+  return [...library, ...found.flat()];
 }
 
 function isRoutineLibrary(data: unknown): data is RoutineLibrary {
@@ -150,13 +223,13 @@ export async function fetchRoutines(token: string, signal: AbortSignal): Promise
   return { folders, routines };
 }
 
-type LoadOptions = { storage?: KeyValueStorage; now?: () => Date };
+type LoadOptions<T> = { storage?: KeyValueStorage; now?: () => Date } & CacheOptions<T>;
 
 export function loadExerciseLibrary(
   ownerId: number,
   token: string,
   signal: AbortSignal,
-  { storage = getLocalStorage(), now }: LoadOptions = {},
+  { storage = getLocalStorage(), now, ...options }: LoadOptions<Exercise[]> = {},
 ) {
   return withOfflineCache(
     storage,
@@ -165,6 +238,7 @@ export function loadExerciseLibrary(
     isExerciseList,
     now,
     signal,
+    options,
   );
 }
 
@@ -172,7 +246,7 @@ export function loadRoutines(
   ownerId: number,
   token: string,
   signal: AbortSignal,
-  { storage = getLocalStorage(), now }: LoadOptions = {},
+  { storage = getLocalStorage(), now, ...options }: LoadOptions<RoutineLibrary> = {},
 ) {
   return withOfflineCache(
     storage,
@@ -181,5 +255,6 @@ export function loadRoutines(
     isRoutineLibrary,
     now,
     signal,
+    options,
   );
 }

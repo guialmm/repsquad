@@ -1,7 +1,7 @@
 import type { components } from "@/api/schema";
 import type { Exercise } from "@/exercises/types";
 
-import type { Routine } from "./offline-cache";
+import type { ExerciseName, Routine } from "./offline-cache";
 
 type WorkoutInput = components["schemas"]["WorkoutInput"];
 type PlannedExercise = Omit<components["schemas"]["WorkoutExerciseInput-Input"], "sets"> & {
@@ -18,7 +18,7 @@ export type WorkoutDraft = Pick<WorkoutInput, "client_id" | "name" | "start_time
 
 export function buildWorkoutDraft(
   routine: Routine | null,
-  library: readonly Exercise[],
+  library: readonly ExerciseName[],
   clientId: string,
   startedAt: Date,
 ): WorkoutDraft {
