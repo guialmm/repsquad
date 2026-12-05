@@ -1,12 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
+import { StyleSheet } from "react-native";
 
 import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
 import { PreferencesProvider } from "@/preferences/preferences-context";
+import { FontsReadyContext } from "@/theme";
 import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
-import { buildWorkoutDraft } from "@/workouts/workout-draft";
+import { buildWorkoutDraft, summarizeWorkout } from "@/workouts/workout-draft";
 
 import { hangingRoute, mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
@@ -178,6 +180,42 @@ test("recupera após reabrir um treino rejeitado por rotina excluída", async ()
   expect(recovered).toEqual({ ...original, routine_id: null });
 });
 
+test("resume as séries feitas e mostra os recordes só após a API confirmar", async () => {
+  const actual = jest.requireActual<typeof import("@/workouts/outbox-context")>("@/workouts/outbox-context");
+  jest.mocked(useOutbox).mockImplementation(actual.useOutbox);
+  let confirm!: (response: Response) => void;
+  mockRoutineApi(90, null, { send: () => new Promise((resolve) => { confirm = resolve; }) });
+  const triggers = { onForeground: () => () => {}, onReconnect: () => () => {} };
+  await render(<actual.OutboxProvider triggers={triggers}><WorkoutScreen /></actual.OutboxProvider>);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  expect(await screen.findByText("Resumo do treino")).toBeOnTheScreen();
+  expect(screen.getByText("220 kg")).toBeOnTheScreen();
+  expect(screen.getByText("Treino salvo na fila de envio.")).toBeOnTheScreen();
+  expect(screen.queryByText("Recordes batidos")).toBeNull();
+
+  await act(async () => confirm(new Response(JSON.stringify({
+    records: [{ exercise_id: 10, kind: "max_weight", reps: null, value_kg: "27.500" }],
+  }), { status: 201 })));
+  expect(await screen.findByText("Supino reto · Maior carga · 27,5 kg")).toBeOnTheScreen();
+  expect(screen.queryByText("Treino salvo na fila de envio.")).toBeNull();
+});
+
+test("calcula duração, séries feitas e volume com carga por lado", () => {
+  const start = new Date("2026-12-03T12:00:00Z");
+  const draft = buildWorkoutDraft(null, [], clientId, start);
+  draft.exercises = [{
+    exercise_id: 10, name: "Supino reto", load_mode: "per_side",
+    sets: [
+      { set_type: "normal", completed: true, weight_kg: "25.500", reps: 10 },
+      { set_type: "normal", completed: false, weight_kg: "80", reps: 20 },
+      { set_type: "normal", completed: true, reps: 8 },
+    ],
+  }];
+  expect(summarizeWorkout(draft, start.getTime() + 95_000)).toEqual({ sets: 2, volume: 510, elapsed: 95 });
+});
+
 test("permite tentar de novo se o SQLite falhar ao ler ou salvar o rascunho", async () => {
   mockApiOffline();
   mockRead.mockRejectedValueOnce(new Error("falha de leitura"));
@@ -236,6 +274,27 @@ test("edita e marca uma série da rotina e recupera os dados ao reabrir", async 
   expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("32,5");
   await fireEvent.press(unmark);
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[0].completed).toBe(false);
+});
+
+test.each([
+  ["fonte do sistema", false],
+  ["Inter", true],
+])("carga, reps e RPE não cortam o número no Android (%s)", async (_font, fontsReady) => {
+  // Altura fixa de 36: o Android somava espaço interno em cima e embaixo e cortava o "10" (#198).
+  mockRoutineApi();
+  await render(
+    <FontsReadyContext.Provider value={fontsReady}>
+      <WorkoutScreen />
+    </FontsReadyContext.Provider>,
+  );
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" });
+  await fireEvent.press(screen.getByRole("button", { name: "Opções da série 1 de Supino reto" }));
+
+  for (const label of ["Carga (kg)", "Repetições", "RPE"]) {
+    const style = StyleSheet.flatten(screen.getByLabelText(`${label} da série 1 de Supino reto`).props.style);
+    expect(style).toMatchObject({ paddingVertical: 0, includeFontPadding: false, textAlignVertical: "center" });
+  }
 });
 
 test("adiciona o primeiro exercício e uma série a um treino livre", async () => {

@@ -9,6 +9,7 @@
  * passa um `OutboxStore` (o SQLite entra no próximo PR) e uma função `send`.
  */
 
+import type { components } from "@/api/schema";
 import { errorMessage } from "@/format";
 
 /** Todo treino da fila tem um `client_id` gerado no celular: reenviar não duplica na API. */
@@ -33,8 +34,10 @@ export type OutboxItem<T extends OutboxPayload> = {
 export type OutboxSession = { userId: number; token: string };
 
 /** Resposta do envio de um treino. */
+export type WorkoutRecords = components["schemas"]["RecordOut"][];
+
 export type SendResult =
-  | { kind: "sent" }
+  | { kind: "sent"; records?: WorkoutRecords }
   /** Sem internet, servidor fora do ar ou login vencido: tenta de novo mais tarde. */
   | { kind: "retry"; reason: string }
   /** A API disse que o treino tem problema: tentar de novo daria o mesmo erro. */

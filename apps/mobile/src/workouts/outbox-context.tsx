@@ -26,10 +26,13 @@ import {
   type OutboxSession,
   type OutboxStore,
   type SendWorkout,
+  type WorkoutRecords,
 } from "./outbox";
 import { deviceTriggers, startOutboxSync, type SyncTriggers } from "./outbox-sync";
 import { sendWorkout } from "./send-workout";
 import { createOutboxStore } from "./storage";
+
+type WorkoutReceipt = { clientId: string; token: string; records?: WorkoutRecords };
 
 type OutboxContextValue = {
   /** Grava o treino finalizado na fila da conta logada e já tenta enviar. */
@@ -39,6 +42,7 @@ type OutboxContextValue = {
   /** Os treinos da conta logada que ainda estão na fila (vazio sem login). */
   pending(): Promise<OutboxItem<OutboxPayload>[]>;
   revision: number;
+  receipt?: WorkoutReceipt;
   retryWithoutRoutine(clientId: string, ownerId: number): Promise<void>;
 };
 
@@ -111,8 +115,15 @@ export function OutboxProvider({
   const { user, token } = useAuth();
   const userId = user?.id ?? null;
   const [revision, setRevision] = useState(0);
+  const [receipt, setReceipt] = useState<WorkoutReceipt>();
   const [{ outbox, session, flush: flushQueue, pending }] = useState(() =>
-    createSessionOutbox(store ?? createOutboxStore(), send),
+    createSessionOutbox(store ?? createOutboxStore(), async (payload, sendToken) => {
+      const result = await send(payload, sendToken);
+      if (result.kind === "sent") {
+        setReceipt({ clientId: payload.client_id, token: sendToken, records: result.records });
+      }
+      return result;
+    }),
   );
 
   const flush = useCallback(
@@ -158,8 +169,8 @@ export function OutboxProvider({
   }, [outbox, flush]);
 
   const value = useMemo(
-    () => ({ add, flush, pending, revision, retryWithoutRoutine }),
-    [add, flush, pending, revision, retryWithoutRoutine],
+    () => ({ add, flush, pending, revision, retryWithoutRoutine, receipt: receipt?.token === token ? receipt : undefined }),
+    [add, flush, pending, revision, retryWithoutRoutine, receipt, token],
   );
 
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>;

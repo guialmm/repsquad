@@ -10,18 +10,19 @@ import type { Exercise } from "@/exercises/types";
 import { Text } from "@/components/text";
 import { countLabel, formatElapsed } from "@/format";
 import { formatVolumeKg } from "@/history/formatters";
+import { formatSetWeight } from "@/routines/draft";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
 import { useTheme } from "@/theme";
 
 import { createDraftStore } from "./draft";
 import { LiveSets } from "./live-sets";
 import { withRoutineNames, type Routine } from "./offline-cache";
-import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload } from "./outbox";
+import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload, type WorkoutRecords } from "./outbox";
 import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
 import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
 import { useWorkoutStartData } from "./use-workout-start-data";
-import { buildWorkoutDraft, workoutToSend, type WorkoutDraft } from "./workout-draft";
+import { buildWorkoutDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
 
 export function WorkoutStartScreen() {
   const { user, token, isLoading } = useAuth();
@@ -36,14 +37,14 @@ export function WorkoutStartScreen() {
 
 function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
   const focused = useIsFocused();
-  const { add, pending, revision, retryWithoutRoutine } = useOutbox();
+  const { add, pending, revision, retryWithoutRoutine, receipt } = useOutbox();
   const [store] = useState(() => createDraftStore<WorkoutDraft>(ownerId));
   const [draft, setDraft] = useState<WorkoutDraft | null>();
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [finished, setFinished] = useState<string>();
+  const [finished, setFinished] = useState<WorkoutDraft & { finalized_at: string }>();
   const [rejected, setRejected] = useState<OutboxItem<OutboxPayload>[]>([]);
   const [recoveryError, setRecoveryError] = useState<string>();
   const [recovering, setRecovering] = useState(false);
@@ -116,11 +117,11 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
   }
 
   function finish(current: WorkoutDraft) {
+    const endTime = current.finalized_at
+      ?? new Date(Math.max(Date.now(), Date.parse(current.start_time))).toISOString();
+    const finalized = { ...current, finalized_at: endTime };
     void write(async () => {
-      const endTime = current.finalized_at
-        ?? new Date(Math.max(Date.now(), Date.parse(current.start_time))).toISOString();
       if (!current.finalized_at) {
-        const finalized = { ...current, finalized_at: endTime };
         await store.save(finalized);
         setDraft(finalized);
         setRest(null);
@@ -128,11 +129,12 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
       await add(workoutToSend(current, endTime), ownerId);
       return null;
     }, "Não foi possível finalizar o treino. Tente novamente.").then((saved) => {
-      if (saved) setFinished(current.client_id);
+      if (saved) setFinished(finalized);
     });
   }
 
   const active = draft && !draft.finalized_at ? draft : null;
+  const confirmed = receipt && receipt.clientId === finished?.client_id ? receipt : undefined;
 
   return (
     <View style={styles.screen}>
@@ -150,10 +152,17 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
         ) : <RoutineText>Verificando treino salvo…</RoutineText>)}
         {recoveryError && <RoutineText alert>{recoveryError}</RoutineText>}
         <RejectedWorkouts items={rejected} recovering={recovering} onRecover={(clientId) => void recover(clientId)} />
-        {finished && draft === null && !rejected.some((item) => item.clientId === finished) && (
-          <RoutineText>Treino salvo na fila de envio.</RoutineText>
+        {finished && draft === null && (
+          <>
+            <RoutineText heading>Resumo do treino</RoutineText>
+            <SummaryStats draft={finished} endTime={Date.parse(finished.finalized_at)} />
+            {confirmed ? <ConfirmedRecords draft={finished} records={confirmed.records} />
+              : !rejected.some((item) => item.clientId === finished.client_id) &&
+                <RoutineText>Treino salvo na fila de envio.</RoutineText>}
+            <RoutineButton label="Voltar para treinos" onPress={() => setFinished(undefined)} />
+          </>
         )}
-        {draft === null && focused && (
+        {draft === null && focused && !finished && (
           <StartChoices
             busy={busy}
             onStart={(routine, library) => void write(
@@ -232,23 +241,39 @@ function RejectedWorkouts({ items, recovering, onRecover }: {
 
 /** Resumo ao vivo do treino: duração, volume e séries feitas. */
 function WorkoutSummary({ draft }: { draft: WorkoutDraft }) {
-  const { colors, radius, spacing } = useTheme();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const done = draft.exercises.flatMap((exercise) => exercise.sets.filter((set) => set.completed));
-  const volume = done.reduce((total, set) => total + Number(set.weight_kg ?? 0) * (set.reps ?? 0), 0);
-  const elapsed = Math.max(0, Math.floor((now - Date.parse(draft.start_time)) / 1000));
+  return <SummaryStats draft={draft} endTime={now} />;
+}
 
+function SummaryStats({ draft, endTime }: { draft: WorkoutDraft; endTime: number }) {
+  const { colors, radius, spacing } = useTheme();
+  const { elapsed, volume, sets } = summarizeWorkout(draft, endTime);
   return (
     <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md }]}>
       <Stat label="Duração" value={formatElapsed(elapsed)} accent />
       <Stat label="Volume" value={formatVolumeKg(volume)} />
-      <Stat label="Séries" value={String(done.length)} />
+      <Stat label="Séries" value={String(sets)} />
     </View>
+  );
+}
+
+function ConfirmedRecords({ draft, records }: { draft: WorkoutDraft; records?: WorkoutRecords }) {
+  const names = new Map(draft.exercises.map((entry) => [entry.exercise_id, entry.name]));
+  return (
+    <RoutineCard>
+      <RoutineText heading>Recordes batidos</RoutineText>
+      {records?.length ? records.map(({ exercise_id, kind, reps, value_kg }) => {
+        const label = kind === "estimated_1rm" ? "1RM estimado" : kind === "max_weight" ? "Maior carga" : `Carga em ${reps} reps`;
+        return <RoutineText key={`${exercise_id}/${kind}/${reps}`}>
+          {`${names.get(exercise_id) ?? `Exercício #${exercise_id}`} · ${label} · ${formatSetWeight(value_kg)} kg`}
+        </RoutineText>;
+      }) : <RoutineText>{records ? "Nenhum recorde neste treino." : "Treino sincronizado. Consulte os recordes no Histórico."}</RoutineText>}
+    </RoutineCard>
   );
 }
 
