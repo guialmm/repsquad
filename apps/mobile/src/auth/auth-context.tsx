@@ -12,12 +12,14 @@ import {
   ApiRequestError,
   getCurrentUser,
   login,
+  refreshToken,
   register,
   setAuthToken,
   type AuthUser,
 } from "@/api/client";
 
 import { clearSession, loadSession, saveSession, type AuthSession } from "./storage";
+import { shouldRefreshToken } from "./token-refresh";
 
 type AuthContextValue = {
   token: string | null;
@@ -40,6 +42,27 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => {},
 });
 
+/**
+ * Troca o token por um novo quando falta pouco para vencer (ADR 0024) e guarda o novo.
+ * Sem internet ou com erro do servidor, segue com o token atual e tenta de novo na
+ * próxima abertura. Só o 401 (sessão encerrada no meio do caminho) desloga: devolve null.
+ */
+async function renewIfExpiring(session: AuthSession): Promise<AuthSession | null> {
+  if (!shouldRefreshToken(session.token)) return session;
+  try {
+    const { access_token: token, user } = await refreshToken(session.token);
+    const renewed = { token, user };
+    await saveSession(renewed);
+    return renewed;
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 401) {
+      await clearSession();
+      return null;
+    }
+    return session;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -60,7 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         try {
           const user = await getCurrentUser(saved.token);
-          if (active) activate({ token: saved.token, user });
+          const current = await renewIfExpiring({ token: saved.token, user });
+          if (active && current) activate(current);
         } catch (error) {
           if (!active) return;
           if (error instanceof ApiRequestError && error.status === 401) {
