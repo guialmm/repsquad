@@ -15,7 +15,7 @@ import { useTheme } from "@/theme";
 
 import { createDraftStore } from "./draft";
 import { LiveSets } from "./live-sets";
-import type { Routine } from "./offline-cache";
+import { withRoutineNames, type Routine } from "./offline-cache";
 import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload } from "./outbox";
 import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
@@ -157,7 +157,12 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
           <StartChoices
             busy={busy}
             onStart={(routine, library) => void write(
-              () => buildWorkoutDraft(routine, library, randomUUID(), new Date()),
+              async () => buildWorkoutDraft(
+                routine,
+                routine ? await withRoutineNames(routine, library, token, new AbortController().signal) : library,
+                randomUUID(),
+                new Date(),
+              ),
               "Não foi possível salvar o treino. Tente novamente.",
             )}
           />
@@ -265,8 +270,11 @@ function StartChoices({ busy, onStart }: {
   if (data.status === "unauthorized" || data.status === "signed-out") {
     return <RoutineText alert>Entre novamente na sua conta para começar.</RoutineText>;
   }
-  const routines = data.status === "ready" ? data.routines : null;
-  const library = data.status === "ready" ? data.exercises?.data ?? [] : [];
+  const ready = data.status === "ready" ? data : null;
+  const routines = ready?.routines ?? null;
+  const library = ready?.exercises?.data ?? [];
+  // Sem nada para mostrar e a API ainda vai responder: continua "carregando".
+  const loading = !ready || (ready.refreshing && !routines);
 
   const names = new Map(library.map(({ id, name }) => [id, name]));
 
@@ -276,14 +284,16 @@ function StartChoices({ busy, onStart }: {
         icon={<Plus />} />
       <View style={styles.sectionHeader}>
         <RoutineText heading>Rotinas</RoutineText>
-        {data.status !== "loading" && routines?.data.routines.length !== 0 && (
+        {ready && !ready.refreshing && routines?.data.routines.length !== 0 && (
           <RoutineButton label="Atualizar rotinas" quiet compact onPress={data.retry} disabled={busy} />
         )}
       </View>
-      {data.status === "loading" ? <RoutineText>Carregando rotinas…</RoutineText> : (
+      {loading ? <RoutineText>Carregando rotinas…</RoutineText> : (
         <>
           {!routines && <RoutineText alert>Não foi possível carregar as rotinas.</RoutineText>}
-          {routines?.fromCache && <RoutineText>Mostrando as rotinas salvas no celular.</RoutineText>}
+          {routines?.fromCache && !ready?.refreshing && (
+            <RoutineText>Mostrando as rotinas salvas no celular.</RoutineText>
+          )}
           {routines?.data.routines.length === 0 && <EmptyRoutines />}
           {routines?.data.routines.map((routine) => {
             const preview = routine.exercises

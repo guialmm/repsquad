@@ -8,7 +8,7 @@ import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { buildWorkoutDraft } from "@/workouts/workout-draft";
 
-import { mockApi, mockApiOffline } from "./helpers/mock-api";
+import { hangingRoute, mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
 const mockAdd = jest.fn(async () => {});
 jest.mock("@/workouts/outbox-context", () => ({
@@ -53,6 +53,8 @@ function mockRoutineApi(restSeconds: number | null = 90, supersetId: number | nu
     "GET /routines?folder_id=3": { body: [routine] },
     "GET /workouts/previous-sets/10?load_mode=total": { body: previous },
     "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    // O exercício 12 não está na biblioteca e a API também não o encontra.
+    "GET /exercises/12": { status: 404, body: { detail: "Exercício não encontrado." } },
     "GET /routines/7": {
       body: {
         ...routine,
@@ -249,6 +251,8 @@ test("adiciona o primeiro exercício e uma série a um treino livre", async () =
     "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
     "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
     "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    // O exercício 12 não está na biblioteca e a API também não o encontra.
+    "GET /exercises/12": { status: 404, body: { detail: "Exercício não encontrado." } },
     "GET /workouts/previous-sets/14?load_mode=total": { body: [] },
   });
   await fireEvent.press(await screen.findByRole("button", { name: "Adicionar exercício" }));
@@ -323,6 +327,8 @@ test("troca o exercício e mantém as séries concluídas no original", async ()
     "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
     "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
     "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    // O exercício 12 não está na biblioteca e a API também não o encontra.
+    "GET /exercises/12": { status: 404, body: { detail: "Exercício não encontrado." } },
     "GET /workouts/previous-sets/14?load_mode=total": { body: [] },
   });
   await fireEvent.press(screen.getByRole("button", { name: "Opções de Supino reto" }));
@@ -453,4 +459,59 @@ test("usa o descanso padrão das preferências quando a rotina não define um", 
   await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
   expect(await screen.findByText("2:00")).toBeOnTheScreen();
   expect(syncRestNotification).toHaveBeenLastCalledWith(now + 120_000);
+});
+
+describe("API acordando (#201)", () => {
+  /** A biblioteca não responde: como o Render acordando, com 9 páginas para baixar. */
+  function mockSlowLibraryApi() {
+    return mockApi({
+      "GET /exercises/filters": hangingRoute,
+      "GET /routine-folders": { body: [folder] },
+      "GET /routines": { body: [] },
+      "GET /routines?folder_id=3": { body: [routine] },
+      "GET /routines/7": {
+        body: { ...routine, exercises: [{ exercise_id: 10, superset_id: null, rest_seconds: 90, sets: [target] }] },
+      },
+      "GET /exercises/10": { body: { id: 10, name: "Supino reto" } },
+      "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
+    });
+  }
+
+  test("as rotinas aparecem enquanto a biblioteca ainda carrega", async () => {
+    mockSlowLibraryApi();
+    await render(<WorkoutScreen />);
+
+    const start = await screen.findByRole("button", { name: "Começar Treino A" });
+    expect(screen.queryByText("Carregando rotinas…")).toBeNull();
+
+    // Começar antes de a biblioteca chegar busca só o nome que falta.
+    await fireEvent.press(start);
+    expect(await screen.findByText("Supino reto")).toBeOnTheScreen();
+    expect(screen.queryByText("Exercício #10")).toBeNull();
+  });
+
+  test("com rotinas no celular, mostra a cópia sem esperar a API", async () => {
+    mockStorage.set("offline-cache:4:routines", JSON.stringify({
+      version: 1,
+      savedAt: "2026-12-04T10:00:00.000Z",
+      data: { folders: [folder], routines: [{ ...routine, exercises: [] }] },
+    }));
+    mockApiHanging();
+    await render(<WorkoutScreen />);
+
+    expect(await screen.findByRole("button", { name: "Começar Treino A" })).toBeOnTheScreen();
+    // Ainda esperando a API: não diz que está sem conexão.
+    expect(screen.queryByText("Mostrando as rotinas salvas no celular.")).toBeNull();
+  });
+
+  test("'Começar treino vazio' funciona enquanto as rotinas carregam", async () => {
+    mockApiHanging();
+    await render(<WorkoutScreen />);
+    const start = await screen.findByRole("button", { name: "Começar treino vazio" });
+    expect(screen.getByText("Carregando rotinas…")).toBeOnTheScreen();
+
+    await fireEvent.press(start);
+
+    expect(await screen.findByText("Treino em andamento")).toBeOnTheScreen();
+  });
 });
