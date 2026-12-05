@@ -106,6 +106,21 @@ def login(
     return result
 
 
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    responses={401: {"description": "Token ausente, inválido, vencido ou de sessão encerrada."}},
+)
+def refresh(user: CurrentUser) -> TokenResponse:
+    """Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0024).
+
+    O app chama ao abrir, quando falta pouco para o token vencer. As checagens são as de
+    qualquer rota com login: conta apagada ou sessão encerrada ("sair de todos os
+    aparelhos", troca de senha) dão 401, e o token novo continua na mesma sessão.
+    """
+    return _token_response(user)
+
+
 @me_router.get("/me", response_model=UserOut, responses={401: {"description": "Sem login"}})
 def read_me(user: CurrentUser) -> UserOut:
     """O usuário dono do token."""
