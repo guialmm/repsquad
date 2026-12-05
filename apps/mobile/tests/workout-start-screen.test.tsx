@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
+import { StyleSheet } from "react-native";
 
 import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
 import { PreferencesProvider } from "@/preferences/preferences-context";
+import { FontsReadyContext } from "@/theme";
 import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { buildWorkoutDraft } from "@/workouts/workout-draft";
@@ -234,6 +236,27 @@ test("edita e marca uma série da rotina e recupera os dados ao reabrir", async 
   expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("32,5");
   await fireEvent.press(unmark);
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[0].completed).toBe(false);
+});
+
+test.each([
+  ["fonte do sistema", false],
+  ["Inter", true],
+])("carga, reps e RPE não cortam o número no Android (%s)", async (_font, fontsReady) => {
+  // Altura fixa de 36: o Android somava espaço interno em cima e embaixo e cortava o "10" (#198).
+  mockRoutineApi();
+  await render(
+    <FontsReadyContext.Provider value={fontsReady}>
+      <WorkoutScreen />
+    </FontsReadyContext.Provider>,
+  );
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" });
+  await fireEvent.press(screen.getByRole("button", { name: "Opções da série 1 de Supino reto" }));
+
+  for (const label of ["Carga (kg)", "Repetições", "RPE"]) {
+    const style = StyleSheet.flatten(screen.getByLabelText(`${label} da série 1 de Supino reto`).props.style);
+    expect(style).toMatchObject({ paddingVertical: 0, includeFontPadding: false, textAlignVertical: "center" });
+  }
 });
 
 test("adiciona o primeiro exercício e uma série a um treino livre", async () => {
