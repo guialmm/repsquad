@@ -1,4 +1,4 @@
-# 0024. Renovar o login trocando o token por um novo
+# 0025. Renovar o login trocando o token por um novo
 
 - **Data:** 2026-12-05
 - **Status:** proposto

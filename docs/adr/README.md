@@ -38,4 +38,4 @@ como é, sem precisar perguntar.
 | [0020](0020-aviso-local-do-descanso.md) | Aviso local do descanso no treino | proposto |
 | [0021](0021-identidade-visual-anilha.md) | Identidade visual "Anilha" e fonte Inter | proposto |
 | [0022](0022-custo-do-argon2.md) | Custo do Argon2 no mínimo recomendado pela OWASP | aceito |
-| [0024](0024-renovar-o-login.md) | Renovar o login trocando o token por um novo | proposto |
+| [0025](0025-renovar-o-login.md) | Renovar o login trocando o token por um novo | proposto |
