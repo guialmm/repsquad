@@ -43,7 +43,7 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 /**
- * Troca o token por um novo quando falta pouco para vencer (ADR 0024) e guarda o novo.
+ * Troca o token por um novo quando falta pouco para vencer (ADR 0025) e guarda o novo.
  * Sem internet ou com erro do servidor, segue com o token atual e tenta de novo na
  * próxima abertura. Só o 401 (sessão encerrada no meio do caminho) desloga: devolve null.
  */
