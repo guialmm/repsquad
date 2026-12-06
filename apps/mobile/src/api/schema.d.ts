@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh
-         * @description Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0024).
+         * @description Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0025).
          *
          *     O app chama ao abrir, quando falta pouco para o token vencer. As checagens são as de
          *     qualquer rota com login: conta apagada ou sessão encerrada ("sair de todos os
