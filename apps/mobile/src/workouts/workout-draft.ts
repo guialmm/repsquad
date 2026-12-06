@@ -102,3 +102,17 @@ export function workoutToSend(draft: WorkoutDraft, endTime: string): WorkoutInpu
     })),
   };
 }
+
+export function summarizeWorkout(draft: WorkoutDraft, endTime: number) {
+  let sets = 0;
+  let volume = 0;
+  for (const exercise of draft.exercises) {
+    const multiplier = exercise.load_mode === "per_side" ? 2 : 1;
+    for (const set of exercise.sets) {
+      if (!set.completed) continue;
+      sets += 1;
+      volume += Number(set.weight_kg ?? 0) * (set.reps ?? 0) * multiplier;
+    }
+  }
+  return { sets, volume, elapsed: Math.max(0, Math.floor((endTime - Date.parse(draft.start_time)) / 1000)) };
+}
