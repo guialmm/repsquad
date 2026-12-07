@@ -112,7 +112,7 @@ def login(
     responses={401: {"description": "Token ausente, inválido, vencido ou de sessão encerrada."}},
 )
 def refresh(user: CurrentUser) -> TokenResponse:
-    """Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0025).
+    """Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0024).
 
     O app chama ao abrir, quando falta pouco para o token vencer. As checagens são as de
     qualquer rota com login: conta apagada ou sessão encerrada ("sair de todos os
