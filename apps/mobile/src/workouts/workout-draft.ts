@@ -1,5 +1,6 @@
 import type { components } from "@/api/schema";
 import type { Exercise } from "@/exercises/types";
+import type { RoutineInput } from "@/routines/api";
 
 import type { Routine } from "./offline-cache";
 import { routineSignature } from "./routine-signature";
@@ -76,6 +77,15 @@ export function pickWorkoutExercise(draft: WorkoutDraft, picked: Exercise, posit
     ...draft,
     exercises: [...exercises.slice(0, position), ...keep, replacement, ...exercises.slice(position + 1)],
   };
+}
+
+export function routineExercisesFromDraft(draft: WorkoutDraft): NonNullable<RoutineInput["exercises"]> {
+  return draft.exercises.map(({ exercise_id, rest_seconds, superset_id, sets }) => ({
+    exercise_id,
+    rest_seconds,
+    superset_id,
+    sets: sets.map(({ set_type, reps, weight_kg, rpe }) => ({ set_type, reps, weight_kg, rpe })),
+  }));
 }
 
 export function workoutToSend(draft: WorkoutDraft, endTime: string): WorkoutInput {

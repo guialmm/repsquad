@@ -356,6 +356,10 @@ function formatPrevious(previous: PreviousSet) {
   return "Anterior: " + formatPreviousShort(previous);
 }
 
+// Campo de altura fixa (36): o Android soma espaço interno em cima e embaixo do texto e
+// cortava a parte de cima do número (#198). Sem esse espaço, o número cabe e fica centralizado.
+const fitsNumber = { paddingVertical: 0, includeFontPadding: false, textAlignVertical: "center" } as const;
+
 const styles = StyleSheet.create({
   exerciseHeader: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16, paddingTop: 16 },
   exerciseName: { fontWeight: "600" },
@@ -373,9 +377,9 @@ const styles = StyleSheet.create({
   setBadge: { height: 36, alignItems: "center", justifyContent: "center" },
   setNumber: { fontSize: 15, fontWeight: "700" },
   previous: { fontSize: 14, fontVariant: ["tabular-nums"] },
-  input: { height: 36, fontSize: 16, borderWidth: 1, paddingHorizontal: 4, fontVariant: ["tabular-nums"] },
+  input: { height: 36, fontSize: 16, borderWidth: 1, paddingHorizontal: 4, ...fitsNumber, fontVariant: ["tabular-nums"] },
   check: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   options: { gap: 10, padding: 12, marginHorizontal: 12, marginVertical: 4 },
-  rpe: { width: 64, height: 36, textAlign: "center", fontSize: 15, borderWidth: 1 },
+  rpe: { width: 64, height: 36, textAlign: "center", fontSize: 15, borderWidth: 1, ...fitsNumber },
   addSet: { paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
 });

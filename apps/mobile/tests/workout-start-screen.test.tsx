@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
+import { StyleSheet } from "react-native";
 
 import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
 import { PreferencesProvider } from "@/preferences/preferences-context";
+import { FontsReadyContext } from "@/theme";
 import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { routineSignature } from "@/workouts/routine-signature";
@@ -38,7 +40,18 @@ const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
 const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 
-function mockRoutineApi(restSeconds: number | null = 90, supersetId: number | null = 1, { previous = [], send, secondExercise = 12, preferences, update }: { previous?: unknown[]; send?: () => Promise<Response>; secondExercise?: number | null; preferences?: unknown; update?: () => Promise<Response> } = {}) {
+function mockRoutineApi(
+  restSeconds: number | null = 90,
+  supersetId: number | null = 1,
+  { previous = [], send, secondExercise = 12, preferences, update, plannedExercises }: {
+    previous?: unknown[];
+    send?: () => Promise<Response>;
+    secondExercise?: number | null;
+    preferences?: unknown;
+    update?: () => Promise<Response>;
+    plannedExercises?: unknown[];
+  } = {},
+) {
   return mockApi({
     ...(preferences ? { "GET /me/preferences": { body: preferences } } : {}),
     ...(send ? { "POST /workouts": send } : {}),
@@ -58,7 +71,7 @@ function mockRoutineApi(restSeconds: number | null = 90, supersetId: number | nu
     "GET /routines/7": {
       body: {
         ...routine,
-        exercises: [
+        exercises: plannedExercises ?? [
           { exercise_id: 10, superset_id: supersetId, rest_seconds: restSeconds, sets: [target] },
           ...(secondExercise === null ? [] : [{ exercise_id: secondExercise, superset_id: supersetId, rest_seconds: null, sets: secondExercise === 10 ? [target] : [] }]),
         ],
@@ -255,6 +268,39 @@ test.each([false, true])("só oferece atualizar a rotina se as séries mudaram (
   });
 });
 
+test("mantém séries e exercícios pulados na ficha, mas não os envia ao histórico", async () => {
+  const exercises = [
+    { exercise_id: 10, sets: [target, { ...target, reps: 6 }] },
+    { exercise_id: 12, sets: [{ ...target, reps: 12 }] },
+  ];
+  const fetch = mockRoutineApi(90, null, {
+    plannedExercises: exercises,
+    update: async () => new Response(JSON.stringify(routine)),
+  });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  await screen.findByText("Resumo do treino");
+  expect(screen.queryByText("Atualizar a rotina com o que você fez hoje?")).toBeNull();
+  expect(mockAdd).toHaveBeenCalledWith(expect.objectContaining({
+    exercises: [expect.objectContaining({ exercise_id: 10, sets: [expect.objectContaining({ reps: 8 })] })],
+  }), 4);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Voltar para treinos" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.changeText(screen.getByLabelText("Carga (kg) da série 1 de Supino reto"), "35");
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Atualizar rotina" }));
+  expect(await screen.findByText("Rotina atualizada.")).toBeOnTheScreen();
+  const [, init] = fetch.mock.calls.find(([, request]) => request?.method === "PUT")!;
+  expect(JSON.parse(String(init?.body)).exercises).toEqual([
+    { ...exercises[0], sets: [{ set_type: "normal", weight_kg: 35, reps: 8, rpe: 7.5 }, exercises[0].sets[1]] },
+    exercises[1],
+  ]);
+});
+
 test("preserva uma rotina que foi editada em outro lugar durante o treino", async () => {
   mockRoutineApi(90, null, { secondExercise: null });
   await render(<WorkoutScreen />);
@@ -335,6 +381,27 @@ test("edita e marca uma série da rotina e recupera os dados ao reabrir", async 
   expect(screen.getByLabelText("Carga (kg) da série 1 de Supino reto").props.value).toBe("32,5");
   await fireEvent.press(unmark);
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[0].completed).toBe(false);
+});
+
+test.each([
+  ["fonte do sistema", false],
+  ["Inter", true],
+])("carga, reps e RPE não cortam o número no Android (%s)", async (_font, fontsReady) => {
+  // Altura fixa de 36: o Android somava espaço interno em cima e embaixo e cortava o "10" (#198).
+  mockRoutineApi();
+  await render(
+    <FontsReadyContext.Provider value={fontsReady}>
+      <WorkoutScreen />
+    </FontsReadyContext.Provider>,
+  );
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" });
+  await fireEvent.press(screen.getByRole("button", { name: "Opções da série 1 de Supino reto" }));
+
+  for (const label of ["Carga (kg)", "Repetições", "RPE"]) {
+    const style = StyleSheet.flatten(screen.getByLabelText(`${label} da série 1 de Supino reto`).props.style);
+    expect(style).toMatchObject({ paddingVertical: 0, includeFontPadding: false, textAlignVertical: "center" });
+  }
 });
 
 test("adiciona o primeiro exercício e uma série a um treino livre", async () => {
