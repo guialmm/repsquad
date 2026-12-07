@@ -113,11 +113,14 @@ def delete_account(
     if wait:
         raise HTTPException(429, TOO_MANY_ATTEMPTS, headers={"Retry-After": str(wait)})
 
+    rate_limit.lock_account_email_counters(db, user.email)
     version = user.session_version
     account = db.scalar(
         select(User)
         .where(User.id == user.id, User.deleted_at.is_(None))
-        .with_for_update()
+        # FOR NO KEY UPDATE permite a trava de FK ao transferir um grupo para
+        # uma conta que também está aguardando a trava desse grupo.
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
     if account is None or account.session_version != version:

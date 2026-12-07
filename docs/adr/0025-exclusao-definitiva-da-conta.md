@@ -1,4 +1,4 @@
-# 0024. Exclusão definitiva da conta e dos dados associados
+# 0025. Exclusão definitiva da conta e dos dados associados
 
 - **Data:** 2026-12-04
 - **Status:** proposto

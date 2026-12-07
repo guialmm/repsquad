@@ -2,7 +2,7 @@ import { apiFetch } from "@/api/client";
 import { errorMessage } from "@/format";
 
 import {
-  apiStatusMessage, MISSING_EXERCISE, MISSING_ROUTINE, type OutboxPayload, type SendResult,
+  apiStatusMessage, MISSING_EXERCISE, MISSING_ROUTINE, type OutboxPayload, type SendResult, type WorkoutRecords,
 } from "./outbox";
 
 /**
@@ -40,7 +40,11 @@ export async function sendWorkout(payload: OutboxPayload, token: string): Promis
       token,
     );
     // 409: a API já tinha salvo este client_id (a resposta do primeiro envio se perdeu).
-    if (response.ok || response.status === 409) return { kind: "sent" };
+    if (response.ok) {
+      const body: { records?: WorkoutRecords } | null = await response.json().catch(() => null);
+      return Array.isArray(body?.records) ? { kind: "sent", records: body.records } : { kind: "sent" };
+    }
+    if (response.status === 409) return { kind: "sent" };
     if (isRetryable(response.status)) {
       return { kind: "retry", reason: apiStatusMessage(response.status) };
     }

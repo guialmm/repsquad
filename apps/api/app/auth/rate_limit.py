@@ -45,6 +45,13 @@ def _lock_counter(session: Session, scope: str, value: str) -> LoginAttempt:
     ).one()
 
 
+def lock_account_email_counters(session: Session, email: str) -> None:
+    # Use o mesmo bloqueio dos fluxos de login e recuperação, inclusive se a linha
+    # ainda não existir. A exclusão chama isto antes de travar a conta.
+    for scope in ("", "forgot:", "reset:"):
+        _lock_counter(session, "email", f"{scope}{email}")
+
+
 def lock_counters(
     session: Session, ip: str, email: str, *, scope: str = ""
 ) -> tuple[LoginAttempt, LoginAttempt]:
