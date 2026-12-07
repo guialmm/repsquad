@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
-import { Text } from "react-native";
+import { Pressable, Text } from "react-native";
 
 import LoginScreen from "@/app/(auth)/login";
 import RegisterScreen from "@/app/(auth)/register";
@@ -75,6 +75,51 @@ describe("renovação do login ao abrir o app (#203)", () => {
     expect(await loadSession()).toEqual({ token: renewed, user: person });
     const refresh = api.mock.calls.find(([, init]) => init?.method === "POST");
     expect(new Headers(refresh?.[1]?.headers).get("Authorization")).toBe(`Bearer ${expiring.token}`);
+  });
+
+  function slowRefresh() {
+    let answer: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => { answer = resolve; });
+    const respond = () => answer(new Response(
+      JSON.stringify({ access_token: renewed, token_type: "bearer", user: person }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ));
+    return { route: () => pending, respond };
+  }
+
+  test("abre o app logo depois do /me, sem esperar a renovação terminar", async () => {
+    await saveSession(expiring);
+    const refresh = slowRefresh();
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": refresh.route });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText(person.name)).toBeOnTheScreen();
+    expect(await loadSession()).toEqual(expiring);
+
+    await act(async () => refresh.respond());
+    expect(await loadSession()).toEqual({ token: renewed, user: person });
+  });
+
+  test("sair durante a renovação não traz a sessão de volta", async () => {
+    await saveSession(expiring);
+    const refresh = slowRefresh();
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": refresh.route });
+
+    function SignOutView() {
+      const { isLoading, token, signOut } = useAuth();
+      if (isLoading) return null;
+      if (!token) return <Text>Saiu</Text>;
+      return <Pressable accessibilityRole="button" onPress={() => void signOut()}><Text>Sair</Text></Pressable>;
+    }
+    await renderScreen(<SignOutView />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Sair" }));
+    expect(await screen.findByText("Saiu")).toBeOnTheScreen();
+
+    await act(async () => refresh.respond());
+
+    expect(screen.getByText("Saiu")).toBeOnTheScreen();
+    expect(await loadSession()).toBeNull();
   });
 
   test("não renova quando o token ainda tem prazo folgado", async () => {

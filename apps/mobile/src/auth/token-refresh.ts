@@ -1,5 +1,5 @@
 /**
- * Quando renovar o login (ADR 0025). O token da API vale 30 dias; ao abrir o app, se
+ * Quando renovar o login (ADR 0024). O token da API vale 30 dias; ao abrir o app, se
  * faltar menos de REFRESH_BEFORE_DAYS para vencer, o app troca por um novo.
  *
  * Aqui só se lê o vencimento (`exp`) do token, sem conferir a assinatura: quem decide se

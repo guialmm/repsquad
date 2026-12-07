@@ -43,23 +43,16 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 /**
- * Troca o token por um novo quando falta pouco para vencer (ADR 0025) e guarda o novo.
- * Sem internet ou com erro do servidor, segue com o token atual e tenta de novo na
- * próxima abertura. Só o 401 (sessão encerrada no meio do caminho) desloga: devolve null.
+ * Pede um token novo para a API (ADR 0024). Sem internet ou com erro do servidor, o
+ * resultado é "keep": segue com o token atual e tenta de novo na próxima abertura. Só o
+ * 401 (sessão encerrada no meio do caminho) é "ended", e desloga.
  */
-async function renewIfExpiring(session: AuthSession): Promise<AuthSession | null> {
-  if (!shouldRefreshToken(session.token)) return session;
+async function requestRenewal(session: AuthSession): Promise<AuthSession | "keep" | "ended"> {
   try {
     const { access_token: token, user } = await refreshToken(session.token);
-    const renewed = { token, user };
-    await saveSession(renewed);
-    return renewed;
+    return { token, user };
   } catch (error) {
-    if (error instanceof ApiRequestError && error.status === 401) {
-      await clearSession();
-      return null;
-    }
-    return session;
+    return error instanceof ApiRequestError && error.status === 401 ? "ended" : "keep";
   }
 }
 
@@ -68,13 +61,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const signingIn = useRef(false);
 
+  // Token da sessão aberta agora: a renovação só vale se a pessoa ainda está nela.
+  const currentToken = useRef<string | null>(null);
+
   const activate = useCallback((next: AuthSession | null) => {
+    currentToken.current = next?.token ?? null;
     setAuthToken(next?.token ?? null);
     setSession(next);
   }, []);
 
   useEffect(() => {
     let active = true;
+
+    /**
+     * Renova em segundo plano, depois de o app já ter aberto: uma API lenta (o Render
+     * acordando) não segura a tela de carregamento. Se a pessoa saiu ou entrou em outra
+     * conta enquanto esperava, a resposta é ignorada.
+     */
+    async function renew(opened: AuthSession) {
+      const result = await requestRenewal(opened);
+      const stillOpen = () => active && currentToken.current === opened.token;
+      if (result === "keep" || !stillOpen()) return;
+      if (result === "ended") {
+        await clearSession();
+        if (stillOpen()) activate(null);
+        return;
+      }
+      await saveSession(result);
+      if (stillOpen()) activate(result);
+    }
 
     async function restoreSession() {
       try {
@@ -83,8 +98,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         try {
           const user = await getCurrentUser(saved.token);
-          const current = await renewIfExpiring({ token: saved.token, user });
-          if (active && current) activate(current);
+          if (!active) return;
+          const opened = { token: saved.token, user };
+          activate(opened);
+          if (shouldRefreshToken(opened.token)) {
+            // Falha ao guardar o token novo: segue com o atual e tenta na próxima abertura.
+            void renew(opened).catch(() => {});
+          }
         } catch (error) {
           if (!active) return;
           if (error instanceof ApiRequestError && error.status === 401) {

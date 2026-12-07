@@ -140,7 +140,7 @@ export function getCurrentUser(token: string) {
   return authRequest<AuthUser>("/me", token);
 }
 
-/** Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0025). */
+/** Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0024). */
 export function refreshToken(token: string) {
   return authRequest<TokenResponse>("/auth/refresh", token, { method: "POST" });
 }
