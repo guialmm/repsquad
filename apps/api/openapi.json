@@ -165,7 +165,7 @@
           "autenticação"
         ],
         "summary": "Refresh",
-        "description": "Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0025).\n\nO app chama ao abrir, quando falta pouco para o token vencer. As checagens são as de\nqualquer rota com login: conta apagada ou sessão encerrada (\"sair de todos os\naparelhos\", troca de senha) dão 401, e o token novo continua na mesma sessão.",
+        "description": "Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0024).\n\nO app chama ao abrir, quando falta pouco para o token vencer. As checagens são as de\nqualquer rota com login: conta apagada ou sessão encerrada (\"sair de todos os\naparelhos\", troca de senha) dão 401, e o token novo continua na mesma sessão.",
         "operationId": "refresh_auth_refresh_post",
         "responses": {
           "200": {
