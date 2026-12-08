@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-03
 - **Status:** proposto
-- **PR:** #193
+- **PR:** #193 (dev) e o PR que leva a produção para 2 processos
 - **Issue:** [#170](https://github.com/guialmm/repsquad/issues/170)
 
 ## Contexto
@@ -37,9 +37,9 @@ Subir a API com 2 processos (`fastapi run ... --workers ${WEB_CONCURRENCY}`), co
 só pelo serviço dev:
 
 - **dev:** `WEB_CONCURRENCY: "2"` nas variáveis do serviço, no `render.yaml`;
-- **produção:** continua com `WEB_CONCURRENCY: "1"`. Ela passa para `"2"` num PR
-  próprio, depois que o dev rodar com 2 processos sem falta de memória nem reinícios
-  no painel do Render.
+- **produção:** começou com `WEB_CONCURRENCY: "1"` e passou para `"2"` num PR
+  próprio. Esse PR só entra depois de alguém com acesso ao painel do Render conferir
+  que o dev roda com 2 processos sem falta de memória nem reinícios.
 
 A variável fica explícita no `render.yaml` porque o Render preenche `WEB_CONCURRENCY`
 sozinho conforme a CPU do plano (1 na classe de 0,5 CPU), e aí o valor padrão do
@@ -72,5 +72,13 @@ no banco, e o `/ready` tem uma trava por processo, que continua funcionando com 
   limite). Depois do deploy, o que se faz no dev é um teste rápido de uso (entrar,
   salvar um treino, abrir o histórico) e acompanhar no painel do Render se os dois
   processos subiram, a memória, a CPU, os reinícios e o tempo de resposta.
+- **Carga local depois dos cortes (08/12/2026):** na `main` com os #182 e #183, a carga
+  com 30 sessões deu 99,48% e 99,63% das respostas abaixo de 300 ms com **1 processo**,
+  sem falhas (p95 de 44 ms e 40 ms). Os 2 processos ficam como folga para o Render, que
+  tem bem menos CPU que a máquina de desenvolvimento.
+- **Carga com 2 processos no Windows:** o uvicorn com `--workers` não funciona direito no
+  Windows (um dos processos falha ao abrir a porta com `WinError 10022`, e alguns pedidos
+  ficam presos até o limite de 5 s). Para medir 2 processos localmente, use Linux, WSL ou
+  um contêiner; no Windows, meça com 1 processo, como no `docs/TESTES.md`.
 - **Subida:** cada processo carrega o app, então a subida depois de dormir fica um
   pouco mais lenta.
