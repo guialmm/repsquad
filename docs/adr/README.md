@@ -39,3 +39,4 @@ como é, sem precisar perguntar.
 | [0021](0021-identidade-visual-anilha.md) | Identidade visual "Anilha" e fonte Inter | proposto |
 | [0022](0022-custo-do-argon2.md) | Custo do Argon2 no mínimo recomendado pela OWASP | aceito |
 | [0023](0023-dois-workers-na-api.md) | Dois processos (workers) na API | proposto |
+| [0027](0027-desbloqueio-local-por-biometria.md) | Desbloqueio local por biometria | proposto |

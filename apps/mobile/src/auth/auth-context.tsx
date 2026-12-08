@@ -17,6 +17,7 @@ import {
   type AuthUser,
 } from "@/api/client";
 
+import { saveBiometricPreference } from "./biometrics";
 import { clearSession, loadSession, saveSession, type AuthSession } from "./storage";
 
 type AuthContextValue = {
@@ -65,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!active) return;
           if (error instanceof ApiRequestError && error.status === 401) {
             await clearSession();
+            await saveBiometricPreference(saved.user.id, false);
           } else if (
             error instanceof TypeError ||
             (error instanceof Error && error.name === "AbortError") ||
@@ -117,7 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await clearSession();
     activate(null);
-  }, [activate]);
+    if (session) await saveBiometricPreference(session.user.id, false);
+  }, [activate, session]);
 
   return (
     <AuthContext.Provider value={{
