@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-03
 - **Status:** proposto
-- **PR:** #193 (dev) e o PR que leva a produção para 2 processos
+- **PR:** #193 (dev) e #214 (produção)
 - **Issue:** [#170](https://github.com/guialmm/repsquad/issues/170)
 
 ## Contexto
