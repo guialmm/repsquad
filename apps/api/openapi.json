@@ -159,6 +159,53 @@
         }
       }
     },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "autenticação"
+        ],
+        "summary": "Refresh",
+        "description": "Troca um token ainda válido por um novo, com o prazo inteiro (ADR 0024).\n\nO app chama ao abrir, quando falta pouco para o token vencer. As checagens são as de\nqualquer rota com login: conta apagada ou sessão encerrada (\"sair de todos os\naparelhos\", troca de senha) dão 401, e o token novo continua na mesma sessão.",
+        "operationId": "refresh_auth_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido, vencido ou de sessão encerrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Esta versão do app não funciona mais. Atualize o app para continuar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRequired"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/auth/forgot-password": {
       "post": {
         "tags": [
