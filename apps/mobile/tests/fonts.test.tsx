@@ -18,7 +18,10 @@ jest.mock("@/monitoring/sentry", () => ({ initSentry: () => undefined }));
 function mockPassThrough({ children }: { children: ReactNode }) {
   return children;
 }
-jest.mock("@/auth/auth-context", () => ({ AuthProvider: mockPassThrough }));
+jest.mock("@/auth/auth-context", () => ({
+  AuthProvider: mockPassThrough,
+  useAuth: () => ({ user: null, isLoading: false }),
+}));
 jest.mock("@/preferences/preferences-context", () => ({ PreferencesProvider: mockPassThrough }));
 jest.mock("@/workouts/outbox-context", () => ({ OutboxProvider: mockPassThrough }));
 jest.mock("@/api/health-context", () => ({ ApiHealthProvider: mockPassThrough }));

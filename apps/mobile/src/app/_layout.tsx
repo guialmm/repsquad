@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { ApiHealthProvider } from "@/api/health-context";
 import { AuthProvider } from "@/auth/auth-context";
+import { BiometricGate } from "@/auth/biometric-gate";
 import { BrandLoading } from "@/components/brand-loading";
 import { ExercisesProvider } from "@/exercises/exercises-context";
 import { initSentry } from "@/monitoring/sentry";
@@ -35,34 +36,36 @@ function AppNavigator() {
 
   return (
     <AuthProvider>
-      <PreferencesProvider>
-        <OutboxProvider>
-          <ApiHealthProvider>
-            <ExercisesProvider>
-              <StatusBar style={isDark ? "light" : "dark"} />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  headerStyle: { backgroundColor: colors.background },
-                  headerTintColor: colors.text,
-                  headerTitleStyle: { fontSize: 16, ...fontFor("700", fontsReady) },
-                  headerShadowVisible: false,
-                  headerBackButtonDisplayMode: "minimal",
-                  contentStyle: { backgroundColor: colors.background },
-                }}
-              >
-                <Stack.Screen name="exercises/[id]" options={{ headerShown: true }} />
-                <Stack.Screen name="exercises/new" options={{ headerShown: true }} />
-                <Stack.Screen name="history/[id]" options={{ headerShown: true }} />
-                <Stack.Screen name="history/exercise/[id]" options={{ headerShown: true }} />
-                <Stack.Screen name="groups/index" options={{ headerShown: true }} />
-                <Stack.Screen name="groups/[id]" options={{ headerShown: true }} />
-                <Stack.Screen name="stats" options={{ headerShown: true }} />
-              </Stack>
-            </ExercisesProvider>
-          </ApiHealthProvider>
-        </OutboxProvider>
-      </PreferencesProvider>
+      <BiometricGate>
+        <PreferencesProvider>
+          <OutboxProvider>
+            <ApiHealthProvider>
+              <ExercisesProvider>
+                <StatusBar style={isDark ? "light" : "dark"} />
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    headerStyle: { backgroundColor: colors.background },
+                    headerTintColor: colors.text,
+                    headerTitleStyle: { fontSize: 16, ...fontFor("700", fontsReady) },
+                    headerShadowVisible: false,
+                    headerBackButtonDisplayMode: "minimal",
+                    contentStyle: { backgroundColor: colors.background },
+                  }}
+                >
+                  <Stack.Screen name="exercises/[id]" options={{ headerShown: true }} />
+                  <Stack.Screen name="exercises/new" options={{ headerShown: true }} />
+                  <Stack.Screen name="history/[id]" options={{ headerShown: true }} />
+                  <Stack.Screen name="history/exercise/[id]" options={{ headerShown: true }} />
+                  <Stack.Screen name="groups/index" options={{ headerShown: true }} />
+                  <Stack.Screen name="groups/[id]" options={{ headerShown: true }} />
+                  <Stack.Screen name="stats" options={{ headerShown: true }} />
+                </Stack>
+              </ExercisesProvider>
+            </ApiHealthProvider>
+          </OutboxProvider>
+        </PreferencesProvider>
+      </BiometricGate>
     </AuthProvider>
   );
 }
