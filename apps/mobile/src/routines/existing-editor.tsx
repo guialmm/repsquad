@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getRoutine, type Folder, type RoutineInput } from "./api";
 import { RoutineEditor } from "./editor";
 import { RoutineButton, RoutinePage, RoutineText } from "./ui";
+import { LoadingText } from "@/components/loading-text";
 
 export function ExistingRoutine({ id, token, folders, saving, error, onCancel, onSave }: {
   id: number;
@@ -38,7 +39,7 @@ export function ExistingRoutine({ id, token, folders, saving, error, onCancel, o
           <RoutineText alert>Não foi possível carregar a rotina.</RoutineText>
           <RoutineButton label="Tentar novamente" onPress={() => setAttempt((value) => value + 1)} />
         </>
-      ) : <RoutineText>Carregando rotina…</RoutineText>}
+      ) : <LoadingText>Carregando rotina…</LoadingText>}
       <RoutineButton label="Cancelar" onPress={onCancel} />
     </RoutinePage>
   );

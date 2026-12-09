@@ -48,8 +48,8 @@ services:
     region: virginia
     rootDir: apps/api
     buildCommand: uv sync --locked --no-dev
-    # Por enquanto 1 processo só: os 2 ficam primeiro no dev, até conferir o painel (ADR 0023).
-    startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000} --workers ${WEB_CONCURRENCY:-1}
+    # 2 processos atendem juntos, como no dev (ADR 0023). O número vem de WEB_CONCURRENCY.
+    startCommand: uv run --no-sync fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-10000} --workers ${WEB_CONCURRENCY:-2}
     healthCheckPath: /ready # só aceita a versão nova se o banco responde
     autoDeployTrigger: "off"
     envVars:
@@ -62,10 +62,10 @@ services:
         generateValue: true
       - key: JWT_EXPIRE_DAYS
         value: "30"
-      # Quantos processos da API sobem (ADR 0023). Sobe para "2" num PR próprio,
-      # depois que o dev rodar com 2 sem falta de memória nem reinício.
+      # Quantos processos da API sobem (ADR 0023). Em falta de memória, ponha "1" no
+      # painel como emergência e abra um PR mudando este valor.
       - key: WEB_CONCURRENCY
-        value: "1"
+        value: "2"
       - key: SENTRY_DSN
         sync: false
       - key: SENTRY_ENVIRONMENT

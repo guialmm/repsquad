@@ -17,12 +17,14 @@ import {
   type AuthUser,
 } from "@/api/client";
 
+import { saveBiometricPreference } from "./biometrics";
 import { clearSession, loadSession, saveSession, type AuthSession } from "./storage";
 
 type AuthContextValue = {
   token: string | null;
   user: AuthUser | null;
   isLoading: boolean;
+  freshAuthentication?: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   /** Devolve a conta criada, para o que depende dela (ex.: unidade escolhida no cadastro). */
   signUp: (name: string, email: string, password: string) => Promise<AuthUser>;
@@ -40,12 +42,14 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => {},
 });
 
+type ActiveSession = AuthSession & { freshAuthentication?: boolean };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(null);
+  const [session, setSession] = useState<ActiveSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const signingIn = useRef(false);
 
-  const activate = useCallback((next: AuthSession | null) => {
+  const activate = useCallback((next: ActiveSession | null) => {
     setAuthToken(next?.token ?? null);
     setSession(next);
   }, []);
@@ -65,6 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!active) return;
           if (error instanceof ApiRequestError && error.status === 401) {
             await clearSession();
+            // A sessão inválida já foi apagada. A limpeza da preferência é independente.
+            await saveBiometricPreference(saved.user.id, false).catch(() => {});
           } else if (
             error instanceof TypeError ||
             (error instanceof Error && error.name === "AbortError") ||
@@ -94,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { access_token: token, user } = await request();
       const next = { token, user };
       await saveSession(next);
-      activate(next);
+      activate({ ...next, freshAuthentication: true });
       return user;
     } finally {
       signingIn.current = false;
@@ -117,11 +123,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await clearSession();
     activate(null);
-  }, [activate]);
+    if (session) await saveBiometricPreference(session.user.id, false).catch(() => {});
+  }, [activate, session]);
 
   return (
     <AuthContext.Provider value={{
       token: session?.token ?? null, user: session?.user ?? null, isLoading, signIn, signUp, signOut,
+      freshAuthentication: session?.freshAuthentication,
     }}>
       {children}
     </AuthContext.Provider>

@@ -40,3 +40,5 @@ como é, sem precisar perguntar.
 | [0022](0022-custo-do-argon2.md) | Custo do Argon2 no mínimo recomendado pela OWASP | aceito |
 | [0023](0023-dois-workers-na-api.md) | Dois processos (workers) na API | proposto |
 | [0024](0024-renovar-o-login.md) | Renovar o login trocando o token por um novo | proposto |
+| [0025](0025-exclusao-definitiva-da-conta.md) | Exclusão definitiva da conta e dos dados associados | proposto |
+| [0026](0026-desbloqueio-local-por-biometria.md) | Desbloqueio local por biometria | proposto |

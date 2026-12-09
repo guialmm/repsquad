@@ -1,6 +1,7 @@
 import { Link, type Href } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
+import { WAKING_MESSAGE, useSlowLoading } from "@/api/waking";
 import { MIN_PASSWORD_LENGTH } from "@/auth/validation";
 import { AuthField } from "@/components/auth-field";
 import { Text } from "@/components/text";
@@ -44,6 +45,8 @@ export function AuthSubmit({ label, error, submitting, onPress }: {
   onPress: () => void;
 }) {
   const { colors, spacing, fontSize, radius } = useTheme();
+  // Login e cadastro esperam a API, que pode estar dormindo (#202).
+  const slow = useSlowLoading(submitting);
   return (
     <>
       {error ? (
@@ -77,6 +80,12 @@ export function AuthSubmit({ label, error, submitting, onPress }: {
           </Text>
         )}
       </Pressable>
+
+      {slow ? (
+        <Text style={[styles.submitError, { color: colors.textMuted, fontSize: fontSize.sm }]}>
+          {WAKING_MESSAGE}
+        </Text>
+      ) : null}
     </>
   );
 }

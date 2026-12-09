@@ -5,6 +5,7 @@ import { ExercisePicker } from "@/routines/exercise-picker";
 import { RoutineButton, RoutineCard, RoutineText } from "@/routines/ui";
 
 import { getGroupRanking, type GroupRanking as Ranking } from "./api";
+import { LoadingText } from "@/components/loading-text";
 
 /** "101.333" (kg, texto da API) vira "101,3 kg". */
 export function formatOneRepMax(valueKg: string): string {
@@ -46,7 +47,7 @@ export function GroupRanking({ groupId, token }: { groupId: number; token: strin
       {!exercise ? (
         <RoutineText>Escolha um exercício para comparar o melhor 1RM estimado de cada um.</RoutineText>
       ) : ranking === undefined ? (
-        <RoutineText>Carregando ranking…</RoutineText>
+        <LoadingText>Carregando ranking…</LoadingText>
       ) : ranking === null ? (
         <>
           <RoutineText alert>Não foi possível carregar o ranking.</RoutineText>

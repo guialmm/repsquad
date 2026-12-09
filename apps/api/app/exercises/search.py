@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from sqlalchemy import String, exists, func, or_, select
+from sqlalchemy import String, and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -59,7 +59,7 @@ def search_exercises(
     page: int = 1,
     limit: int = 20,
 ) -> tuple[list[Exercise], int]:
-    """Devolve (exercícios da página, total encontrado), em ordem alfabética do nome exibido.
+    """Devolve a página e o total, priorizando traduções pt-BR e exercícios próprios.
 
     - `q`: parte do nome em pt-BR, do nome original ou de um sinônimo, sem ligar para acento.
     - `muscles`: músculo primário ou secundário em qualquer um dos códigos (OU).
@@ -114,7 +114,11 @@ def search_exercises(
     statement = (
         select(Exercise, func.count().over())
         .where(*conditions)
-        .order_by(func.lower(func.coalesce(pt_name, Exercise.name)), Exercise.id)
+        .order_by(
+            and_(pt_name.is_(None), Exercise.owner_id.is_(None)),
+            func.lower(func.coalesce(pt_name, Exercise.name)),
+            Exercise.id,
+        )
         .offset((page - 1) * limit)
         .limit(limit)
         .options(selectinload(Exercise.translations), selectinload(Exercise.muscles))

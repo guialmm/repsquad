@@ -4,7 +4,7 @@
  *
  * O SQLite vira um mapa em memória (ele não existe no Jest).
  */
-import { renderHook, waitFor } from "@testing-library/react-native";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
 
 import { ApiRequestError } from "@/api/client";
 import type { ReactNode } from "react";
@@ -13,15 +13,17 @@ import { AuthProvider } from "@/auth/auth-context";
 import { saveSession } from "@/auth/storage";
 import {
   cacheKey,
+  hasUnknownExercises,
   loadExerciseLibrary,
   loadRoutines,
   isTemporaryFailure,
   withOfflineCache,
 } from "@/workouts/offline-cache";
+import type { Exercise } from "@/exercises/types";
 import type { KeyValueStorage } from "@/workouts/storage";
 import { useWorkoutStartData } from "@/workouts/use-workout-start-data";
 
-import { mockApi, mockApiOffline } from "./helpers/mock-api";
+import { hangingRoute, mockApi, mockApiOffline } from "./helpers/mock-api";
 
 jest.mock("expo-sqlite/kv-store", () => ({ SQLiteStorage: class {} }));
 
@@ -30,6 +32,7 @@ const LUIZ = 2;
 const TOKEN = "token-do-gui";
 const MONDAY = new Date("2026-11-30T07:00:00-03:00");
 const TUESDAY = new Date("2026-12-01T07:00:00-03:00");
+const ONE_DAY = 24 * 60 * 60 * 1000;
 
 const catalog = {
   muscles: [{ code: "chest", label: "Peitoral", group: "Peito" }],
@@ -64,6 +67,7 @@ function fakeStorage(): KeyValueStorage & { data: Map<string, string> } {
 
 function onlineApi(names: string[] = ["Supino reto"]) {
   return mockApi({
+    "GET /me": { body: GUI },
     "GET /exercises/filters": { body: catalog },
     "GET /exercises?page=1&limit=100": {
       body: { items: names.map((name, i) => exercise(i + 1, name)), page: 1, limit: 100, total: names.length },
@@ -248,6 +252,75 @@ describe("loadExerciseLibrary e loadRoutines", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  test("com cópia no celular, entrega a cópia na hora e depois a versão da API", async () => {
+    const storage = fakeStorage();
+    storage.data.set("chave", JSON.stringify({ version: 1, savedAt: MONDAY.toISOString(), data: ["antigo"] }));
+    const isList = (data: unknown): data is string[] => Array.isArray(data);
+    let answer!: (value: string[]) => void;
+    const slowApi = () => new Promise<string[]>((resolve) => { answer = resolve; });
+    const onCached = jest.fn();
+
+    const loading = withOfflineCache(storage, "chave", slowApi, isList, () => TUESDAY, undefined, { onCached });
+
+    // A API ainda não respondeu (Render acordando), mas a cópia já chegou na tela.
+    await waitFor(() =>
+      expect(onCached).toHaveBeenCalledWith({ data: ["antigo"], savedAt: MONDAY.toISOString(), fromCache: true }),
+    );
+    answer(["novo"]);
+    expect(await loading).toEqual({ data: ["novo"], savedAt: TUESDAY.toISOString(), fromCache: false });
+    expect(onCached).toHaveBeenCalledTimes(1);
+  });
+
+  test("se a API responde antes de ler a cópia, a cópia não aparece", async () => {
+    const storage = fakeStorage();
+    storage.data.set("chave", JSON.stringify({ version: 1, savedAt: MONDAY.toISOString(), data: ["antigo"] }));
+    const isList = (data: unknown): data is string[] => Array.isArray(data);
+    const onCached = jest.fn();
+
+    await withOfflineCache(storage, "chave", async () => ["novo"], isList, () => TUESDAY, undefined, { onCached });
+
+    expect(onCached).not.toHaveBeenCalled();
+  });
+
+  test("com cópia recente da biblioteca, não chama a API", async () => {
+    const storage = fakeStorage();
+    onlineApi(["Supino reto"]);
+    await loadExerciseLibrary(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    jest.restoreAllMocks();
+
+    const fetch = mockApiOffline();
+    const twelveHoursLater = new Date(MONDAY.getTime() + 12 * 60 * 60 * 1000);
+    const result = await loadExerciseLibrary(GUI.id, TOKEN, signal(), {
+      storage, now: () => twelveHoursLater, maxAgeMs: ONE_DAY,
+    });
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ savedAt: MONDAY.toISOString(), fromCache: true, recent: true });
+    expect(result.data.map((item) => item.name)).toEqual(["Supino reto"]);
+  });
+
+  test("com cópia velha da biblioteca, busca de novo na API", async () => {
+    const storage = fakeStorage();
+    onlineApi(["Supino reto"]);
+    await loadExerciseLibrary(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    jest.restoreAllMocks();
+
+    onlineApi(["Supino reto", "Remada curvada"]);
+    const result = await loadExerciseLibrary(GUI.id, TOKEN, signal(), {
+      storage, now: () => TUESDAY, maxAgeMs: ONE_DAY,
+    });
+
+    expect(result).toMatchObject({ savedAt: TUESDAY.toISOString(), fromCache: false });
+    expect(result.data).toHaveLength(2);
+  });
+
+  test("rotina com exercício fora da biblioteca pede a biblioteca de novo", () => {
+    const names = [{ id: "1", name: "Supino reto" }] as Exercise[];
+    expect(hasUnknownExercises(names, library)).toBe(false);
+    const newRoutine = { ...routine, exercises: [{ exercise_id: 99, rest_seconds: 60, sets: [] }] };
+    expect(hasUnknownExercises(names, { folders: [], routines: [newRoutine] })).toBe(true);
+  });
+
   test("não conseguir gravar o cache não estraga os dados que chegaram", async () => {
     const storage = fakeStorage();
     storage.setItemAsync = () => Promise.reject(new Error("disco cheio"));
@@ -357,6 +430,114 @@ describe("useWorkoutStartData", () => {
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current).toMatchObject({ exercises: { fromCache: true }, routines: null });
+  });
+
+  test("com rotinas no celular, mostra a cópia na hora, sem esperar a API acordar", async () => {
+    const storage = fakeStorage();
+    onlineApi();
+    await loadRoutines(GUI.id, TOKEN, signal(), { storage, now: () => MONDAY });
+    jest.restoreAllMocks();
+    await saveSession({ token: TOKEN, user: GUI });
+
+    mockApi({
+      "GET /me": { body: GUI },
+      "GET /exercises/filters": hangingRoute,
+      "GET /routine-folders": hangingRoute,
+    });
+    const { result, unmount } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current).toMatchObject({
+      routines: { data: library, fromCache: true },
+      refreshing: true,
+      exercises: null,
+      loadingExercises: true,
+    });
+    await unmount();
+  });
+
+  test("as rotinas chegam sem esperar a biblioteca inteira", async () => {
+    const storage = fakeStorage();
+    await saveSession({ token: TOKEN, user: GUI });
+    mockApi({
+      "GET /me": { body: GUI },
+      // A biblioteca não responde (9 páginas com a API acordando).
+      "GET /exercises/filters": hangingRoute,
+      "GET /routine-folders": { body: [folder] },
+      "GET /routines": { body: [{ id: 7, name: "Treino A", folder_id: null, position: 0 }] },
+      "GET /routines?folder_id=3": { body: [{ id: 8, name: "Treino B", folder_id: 3, position: 0 }] },
+      "GET /routines/7": { body: routine },
+      "GET /routines/8": { body: routineInFolder },
+    });
+
+    const { result, unmount } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current).toMatchObject({
+      routines: { data: library, fromCache: false },
+      refreshing: false,
+      loadingExercises: true,
+    });
+    await unmount();
+  });
+
+  test("com a biblioteca recente no celular, não baixa as páginas de novo", async () => {
+    const storage = fakeStorage();
+    onlineApi();
+    await loadExerciseLibrary(GUI.id, TOKEN, signal(), { storage, now: () => new Date() });
+    jest.restoreAllMocks();
+    await saveSession({ token: TOKEN, user: GUI });
+
+    const fetch = mockApi({
+      "GET /me": { body: GUI },
+      "GET /routine-folders": { body: [] },
+      "GET /routines": { body: [{ id: 7, name: "Treino A", folder_id: null, position: 0 }] },
+      "GET /routines/7": { body: routine },
+    });
+    const { result } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
+
+    await waitFor(() => expect(result.current).toMatchObject({ status: "ready", loadingExercises: false }));
+    expect(result.current).toMatchObject({ exercises: { fromCache: true, recent: true } });
+    const paths = fetch.mock.calls.map(([input]) => String(input));
+    expect(paths.some((path) => path.includes("/exercises"))).toBe(false);
+  });
+
+  test("biblioteca recente sem um exercício da rotina é baixada de novo", async () => {
+    const storage = fakeStorage();
+    onlineApi(["Supino reto"]);
+    await loadExerciseLibrary(GUI.id, TOKEN, signal(), { storage, now: () => new Date() });
+    jest.restoreAllMocks();
+    await saveSession({ token: TOKEN, user: GUI });
+
+    // O Treino A usa o exercício 2, criado depois da cópia (um exercício próprio novo).
+    const withNewExercise = { ...routine, exercises: [{ exercise_id: 2, rest_seconds: 90, sets: [] }] };
+    mockApi({
+      "GET /me": { body: GUI },
+      "GET /routine-folders": { body: [] },
+      "GET /routines": { body: [{ id: 7, name: "Treino A", folder_id: null, position: 0 }] },
+      "GET /routines/7": { body: withNewExercise },
+      "GET /exercises/filters": { body: catalog },
+      "GET /exercises?page=1&limit=100": {
+        body: { items: [exercise(1, "Supino reto"), exercise(2, "Meu agachamento")], page: 1, limit: 100, total: 2 },
+      },
+    });
+    const { result } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
+
+    await waitFor(() => expect(result.current).toMatchObject({ exercises: { fromCache: false } }));
+    if (result.current.status !== "ready") throw new Error("esperava ready");
+    expect(result.current.exercises?.data.map((item) => item.name)).toEqual(["Supino reto", "Meu agachamento"]);
+  });
+
+  test("'Atualizar rotinas' mantém a lista na tela enquanto busca de novo", async () => {
+    const storage = fakeStorage();
+    await saveSession({ token: TOKEN, user: GUI });
+    onlineApi();
+    const { result } = await renderHook(() => useWorkoutStartData({ storage }), { wrapper });
+    await waitFor(() => expect(result.current).toMatchObject({ status: "ready", loadingExercises: false }));
+
+    await act(() => result.current.retry());
+
+    expect(result.current).toMatchObject({ status: "ready", routines: { data: library } });
   });
 
   test("sem login, não busca nada", async () => {

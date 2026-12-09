@@ -10,6 +10,7 @@ import { useTheme } from "@/theme";
 
 import { barFraction, formatSets, sortWeeksNewestFirst, weekLabel, type WeekSets } from "./format";
 import { Text } from "@/components/text";
+import { LoadingText } from "@/components/loading-text";
 
 export function WeeklySets() {
   return (
@@ -36,7 +37,7 @@ function AccountStats({ token }: { token: string }) {
   return (
     <RoutinePage>
       <ScreenHeader title="Séries por grupo" subtitle="Músculo principal vale 1 série; o secundário, meia." />
-      {weeks === undefined ? <RoutineText>Carregando estatísticas…</RoutineText> : null}
+      {weeks === undefined ? <LoadingText>Carregando estatísticas…</LoadingText> : null}
       {weeks === null ? (
         <>
           <RoutineText alert>Não foi possível carregar as estatísticas.</RoutineText>
