@@ -16,6 +16,7 @@
     "apps/mobile": {
       "component": "mobile",
       "release-type": "node",
+      "release-as": "1.0.0",
       "extra-files": [
         {
           "type": "json",
