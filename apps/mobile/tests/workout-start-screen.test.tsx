@@ -6,6 +6,7 @@ import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
 import { PreferencesProvider } from "@/preferences/preferences-context";
 import { FontsReadyContext } from "@/theme";
+import { WAKING_MESSAGE } from "@/api/waking";
 import { ROUTINE_NAMES_TIMEOUT_MS } from "@/workouts/offline-cache";
 import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
@@ -680,6 +681,40 @@ describe("API acordando (#201)", () => {
       await fireEvent.press(start);
       await act(async () => { jest.advanceTimersByTime(ROUTINE_NAMES_TIMEOUT_MS); });
       expect(await screen.findByText("Exercício #10")).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("sem cópia no celular, espera a API acordar em vez de mostrar erro", async () => {
+    jest.useFakeTimers();
+    try {
+      // O servidor acorda aos 25 s; depois disso responde na hora.
+      const wakeAt = Date.now() + 25_000;
+      const late = (body: unknown) => (init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+        const timer = setTimeout(() => resolve(Response.json(body)), Math.max(0, wakeAt - Date.now()));
+        init?.signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(new DOMException("A requisição foi cancelada.", "AbortError"));
+        });
+      });
+      mockApi({
+        "GET /exercises/filters": hangingRoute,
+        "GET /routine-folders": late([folder]),
+        "GET /routines": late([]),
+        "GET /routines?folder_id=3": late([routine]),
+        "GET /routines/7": late({ ...routine, exercises: [] }),
+      });
+      await render(<WorkoutScreen />);
+
+      // Passa do prazo antigo de 15 s: a tela continua esperando, com o aviso.
+      await act(async () => { await jest.advanceTimersByTimeAsync(16_000); });
+      expect(screen.getByText(WAKING_MESSAGE)).toBeOnTheScreen();
+      expect(screen.queryByText("Não foi possível carregar as rotinas.")).toBeNull();
+
+      await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+      expect(screen.getByRole("button", { name: "Começar Treino A" })).toBeOnTheScreen();
+      expect(screen.queryByText("Não foi possível carregar as rotinas.")).toBeNull();
     } finally {
       jest.useRealTimers();
     }
