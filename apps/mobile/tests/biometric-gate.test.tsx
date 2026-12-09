@@ -95,3 +95,26 @@ test("pede novamente após cinco minutos em segundo plano", async () => {
   expect(await screen.findByText("RepSquad bloqueado")).toBeTruthy();
   await waitFor(() => expect(native.confirmBiometrics).toHaveBeenCalledTimes(2));
 });
+
+test("sessão restaurada bloqueia se o cofre falhar, mas um novo login libera as abas", async () => {
+  native.readBiometricPreference.mockRejectedValue(new Error("Cofre indisponível"));
+  native.confirmBiometrics.mockResolvedValue(false);
+  const restored = useAuth();
+  const view = await renderGate();
+
+  await screen.findByText("RepSquad bloqueado");
+  expect(screen.queryByText("Abas")).toBeNull();
+  await screen.findByRole("alert");
+  await fireEvent.press(screen.getByText("Sair da conta"));
+  expect(signOut).toHaveBeenCalledTimes(1);
+
+  jest.mocked(useAuth).mockReturnValue({ ...restored, user: null, token: null });
+  await view.rerender(<BiometricGate><Text>Login</Text></BiometricGate>);
+  expect(screen.getByText("Login")).toBeOnTheScreen();
+
+  jest.mocked(useAuth).mockReturnValue({ ...restored, freshAuthentication: true });
+  await view.rerender(<BiometricGate><Text>Abas</Text></BiometricGate>);
+  expect(await screen.findByText("Abas")).toBeOnTheScreen();
+  expect(screen.queryByText("RepSquad bloqueado")).toBeNull();
+  expect(native.confirmBiometrics).toHaveBeenCalledTimes(1);
+});

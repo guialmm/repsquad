@@ -1,4 +1,4 @@
-# 0027. Desbloqueio local por biometria
+# 0026. Desbloqueio local por biometria
 
 - **Data:** 2026-12-08
 - **Status:** proposto
@@ -15,7 +15,9 @@ Usar [expo-local-authentication](https://docs.expo.dev/versions/v58.0.0/sdk/loca
 para desbloquear a interface com a biometria do sistema. A preferência começa desligada,
 fica no SecureStore por conta e é apagada ao sair. Com a opção ativa, o app pede biometria
 ao abrir e depois de cinco minutos em segundo plano. Se a checagem falhar ou for cancelada,
-a pessoa pode tentar novamente ou sair para entrar com a senha.
+a pessoa pode tentar novamente ou sair para entrar com a senha. Se o cofre falhar ao
+ler a preferência, a sessão restaurada permanece bloqueada, mas um novo login com
+senha libera o acesso.
 
 No iPhone com Face ID, a opção fica oculta no Expo Go. O Face ID pode ser usado num
 build nativo com a mensagem de permissão configurada.

@@ -24,14 +24,19 @@ type Preference = {
 const BiometricPreference = createContext<Preference | null>(null);
 
 export function BiometricGate({ children }: { children: ReactNode }) {
-  const { user, isLoading, signOut } = useAuth();
+  const { user, isLoading, signOut, freshAuthentication = false } = useAuth();
   if (isLoading) return <BrandLoading />;
   if (!user) return children;
-  return <AccountGate key={user.id} userId={user.id} signOut={signOut}>{children}</AccountGate>;
+  return (
+    <AccountGate key={user.id} userId={user.id} signOut={signOut} freshAuthentication={freshAuthentication}>
+      {children}
+    </AccountGate>
+  );
 }
 
-function AccountGate({ userId, signOut, children }: {
+function AccountGate({ userId, signOut, freshAuthentication, children }: {
   userId: number;
+  freshAuthentication: boolean;
   signOut: () => Promise<void>;
   children: ReactNode;
 }) {
@@ -67,15 +72,16 @@ function AccountGate({ userId, signOut, children }: {
         if (!active) return;
         const canUse = support.status === "fulfilled" && support.value;
         // Falha no cofre não libera uma sessão cuja preferência não pôde ser lida.
-        const mustLock = saved.status === "rejected" || saved.value;
+        const biometricEnabled = saved.status === "rejected" || saved.value;
+        const mustLock = biometricEnabled && !freshAuthentication;
         setAvailable(canUse);
-        setEnabled(mustLock);
+        setEnabled(biometricEnabled);
         setLocked(mustLock);
         setEntered(!mustLock);
       },
     );
     return () => { active = false; };
-  }, [userId]);
+  }, [freshAuthentication, userId]);
 
   useEffect(() => {
     if (!enabled) return;
