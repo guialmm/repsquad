@@ -17,7 +17,9 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.USE_BIOMETRIC"],
+      "permissions": [
+        "android.permission.USE_BIOMETRIC"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -38,7 +40,9 @@
       "expo-secure-store",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "Permitir que o RepSquad use o Face ID para desbloquear o app." }
+        {
+          "faceIDPermission": "Permitir que o RepSquad use o Face ID para desbloquear o app."
+        }
       ],
       "expo-image",
       "expo-sqlite"
