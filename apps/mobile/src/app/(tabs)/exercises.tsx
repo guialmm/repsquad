@@ -12,6 +12,7 @@ import { countLabel } from "@/format";
 import { useExerciseLibrary } from "@/exercises/use-exercise-library";
 import { useTheme } from "@/theme";
 import { Text } from "@/components/text";
+import { WakingIndicator } from "@/components/waking-indicator";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -157,7 +158,7 @@ export default function ExercisesScreen() {
           </View>
         ) : undefined}
         ListEmptyComponent={library.loading ? (
-          <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando exercícios" />
+          <WakingIndicator label="Carregando exercícios" />
         ) : (
           <View style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}>
             <Ionicons name="barbell-outline" size={32} color={colors.textMuted} />

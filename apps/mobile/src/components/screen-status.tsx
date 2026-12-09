@@ -1,12 +1,14 @@
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { useTheme } from "@/theme";
 import { Text } from "@/components/text";
+import { WakingIndicator } from "@/components/waking-indicator";
 
 /**
  * Tela inteira de "carregando" ou de aviso, com "Tentar novamente" opcional.
  *
- * Sem `message`, mostra o indicador de carregamento (`loadingLabel` é o que o leitor de tela fala).
+ * Sem `message`, mostra o indicador de carregamento (`loadingLabel` é o que o leitor de tela fala)
+ * e, se demorar, o aviso de servidor acordando.
  */
 export function ScreenStatus({ message, retry, loadingLabel }: {
   message?: string;
@@ -24,7 +26,7 @@ export function ScreenStatus({ message, retry, loadingLabel }: {
           {message}
         </Text>
       ) : (
-        <ActivityIndicator accessibilityLabel={loadingLabel} color={colors.primary} />
+        <WakingIndicator label={loadingLabel} />
       )}
       {retry && (
         <Pressable accessibilityRole="button" onPress={retry} style={{ padding: spacing.sm }}>
