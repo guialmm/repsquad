@@ -4,6 +4,7 @@ import {
   ApiRequestError,
   getCurrentUser,
   login,
+  refreshToken,
   register,
   requestJson,
   setAuthToken,
@@ -50,6 +51,17 @@ test("valida a sessão salva em /me com o token explícito", async () => {
   setAuthToken("token-distinto");
 
   await expect(getCurrentUser("token-salvo")).resolves.toEqual(user);
+
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(new Headers(api.mock.calls[0][1]?.headers).get("Authorization")).toBe("Bearer token-salvo");
+});
+
+test("renova o login em /auth/refresh com o token explícito", async () => {
+  const renewed = { access_token: "token-novo", token_type: "bearer", user };
+  const api = mockApi({ "POST /auth/refresh": { body: renewed } });
+  setAuthToken("token-distinto");
+
+  await expect(refreshToken("token-salvo")).resolves.toEqual(renewed);
 
   expect(api).toHaveBeenCalledTimes(1);
   expect(new Headers(api.mock.calls[0][1]?.headers).get("Authorization")).toBe("Bearer token-salvo");

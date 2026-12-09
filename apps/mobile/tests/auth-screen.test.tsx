@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
-import { Text } from "react-native";
+import { Pressable, Text } from "react-native";
 
 import LoginScreen from "@/app/(auth)/login";
 import RegisterScreen from "@/app/(auth)/register";
 import { useAuth } from "@/auth/auth-context";
+import { readBiometricPreference, saveBiometricPreference } from "@/auth/biometrics";
 import { loadSession, saveSession } from "@/auth/storage";
 
+import { daysFromNow, fakeJwt } from "./helpers/jwt";
 import { mockApi, mockApiOffline } from "./helpers/mock-api";
 import { renderScreen } from "./helpers/render-screen";
 
@@ -54,6 +56,117 @@ test.each([
 
   expect(await screen.findByText(person.name)).toBeOnTheScreen();
   expect(await loadSession()).toEqual(saved);
+});
+
+describe("renovação do login ao abrir o app (#203)", () => {
+  const expiring = { token: fakeJwt(daysFromNow(3)), user: person };
+  const renewed = fakeJwt(daysFromNow(30));
+
+  test("troca o token que vence em menos de 7 dias e guarda o novo", async () => {
+    await saveSession(expiring);
+    const api = mockApi({
+      ...health,
+      "GET /me": { body: person },
+      "POST /auth/refresh": { body: { access_token: renewed, token_type: "bearer", user: person } },
+    });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText(person.name)).toBeOnTheScreen();
+    expect(await loadSession()).toEqual({ token: renewed, user: person });
+    const refresh = api.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(new Headers(refresh?.[1]?.headers).get("Authorization")).toBe(`Bearer ${expiring.token}`);
+  });
+
+  function slowRefresh() {
+    let answer: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => { answer = resolve; });
+    const respond = () => answer(new Response(
+      JSON.stringify({ access_token: renewed, token_type: "bearer", user: person }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ));
+    return { route: () => pending, respond };
+  }
+
+  test("abre o app logo depois do /me, sem esperar a renovação terminar", async () => {
+    await saveSession(expiring);
+    const refresh = slowRefresh();
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": refresh.route });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText(person.name)).toBeOnTheScreen();
+    expect(await loadSession()).toEqual(expiring);
+
+    await act(async () => refresh.respond());
+    expect(await loadSession()).toEqual({ token: renewed, user: person });
+  });
+
+  test("sair durante a renovação não traz a sessão de volta", async () => {
+    await saveSession(expiring);
+    const refresh = slowRefresh();
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": refresh.route });
+
+    function SignOutView() {
+      const { isLoading, token, signOut } = useAuth();
+      if (isLoading) return null;
+      if (!token) return <Text>Saiu</Text>;
+      return <Pressable accessibilityRole="button" onPress={() => void signOut()}><Text>Sair</Text></Pressable>;
+    }
+    await renderScreen(<SignOutView />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Sair" }));
+    expect(await screen.findByText("Saiu")).toBeOnTheScreen();
+
+    await act(async () => refresh.respond());
+
+    expect(screen.getByText("Saiu")).toBeOnTheScreen();
+    expect(await loadSession()).toBeNull();
+  });
+
+  test("não renova quando o token ainda tem prazo folgado", async () => {
+    const comfortable = { token: fakeJwt(daysFromNow(20)), user: person };
+    await saveSession(comfortable);
+    mockApi({ ...health, "GET /me": { body: person } });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText(person.name)).toBeOnTheScreen();
+    expect(await loadSession()).toEqual(comfortable);
+  });
+
+  test.each([
+    ["sem internet", async () => { throw new TypeError("Network request failed"); }],
+    ["quando a API devolve 500", { status: 500 }],
+  ])("mantém o token antigo %s e tenta de novo na próxima abertura", async (_scenario, refresh) => {
+    await saveSession(expiring);
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": refresh });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText(person.name)).toBeOnTheScreen();
+    expect(await loadSession()).toEqual(expiring);
+  });
+
+  test("um 401 na renovação remove a sessão e mostra a tela de login", async () => {
+    await saveSession(expiring);
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": { status: 401 } });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText("Entrar na sua conta")).toBeOnTheScreen();
+    expect(await loadSession()).toBeNull();
+  });
+
+  test("um 401 na renovação também desliga a biometria da conta", async () => {
+    await saveSession(expiring);
+    await saveBiometricPreference(person.id, true);
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": { status: 401 } });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText("Entrar na sua conta")).toBeOnTheScreen();
+    expect(await readBiometricPreference(person.id)).toBe(false);
+  });
 });
 
 test("descarta as chaves de demonstração e mostra a tela de login", async () => {
