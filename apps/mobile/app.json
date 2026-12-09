@@ -41,6 +41,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "82b549a3-aaae-4399-a4bf-9575478f484a"
+      }
+    },
+    "owner": "guialmm"
   }
 }
