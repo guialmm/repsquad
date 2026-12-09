@@ -42,7 +42,9 @@ def test_custom_exercise_is_visible_only_to_owner(auth_client, client, db, user)
     query = {"q": "elevacao", "limit": 1}
     owner_page = auth_client.get(URL, params=query).json()
     assert owner_page["total"] == 2
-    assert auth_client.get(URL, params=query | {"page": 2}).json()["items"] == [custom]
+    assert owner_page["items"] == [custom]
+    next_page = auth_client.get(URL, params=query | {"page": 2}).json()
+    assert [item["id"] for item in next_page["items"]] == [public.id]
     for headers in ({}, other_headers):
         page = client.get(URL, params=query, headers=headers).json()
         assert page["total"] == 1

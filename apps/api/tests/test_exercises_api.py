@@ -105,6 +105,19 @@ def test_portuguese_names_come_first_across_pages(client, db, q):
         assert names(client.get("/exercises", params={**params, "page": page})) == [name]
 
 
+def test_custom_exercise_sorts_with_translations_for_its_owner(auth_client, client, db, user):
+    make_exercise(db, name="Alternating Leg Press")
+    make_exercise(db, name="Leg Press", name_pt="Leg press 45°")
+    make_exercise(db, name="Rosca do Gui", source_id=None, owner_id=user.id)
+
+    assert names(auth_client.get("/exercises")) == [
+        "Leg press 45°",
+        "Rosca do Gui",
+        "Alternating Leg Press",
+    ]
+    assert names(client.get("/exercises")) == ["Leg press 45°", "Alternating Leg Press"]
+
+
 @pytest.mark.parametrize(
     ("source_id", "original", "query", "expected"),
     [
