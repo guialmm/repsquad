@@ -22,8 +22,12 @@ export async function getRoutineLists(token: string, signal: AbortSignal): Promi
   return [...filed, { folder: null, routines }];
 }
 
+export function getRoutineData(id: number, token: string, signal: AbortSignal) {
+  return request<Routine>(`/routines/${id}`, token, signal);
+}
+
 export async function getRoutine(id: number, token: string, signal: AbortSignal) {
-  const routine = await request<Routine>(`/routines/${id}`, token, signal);
+  const routine = await getRoutineData(id, token, signal);
   const ids = [...new Set(routine.exercises.map((entry) => entry.exercise_id))];
   const results = await Promise.allSettled(
     ids.map((exerciseId) => request<ExerciseSummary>(`/exercises/${exerciseId}`, token, signal)),

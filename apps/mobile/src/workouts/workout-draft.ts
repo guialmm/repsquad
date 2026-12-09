@@ -1,7 +1,9 @@
 import type { components } from "@/api/schema";
 import type { Exercise } from "@/exercises/types";
+import type { RoutineInput } from "@/routines/api";
 
 import type { ExerciseName, Routine } from "./offline-cache";
+import { routineSignature } from "./routine-signature";
 
 type WorkoutInput = components["schemas"]["WorkoutInput"];
 type PlannedExercise = Omit<components["schemas"]["WorkoutExerciseInput-Input"], "sets"> & {
@@ -12,6 +14,7 @@ type PlannedExercise = Omit<components["schemas"]["WorkoutExerciseInput-Input"],
 
 export type WorkoutDraft = Pick<WorkoutInput, "client_id" | "name" | "start_time"> & {
   routine_id: number | null;
+  routine_signature?: string;
   finalized_at?: string;
   exercises: PlannedExercise[];
 };
@@ -26,6 +29,7 @@ export function buildWorkoutDraft(
   return {
     client_id: clientId,
     routine_id: routine?.id ?? null,
+    ...(routine ? { routine_signature: routineSignature(routine.exercises) } : {}),
     name: routine?.name ?? "Treino livre",
     start_time: startedAt.toISOString(),
     exercises: routine?.exercises.map(({ exercise_id, superset_id, rest_seconds, sets = [] }) => ({
@@ -73,6 +77,15 @@ export function pickWorkoutExercise(draft: WorkoutDraft, picked: Exercise, posit
     ...draft,
     exercises: [...exercises.slice(0, position), ...keep, replacement, ...exercises.slice(position + 1)],
   };
+}
+
+export function routineExercisesFromDraft(draft: WorkoutDraft): NonNullable<RoutineInput["exercises"]> {
+  return draft.exercises.map(({ exercise_id, rest_seconds, superset_id, sets }) => ({
+    exercise_id,
+    rest_seconds,
+    superset_id,
+    sets: sets.map(({ set_type, reps, weight_kg, rpe }) => ({ set_type, reps, weight_kg, rpe })),
+  }));
 }
 
 export function workoutToSend(draft: WorkoutDraft, endTime: string): WorkoutInput {

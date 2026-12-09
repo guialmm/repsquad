@@ -21,8 +21,9 @@ import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload, type Worko
 import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
 import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
+import { RoutineUpdatePrompt } from "./routine-update-prompt";
 import { useWorkoutStartData } from "./use-workout-start-data";
-import { buildWorkoutDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
+import { buildWorkoutDraft, routineExercisesFromDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
 
 export function WorkoutStartScreen() {
   const { user, token, isLoading } = useAuth();
@@ -159,6 +160,10 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
             {confirmed ? <ConfirmedRecords draft={finished} records={confirmed.records} />
               : !rejected.some((item) => item.clientId === finished.client_id) &&
                 <RoutineText>Treino salvo na fila de envio.</RoutineText>}
+            {finished.routine_id !== null && finished.exercises.some(({ sets }) => sets.some(({ completed }) => completed)) && (
+              <RoutineUpdatePrompt key={token} id={finished.routine_id} token={token} original={finished.routine_signature}
+                exercises={routineExercisesFromDraft(finished)} />
+            )}
             <RoutineButton label="Voltar para treinos" onPress={() => setFinished(undefined)} />
           </>
         )}
