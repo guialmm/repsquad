@@ -71,10 +71,18 @@ Criar conta e cadastrar e-mails é sempre feito pela própria pessoa, nunca por 
   produção a cada 60 minutos, com tempo limite de 60 s (o maior do plano grátis)
 - [x] Aviso testado em 02/12/2026: com a URL trocada para `/nao-existe`, o monitor marcou
   "Down" e abriu um incidente; de volta no `/ready`, voltou para "Up"
-- [ ] Hoje o aviso vai só para o e-mail do Pedro, dono da conta: no plano grátis, avisar
-  outras pessoas exige convidá-las para o time da conta, recurso dos planos pagos. Para o
-  resto do time receber, o Pedro encaminha os e-mails do UptimeRobot (por exemplo, com um
-  filtro do Gmail, como o dos alertas do Sentry)
+- [x] O aviso chega ao time pelo grupo `repsquad-alertas@googlegroups.com` (#57). No plano
+  grátis, o UptimeRobot só avisa o e-mail do dono da conta (o Pedro): avisar outras
+  pessoas exige convidá-las para o time da conta, recurso dos planos pagos. Por isso o
+  Gmail do Pedro tem um filtro com **De:** `alert@uptimerobot.com` e **Assunto:**
+  `repsquad-api` que **encaminha para** o grupo. Só os avisos de queda e volta dos
+  monitores são encaminhados; e-mails da conta (recuperação de senha, novidades) vêm de
+  outros remetentes ou não têm o nome do monitor no assunto, e ficam só com o Pedro
+- O grupo foi criado pelo Pedro no Google Groups, com "Quem pode postar" em "Qualquer
+  pessoa na Web": o encaminhamento mantém o remetente original, e com "só participantes"
+  os avisos seriam barrados. É o mesmo grupo dos alertas do Sentry (passo 8 abaixo).
+  Quem entra no time precisa ser adicionado ao grupo (**Participantes → Adicionar
+  participantes**, feito pelo Pedro)
 
 # Erros da API e do app (Sentry)
 
