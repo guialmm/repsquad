@@ -24,6 +24,7 @@ import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
 import { RoutineUpdatePrompt } from "./routine-update-prompt";
 import { useWorkoutStartData } from "./use-workout-start-data";
 import { buildWorkoutDraft, routineExercisesFromDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
+import { LoadingText } from "@/components/loading-text";
 
 export function WorkoutStartScreen() {
   const { user, token, isLoading } = useAuth();
@@ -31,7 +32,7 @@ export function WorkoutStartScreen() {
   return (
     <RoutinePage>
       <ScreenHeader title="Treino" />
-      <RoutineText>{isLoading ? "Carregando…" : "Entre na sua conta para começar."}</RoutineText>
+      {isLoading ? <LoadingText>Carregando…</LoadingText> : <RoutineText>Entre na sua conta para começar.</RoutineText>}
     </RoutinePage>
   );
 }
@@ -318,7 +319,7 @@ function StartChoices({ busy, onStart }: {
           <RoutineButton label="Atualizar rotinas" quiet compact onPress={data.retry} disabled={busy} />
         )}
       </View>
-      {loading ? <RoutineText>Carregando rotinas…</RoutineText> : (
+      {loading ? <LoadingText>Carregando rotinas…</LoadingText> : (
         <>
           {!routines && <RoutineText alert>Não foi possível carregar as rotinas.</RoutineText>}
           {routines?.fromCache && !ready?.refreshing && (

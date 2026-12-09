@@ -13,6 +13,7 @@ import { getGroup, getGroupWeek, leaveGroup, type Group, type GroupWeek } from "
 import { GroupRanking } from "./ranking";
 import { goalProgress, streakText, weekRange, workoutsText } from "./week";
 import { Text } from "@/components/text";
+import { LoadingText } from "@/components/loading-text";
 
 type Loaded = { group: Group; week: GroupWeek };
 
@@ -66,7 +67,7 @@ function AccountGroup({ id, token }: { id: number; token: string }) {
     }
   }
 
-  if (data === undefined) return <RoutinePage><RoutineText>Carregando grupo…</RoutineText></RoutinePage>;
+  if (data === undefined) return <RoutinePage><LoadingText>Carregando grupo…</LoadingText></RoutinePage>;
   if (data === "missing") {
     return (
       <RoutinePage>

@@ -1,5 +1,5 @@
 /** O próprio mock da API: respostas sem corpo e rotas que o teste esqueceu de combinar. */
-import { screen } from "@testing-library/react-native";
+import { screen, waitFor } from "@testing-library/react-native";
 
 import { API_URL } from "@/api/client";
 import ProfileScreen from "@/app/(tabs)/profile";
@@ -21,8 +21,10 @@ test("uma rota não combinada é anotada, mesmo que a tela engula o erro", async
 
   await renderScreen(<ProfileScreen />);
 
-  // A tela trata o erro e mostra "sem conexão": olhando só a tela, o teste passaria.
-  expect(await screen.findByText("API: sem conexão")).toBeOnTheScreen();
+  // A tela trata o erro (fica em "verificando" e tenta de novo): olhando só a tela, o
+  // teste passaria.
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.getByText("API: verificando")).toBeOnTheScreen();
   // Mas a chamada esquecida fica anotada, e o afterEach de tests/setup.ts reprova o teste.
   // Aqui a gente retira a anotação de propósito, só para provar que ela existe.
   expect(takeUnmatchedRequests()).toEqual(["GET /health"]);
