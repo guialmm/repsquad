@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import event
 
 from app.exercises.catalog import IMAGE_BASE_URL
+from app.seed.exercises import TRANSLATIONS_CSV, load_translations
 from tests.factories import make_exercise
 
 
@@ -87,6 +88,51 @@ def test_search_by_name_alias_and_without_accent(client, library, q, expected):
 def test_search_without_results(client, library):
     body = client.get("/exercises", params={"q": "levantamento terra"}).json()
     assert body == {"items": [], "total": 0, "page": 1, "limit": 20}
+
+
+@pytest.mark.parametrize("q", [None, "leg"])
+def test_portuguese_names_come_first_across_pages(client, db, q):
+    make_exercise(db, name="Alternating Leg Press")
+    make_exercise(db, name="Leg Extensions", name_pt="Cadeira extensora")
+    make_exercise(db, name="Leg Press", name_pt="Leg press 45°")
+    params = {"limit": 1}
+    if q is not None:
+        params["q"] = q
+
+    for page, name in enumerate(
+        ("Cadeira extensora", "Leg press 45°", "Alternating Leg Press"), start=1
+    ):
+        assert names(client.get("/exercises", params={**params, "page": page})) == [name]
+
+
+def test_custom_exercise_sorts_with_translations_for_its_owner(auth_client, client, db, user):
+    make_exercise(db, name="Alternating Leg Press")
+    make_exercise(db, name="Leg Press", name_pt="Leg press 45°")
+    make_exercise(db, name="Rosca do Gui", source_id=None, owner_id=user.id)
+
+    assert names(auth_client.get("/exercises")) == [
+        "Leg press 45°",
+        "Rosca do Gui",
+        "Alternating Leg Press",
+    ]
+    assert names(client.get("/exercises")) == ["Leg press 45°", "Alternating Leg Press"]
+
+
+@pytest.mark.parametrize(
+    ("source_id", "original", "query", "expected"),
+    [
+        ("Leg_Extensions", "Leg Extensions", "cadeira extensora", "Cadeira extensora"),
+        ("Leg_Press", "Leg Press", "leg press", "Leg press 45°"),
+        ("Leg_Press", "Leg Press", "leg press inclinado", "Leg press 45°"),
+    ],
+)
+def test_search_uses_portuguese_catalog_names_and_aliases(
+    client, db, source_id, original, query, expected
+):
+    translation = load_translations(TRANSLATIONS_CSV)[source_id]
+    make_exercise(db, name=original, name_pt=translation.name_pt, aliases=translation.aliases)
+
+    assert names(client.get("/exercises", params={"q": query})) == [expected]
 
 
 def test_search_treats_percent_as_text(client, library):
