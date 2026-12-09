@@ -1,0 +1,28 @@
+[
+  {
+    "id": "repsquad:agachamento-pendular",
+    "name": "Agachamento pendular",
+    "aliases": ["agachamento pêndulo", "pendulum squat"],
+    "category": "strength",
+    "equipment": "machine",
+    "force": "push",
+    "mechanic": "compound",
+    "primaryMuscles": ["quadriceps"],
+    "secondaryMuscles": ["glutes"],
+    "images": [],
+    "instructions": []
+  },
+  {
+    "id": "repsquad:agachamento-com-cinto",
+    "name": "Agachamento com cinto na máquina",
+    "aliases": ["agachamento com cinturão", "belt squat"],
+    "category": "strength",
+    "equipment": "machine",
+    "force": "push",
+    "mechanic": "compound",
+    "primaryMuscles": ["quadriceps"],
+    "secondaryMuscles": ["glutes", "hamstrings"],
+    "images": [],
+    "instructions": []
+  }
+]

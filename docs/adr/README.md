@@ -42,3 +42,4 @@ como é, sem precisar perguntar.
 | [0024](0024-renovar-o-login.md) | Renovar o login trocando o token por um novo | proposto |
 | [0025](0025-exclusao-definitiva-da-conta.md) | Exclusão definitiva da conta e dos dados associados | proposto |
 | [0026](0026-desbloqueio-local-por-biometria.md) | Desbloqueio local por biometria | proposto |
+| [0027](0027-catalogo-de-exercicios-repsquad.md) | Exercícios do RepSquad na biblioteca pública | proposto |

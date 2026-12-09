@@ -8,9 +8,9 @@ from app.models.mixins import TimestampMixin
 class Exercise(TimestampMixin, Base):
     """Exercício da biblioteca.
 
-    Os da base aberta free-exercise-db têm `source_id` (o `id` de lá); exercícios
-    personalizados terão `source_id` nulo e `owner_id` preenchido.
-    `name` é o nome original em inglês; o nome exibido vem de `translations`.
+    Os da biblioteca têm `source_id` (da base aberta ou do catálogo do RepSquad).
+    Exercícios personalizados têm `source_id` nulo e `owner_id` preenchido.
+    `name` é o nome original. O nome exibido em pt-BR vem de `translations`.
     """
 
     __tablename__ = "exercise"

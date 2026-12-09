@@ -6,6 +6,7 @@ Uso (dentro de apps/api, com o banco rodando e as migrações aplicadas):
 
 Rodar de novo é seguro: nada é duplicado, só o que mudou é atualizado.
 Os nomes em pt-BR e os sinônimos vêm de data/exercises_pt_br.csv, se o arquivo existir.
+O seed padrão também carrega o catálogo do RepSquad em data/exercises_repsquad.json.
 
 A base é baixada de um commit fixo (SOURCE_COMMIT), não da branch main dela, para o que
 o seed importa não mudar sozinho. data/free_exercise_db_ids.txt guarda os ids dessa
@@ -35,6 +36,7 @@ SOURCE_COMMIT = "f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5"  # yuhonas/free-exerc
 SOURCE_URL = f"https://raw.githubusercontent.com/yuhonas/free-exercise-db/{SOURCE_COMMIT}/dist/exercises.json"
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 TRANSLATIONS_CSV = DATA_DIR / "exercises_pt_br.csv"
+LOCAL_CATALOG = DATA_DIR / "exercises_repsquad.json"
 SOURCE_IDS = DATA_DIR / "free_exercise_db_ids.txt"
 _COMMIT_LINE = "# free-exercise-db commit "
 LOCALE = "pt-BR"
@@ -224,6 +226,16 @@ def main() -> None:
     translations = load_translations(translations_path) if translations_path.exists() else {}
     if not translations:
         print(f"Sem traduções ({translations_path} não encontrado): seguindo só com a base.")
+
+    if args.source == SOURCE_URL:
+        local_records = load_source(str(LOCAL_CATALOG))
+        records.extend(local_records)
+        translations.update(
+            {
+                record["id"]: Translation(record["name"], record["aliases"])
+                for record in local_records
+            }
+        )
 
     with SessionLocal() as session:
         result = seed_exercises(session, records, translations)
