@@ -153,29 +153,41 @@ export function hasUnknownExercises(library: readonly Exercise[], routines: Rout
 /** Nome de exercício: o que o rascunho do treino precisa da biblioteca. */
 export type ExerciseName = Pick<Exercise, "id" | "name">;
 
+/** Quanto o toque em "Começar rotina" espera pelos nomes que faltam (a API pode estar dormindo). */
+export const ROUTINE_NAMES_TIMEOUT_MS = 3_000;
+
 /**
  * A biblioteca para começar uma rotina: se a biblioteca ainda não chegou (ou não tem algum
- * exercício da rotina), busca só os nomes que faltam, um pedido por exercício. Se um pedido
- * falhar, o rascunho usa "Exercício #id", como antes.
+ * exercício da rotina), busca só os nomes que faltam, um pedido por exercício. Espera no
+ * máximo `timeoutMs`: o que não chegou (ou falhou) fica como "Exercício #id" no rascunho.
  */
 export async function withRoutineNames(
   routine: Routine,
   library: readonly ExerciseName[],
   token: string,
-  signal: AbortSignal,
+  timeoutMs = ROUTINE_NAMES_TIMEOUT_MS,
 ): Promise<ExerciseName[]> {
   const known = new Set(library.map(({ id }) => id));
   const missing = [...new Set(routine.exercises.map(({ exercise_id }) => String(exercise_id)))]
     .filter((id) => !known.has(id));
-  const found = await Promise.all(
+  if (missing.length === 0) return [...library];
+
+  const controller = new AbortController();
+  const found: ExerciseName[] = [];
+  const lookups = Promise.all(
     missing.map((id) =>
-      request<{ id: number; name: string }>(`/exercises/${id}`, token, signal).then(
-        ({ name }) => [{ id, name }],
-        () => [],
+      request<{ id: number; name: string }>(`/exercises/${id}`, token, controller.signal).then(
+        ({ name }) => { found.push({ id, name }); },
+        () => {},
       ),
     ),
   );
-  return [...library, ...found.flat()];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => { timer = setTimeout(resolve, timeoutMs); });
+  await Promise.race([lookups, deadline]);
+  clearTimeout(timer);
+  controller.abort();
+  return [...library, ...found];
 }
 
 function isRoutineLibrary(data: unknown): data is RoutineLibrary {

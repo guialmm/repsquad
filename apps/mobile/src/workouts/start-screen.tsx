@@ -168,7 +168,7 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
             onStart={(routine, library) => void write(
               async () => buildWorkoutDraft(
                 routine,
-                routine ? await withRoutineNames(routine, library, token, new AbortController().signal) : library,
+                routine ? await withRoutineNames(routine, library, token) : library,
                 randomUUID(),
                 new Date(),
               ),

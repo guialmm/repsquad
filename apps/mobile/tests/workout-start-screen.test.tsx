@@ -6,6 +6,7 @@ import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
 import { PreferencesProvider } from "@/preferences/preferences-context";
 import { FontsReadyContext } from "@/theme";
+import { ROUTINE_NAMES_TIMEOUT_MS } from "@/workouts/offline-cache";
 import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { buildWorkoutDraft, summarizeWorkout } from "@/workouts/workout-draft";
@@ -547,6 +548,32 @@ describe("API acordando (#201)", () => {
     await fireEvent.press(start);
     expect(await screen.findByText("Supino reto")).toBeOnTheScreen();
     expect(screen.queryByText("Exercício #10")).toBeNull();
+  });
+
+  test("não espera mais que o prazo pelo nome que falta para começar a rotina", async () => {
+    mockApi({
+      "GET /exercises/filters": hangingRoute,
+      "GET /routine-folders": { body: [folder] },
+      "GET /routines": { body: [] },
+      "GET /routines?folder_id=3": { body: [routine] },
+      "GET /routines/7": {
+        body: { ...routine, exercises: [{ exercise_id: 10, superset_id: null, rest_seconds: 90, sets: [target] }] },
+      },
+      // O detalhe do exercício também não responde: o treino não pode ficar preso nele.
+      "GET /exercises/10": hangingRoute,
+      "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
+    });
+    await render(<WorkoutScreen />);
+    const start = await screen.findByRole("button", { name: "Começar Treino A" });
+
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(start);
+      await act(async () => { jest.advanceTimersByTime(ROUTINE_NAMES_TIMEOUT_MS); });
+      expect(await screen.findByText("Exercício #10")).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("com rotinas no celular, mostra a cópia sem esperar a API", async () => {
