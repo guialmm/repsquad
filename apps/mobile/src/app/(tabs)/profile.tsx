@@ -6,6 +6,7 @@ import { ScrollView, Pressable, StyleSheet, View } from "react-native";
 import { API_URL } from "@/api/client";
 import { useApiHealth, type ApiStatus } from "@/api/health-context";
 import { useAuth } from "@/auth/auth-context";
+import { BiometricSetting } from "@/auth/biometric-gate";
 import { ScreenHeader } from "@/components/screen-header";
 import { PreferencesCard } from "@/preferences/preferences-card";
 import { useTheme } from "@/theme";
@@ -59,6 +60,7 @@ export default function ProfileScreen() {
       </View>
 
       <PreferencesCard />
+      <BiometricSetting />
 
       <View style={[styles.card, card]}>
         <Pressable
