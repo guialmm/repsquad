@@ -14,7 +14,7 @@ const TYPES = [
   { value: "drop", label: "Drop", short: "D" },
 ] as const;
 
-export function ExerciseBlock({ name, superset, locked, moves, onSwap, onGroup, onUngroup, children }: {
+export function ExerciseBlock({ name, superset, locked, moves, onSwap, onGroup, onUngroup, onRemove, menuExtra, live, children }: {
   name: string;
   superset: number | null;
   locked: boolean;
@@ -22,6 +22,9 @@ export function ExerciseBlock({ name, superset, locked, moves, onSwap, onGroup, 
   onSwap: () => void;
   onGroup?: () => void;
   onUngroup?: () => void;
+  onRemove?: () => void;
+  menuExtra?: ReactNode;
+  live?: boolean;
   children: ReactNode;
 }) {
   const { colors, fontSize } = useTheme();
@@ -62,26 +65,31 @@ export function ExerciseBlock({ name, superset, locked, moves, onSwap, onGroup, 
             <RoutineButton compact label="Agrupar com o próximo" disabled={locked}
               accessibilityLabel={`Agrupar ${name} com o próximo`} onPress={onGroup} />
           )}
+          {onRemove && (
+            <RoutineButton compact danger label="Remover exercício" accessibilityLabel={`Remover ${name}`}
+              disabled={locked} onPress={onRemove} />
+          )}
           {onUngroup && (
             <RoutineButton compact label="Desfazer superset" disabled={locked} onPress={onUngroup} />
           )}
+          {menuExtra}
         </View>
       )}
       <View style={seriesStyles.tableHead}>
         <Text style={[seriesStyles.colSet, seriesStyles.head, { color: colors.textMuted }]}>Série</Text>
-        <Text style={[seriesStyles.colPrev, seriesStyles.head, { color: colors.textMuted }]}>Anterior</Text>
+        {live && <Text style={[seriesStyles.colPrev, seriesStyles.head, { color: colors.textMuted }]}>Anterior</Text>}
         <Text style={[seriesStyles.colInput, seriesStyles.head, { color: colors.textMuted }]}>kg</Text>
         <Text style={[seriesStyles.colInput, seriesStyles.head, { color: colors.textMuted }]}>Reps</Text>
-        <View style={seriesStyles.colCheck}>
+        {live && <View style={seriesStyles.colCheck}>
           <Ionicons name="checkmark" size={16} color={colors.textMuted} />
-        </View>
+        </View>}
       </View>
       {children}
     </RoutineCard>
   );
 }
 
-export function SeriesRow({ index, name, fields, disabled, completed = false, before, after, note, onChange, onSave }: {
+export function SeriesRow({ index, name, fields, disabled, completed = false, before, after, note, onChange, onSave, onRemove }: {
   index: number;
   name: string;
   fields: DraftSet;
@@ -91,7 +99,8 @@ export function SeriesRow({ index, name, fields, disabled, completed = false, be
   after?: ReactNode;
   note?: ReactNode;
   onChange: (change: Partial<DraftSet>) => void;
-  onSave: () => void;
+  onSave?: () => void;
+  onRemove?: () => void;
 }) {
   const { colors } = useTheme();
   const [options, setOptions] = useState(false);
@@ -116,7 +125,7 @@ export function SeriesRow({ index, name, fields, disabled, completed = false, be
       </View>
       {note}
       {options && <SetOptions fields={fields} reference={reference} disabled={disabled}
-        onChange={onChange} onSave={onSave} />}
+        onChange={onChange} onSave={onSave} onRemove={onRemove} />}
     </View>
   );
 }
@@ -153,12 +162,13 @@ function SetValueInput({ label, keyboardType, value, completed, disabled, onChan
 }
 
 /** Painel aberto pelo número da série: tipo da série, RPE e salvar. */
-function SetOptions({ fields, reference, disabled, onChange, onSave }: {
+function SetOptions({ fields, reference, disabled, onChange, onSave, onRemove }: {
   fields: DraftSet;
   reference: string;
   disabled: boolean;
   onChange: (change: Partial<DraftSet>) => void;
-  onSave: () => void;
+  onSave?: () => void;
+  onRemove?: () => void;
 }) {
   const { colors, radius } = useTheme();
   const fontsReady = useFontsReady();
@@ -187,8 +197,10 @@ function SetOptions({ fields, reference, disabled, onChange, onSave }: {
           }]}
         />
         <View style={{ flex: 1 }} />
-        <RoutineButton compact primary label="Salvar série" accessibilityLabel={`Salvar ${reference}`}
-          disabled={disabled} onPress={onSave} />
+        {onSave && <RoutineButton compact primary label="Salvar série" accessibilityLabel={`Salvar ${reference}`}
+          disabled={disabled} onPress={onSave} />}
+        {onRemove && <RoutineButton compact danger label="Remover série" accessibilityLabel={`Remover ${reference}`}
+          disabled={disabled} onPress={onRemove} />}
       </View>
     </View>
   );

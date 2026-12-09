@@ -1,18 +1,18 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AuthField } from "@/components/auth-field";
+import { ExerciseBlock, SeriesRow, seriesStyles } from "@/components/exercise-series";
 import { ScreenHeader } from "@/components/screen-header";
 import type { Exercise } from "@/exercises/types";
 
 import type { Folder, Routine, RoutineInput } from "./api";
 import {
   canGroupWithNext, draftExercises, emptySet, groupWithNext, moveExercise,
-  removeExercise, routineInput, ungroup, type DraftExercise,
+  removeExercise, routineInput, ungroup, type DraftExercise, type DraftSet,
 } from "./draft";
 import { ExercisePicker } from "./exercise-picker";
-import { Targets } from "./targets";
-import { RoutineButton, RoutineCard, RoutinePage, RoutineText, routineStyles } from "./ui";
+import { RoutineButton, RoutinePage, RoutineText, routineStyles } from "./ui";
 
 export function RoutineEditor({
   initial, names, defaultFolder, folders, saving, error, onSave, onCancel,
@@ -35,20 +35,31 @@ export function RoutineEditor({
   const [entries, setEntries] = useState(initialDraft.entries);
   const [name, setName] = useState(initial?.name ?? "");
   const [folderId, setFolderId] = useState(initial ? initial.folder_id : defaultFolder);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<"add" | number | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
+  const locked = saving || picking !== null;
 
-  function addExercise(exercise: Exercise) {
-    const entry = {
-      key: keys.current++, id: Number(exercise.id), name: exercise.name, superset: null,
-      rest: "", sets: [emptySet(keys.current++)],
-    };
-    setEntries((previous) => [...previous, entry]);
-    setPicking(false);
+  function pickExercise(exercise: Exercise) {
+    if (saving) return;
+    const id = Number(exercise.id);
+    if (picking === "add") {
+      const entry = {
+        key: keys.current++, id, name: exercise.name, superset: null,
+        rest: "", sets: [emptySet(keys.current++)],
+      };
+      setEntries((previous) => [...previous, entry]);
+    } else if (picking !== null) {
+      changeExercise(picking, (entry) => ({ ...entry, id, name: exercise.name }));
+    }
+    setPicking(null);
   }
 
-  function update(entry: DraftExercise) {
-    setEntries((previous) => previous.map((item) => item.key === entry.key ? entry : item));
+  function changeExercise(key: number, change: (entry: DraftExercise) => DraftExercise) {
+    setEntries((previous) => previous.map((entry) => entry.key === key ? change(entry) : entry));
+  }
+
+  function changeSets(key: number, change: (sets: DraftSet[]) => DraftSet[]) {
+    changeExercise(key, (entry) => ({ ...entry, sets: change(entry.sets) }));
   }
 
   function submit() {
@@ -76,39 +87,47 @@ export function RoutineEditor({
         ))}
       </View>
       <RoutineText heading>Exercícios</RoutineText>
-      {picking ? <ExercisePicker onPick={addExercise} onClose={() => setPicking(false)} /> : (
-        <RoutineButton label="Adicionar exercício" disabled={saving} onPress={() => setPicking(true)} />
-      )}
       {entries.map((entry, index) => (
-        <RoutineCard key={entry.key}>
-          <RoutineText heading>{entry.name}</RoutineText>
-          {entry.superset !== null ? <RoutineText>Superset {entry.superset}</RoutineText> : null}
-          <View style={routineStyles.row}>
-            <RoutineButton label="↑" accessibilityLabel={`Mover ${entry.name} para cima`}
-              disabled={saving || moveExercise(entries, index, -1) === entries}
-              onPress={() => setEntries(moveExercise(entries, index, -1))} />
-            <RoutineButton label="↓" accessibilityLabel={`Mover ${entry.name} para baixo`}
-              disabled={saving || moveExercise(entries, index, 1) === entries}
-              onPress={() => setEntries(moveExercise(entries, index, 1))} />
-            <RoutineButton label="Remover" accessibilityLabel={`Remover ${entry.name}`}
-              disabled={saving} onPress={() => setEntries(removeExercise(entries, index))} />
-          </View>
-          {canGroupWithNext(entries, index) ? (
-            <RoutineButton label="Agrupar com o próximo" disabled={saving}
-              accessibilityLabel={`Agrupar ${entry.name} com o próximo`}
-              onPress={() => setEntries(groupWithNext(entries, index))} />
-          ) : null}
-          {entry.superset !== null && entries[index - 1]?.superset !== entry.superset ? (
-            <RoutineButton label="Desfazer superset" disabled={saving}
-              onPress={() => setEntries(ungroup(entries, entry.superset!))} />
-          ) : null}
-          <Targets exercise={entry} onChange={update} disabled={saving}
-            onAdd={() => update({ ...entry, sets: [...entry.sets, emptySet(keys.current++)] })} />
-        </RoutineCard>
+        <Fragment key={entry.key}>
+          <ExerciseBlock name={entry.name} superset={entry.superset} locked={locked}
+            moves={([-1, 1] as const).map((direction) => {
+              const moved = moveExercise(entries, index, direction);
+              return { direction, disabled: moved === entries, onPress: () => setEntries(moved) };
+            })}
+            onSwap={() => setPicking(entry.key)}
+            onRemove={() => setEntries(removeExercise(entries, index))}
+            onGroup={canGroupWithNext(entries, index) ? () => setEntries(groupWithNext(entries, index)) : undefined}
+            onUngroup={entry.superset !== null && entries[index - 1]?.superset !== entry.superset
+              ? () => setEntries(ungroup(entries, entry.superset!)) : undefined}
+            menuExtra={<View style={{ width: "100%" }}>
+              <AuthField label="Descanso (segundos)" accessibilityLabel={`Descanso de ${entry.name}`}
+                keyboardType="number-pad" value={entry.rest} editable={!locked}
+                onChangeText={(rest) => changeExercise(entry.key, (item) => ({ ...item, rest }))} />
+            </View>}
+          >
+            {entry.sets.map((set, setIndex) => (
+              <SeriesRow key={set.key} index={setIndex} name={entry.name} fields={set} disabled={locked}
+                onChange={(patch) => changeSets(entry.key, (sets) =>
+                  sets.map((item) => item.key === set.key ? { ...item, ...patch } : item))}
+                onRemove={() => changeSets(entry.key, (sets) => sets.filter((item) => item.key !== set.key))} />
+            ))}
+            <View style={seriesStyles.addSet}>
+              <RoutineButton label="Adicionar série" accessibilityLabel={`Adicionar série a ${entry.name}`}
+                disabled={locked} onPress={() => {
+                  const set = emptySet(keys.current++);
+                  changeSets(entry.key, (sets) => [...sets, set]);
+                }} />
+            </View>
+          </ExerciseBlock>
+          {picking === entry.key && <ExercisePicker onPick={pickExercise} onClose={() => setPicking(null)} />}
+        </Fragment>
       ))}
+      {picking === "add" ? <ExercisePicker onPick={pickExercise} onClose={() => setPicking(null)} /> : (
+        <RoutineButton label="Adicionar exercício" disabled={locked} onPress={() => setPicking("add")} />
+      )}
       {validation || error ? <RoutineText alert>{validation ?? error}</RoutineText> : null}
       <View style={routineStyles.row}>
-        <RoutineButton label={saving ? "Salvando…" : "Salvar rotina"} primary disabled={saving || picking}
+        <RoutineButton label={saving ? "Salvando…" : "Salvar rotina"} primary disabled={locked}
           onPress={submit} />
         <RoutineButton label="Cancelar" disabled={saving} onPress={onCancel} />
       </View>
