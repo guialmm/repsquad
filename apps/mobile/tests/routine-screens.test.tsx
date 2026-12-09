@@ -69,11 +69,13 @@ test("lista rotinas por ficha e envia a nova ordem dentro da ficha", async () =>
   await screen.findByText(folder.name);
 });
 
-test("cria uma rotina na ficha, escolhe exercício na biblioteca e define a série-alvo", async () => {
+test("monta uma rotina pela tabela e envia séries, descanso, ordem e superset", async () => {
+  const remada = { ...exercise, id: 11, name: "Remada baixa" };
+  const agachamento = { ...exercise, id: 12, name: "Agachamento livre" };
   const fetch = mockApi({
     [folders]: { body: [folder] }, [unfiled]: { body: [] }, [filed]: { body: [] },
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
-    "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
+    "GET /exercises?page=1&limit=20": { body: { items: [exercise, remada, agachamento], page: 1, limit: 20, total: 3 } },
     "POST /routines": { status: 201, body: { ...routine, exercises: [] } },
   });
   await render(<RoutinesScreen />);
@@ -82,16 +84,58 @@ test("cria uma rotina na ficha, escolhe exercício na biblioteca e define a sér
   await fireEvent.changeText(screen.getByLabelText("Nome da rotina"), "Treino A");
   await fireEvent.press(button("Adicionar exercício"));
   await fireEvent.press(await screen.findByRole("button", { name: exercise.name }));
-  await fireEvent.changeText(screen.getByLabelText("Repetições da série 1 de Supino reto"), "8");
-  await fireEvent.changeText(screen.getByLabelText("Carga (kg) da série 1 de Supino reto"), "30,5");
+  expect(screen.getByText("Série")).toBeOnTheScreen();
+  expect(screen.getByText("kg")).toBeOnTheScreen();
+  expect(screen.getByText("Reps")).toBeOnTheScreen();
+  expect(screen.queryByText("Anterior")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Marcar série/ })).toBeNull();
+  const reps = screen.getByLabelText("Repetições da série 1 de Supino reto");
+  const weight = screen.getByLabelText("Carga (kg) da série 1 de Supino reto");
+  await fireEvent.changeText(reps, "8,5");
+  await fireEvent.press(button("Salvar rotina"));
+  expect(await screen.findByText(/Repetições da série 1 inválido/)).toBeOnTheScreen();
+  await fireEvent.changeText(reps, "8");
+  await fireEvent.changeText(weight, "-10");
+  await fireEvent.press(button("Salvar rotina"));
+  expect(await screen.findByText(/Carga da série 1 inválido/)).toBeOnTheScreen();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  await fireEvent.changeText(weight, "30,5");
+  await fireEvent.press(button("Adicionar série a Supino reto"));
+  await fireEvent.press(button("Opções da série 2 de Supino reto"));
+  await fireEvent.press(button("Remover série 2 de Supino reto"));
+  expect(screen.queryByLabelText("Repetições da série 2 de Supino reto")).toBeNull();
+  await fireEvent.press(button("Opções da série 1 de Supino reto"));
+  await fireEvent.press(button("Aquecimento, série 1 de Supino reto"));
+  await fireEvent.changeText(screen.getByLabelText("RPE da série 1 de Supino reto"), "7,5");
+  await fireEvent.press(button("Opções de Supino reto"));
+  await fireEvent.changeText(screen.getByLabelText("Descanso de Supino reto"), "90");
+
+  await fireEvent.press(button("Adicionar exercício"));
+  await fireEvent.press(await screen.findByRole("button", { name: remada.name }));
+  await fireEvent.press(button("Opções de Remada baixa"));
+  await fireEvent.press(button("Mover Remada baixa para cima"));
+  await fireEvent.press(button("Trocar Remada baixa"));
+  await fireEvent.press(await screen.findByRole("button", { name: agachamento.name }));
+  await fireEvent.press(button("Agrupar Agachamento livre com o próximo"));
+
+  await fireEvent.press(button("Adicionar exercício"));
+  await fireEvent.press(await screen.findByRole("button", { name: remada.name }));
+  await fireEvent.press(button("Opções de Remada baixa"));
+  await fireEvent.press(button("Remover Remada baixa"));
   await fireEvent.press(button("Salvar rotina"));
   await waitFor(() => expect(screen.queryByLabelText("Nome da rotina")).toBeNull());
   expect(posted(fetch, "/routines", "POST")).toEqual({
     name: "Treino A", folder_id: 3,
-    exercises: [{
-      exercise_id: 10, superset_id: null, rest_seconds: null,
-      sets: [{ set_type: "normal", reps: 8, weight_kg: 30.5, rpe: null }],
-    }],
+    exercises: [
+      {
+        exercise_id: 12, superset_id: 1, rest_seconds: null,
+        sets: [{ set_type: "normal", reps: null, weight_kg: null, rpe: null }],
+      },
+      {
+        exercise_id: 10, superset_id: 1, rest_seconds: 90,
+        sets: [{ set_type: "warmup", reps: 8, weight_kg: 30.5, rpe: 7.5 }],
+      },
+    ],
   });
 });
 

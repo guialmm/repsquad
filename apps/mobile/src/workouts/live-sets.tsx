@@ -58,6 +58,7 @@ export function LiveSets({ draft, ownerId, token, disabled, onChange }: {
           name={exercise.name}
           superset={superset}
           locked={locked}
+          live
           moves={([-1, 1] as const).map((direction) => {
             const moved = moveExercise(entries, position, direction);
             return { direction, disabled: moved === entries, onPress: () => saveOrder(moved) };
