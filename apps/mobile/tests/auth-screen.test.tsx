@@ -5,6 +5,7 @@ import { Pressable, Text } from "react-native";
 import LoginScreen from "@/app/(auth)/login";
 import RegisterScreen from "@/app/(auth)/register";
 import { useAuth } from "@/auth/auth-context";
+import { readBiometricPreference, saveBiometricPreference } from "@/auth/biometrics";
 import { loadSession, saveSession } from "@/auth/storage";
 
 import { daysFromNow, fakeJwt } from "./helpers/jwt";
@@ -154,6 +155,17 @@ describe("renovação do login ao abrir o app (#203)", () => {
 
     expect(await screen.findByText("Entrar na sua conta")).toBeOnTheScreen();
     expect(await loadSession()).toBeNull();
+  });
+
+  test("um 401 na renovação também desliga a biometria da conta", async () => {
+    await saveSession(expiring);
+    await saveBiometricPreference(person.id, true);
+    mockApi({ ...health, "GET /me": { body: person }, "POST /auth/refresh": { status: 401 } });
+
+    await renderScreen(<AuthView />);
+
+    expect(await screen.findByText("Entrar na sua conta")).toBeOnTheScreen();
+    expect(await readBiometricPreference(person.id)).toBe(false);
   });
 });
 

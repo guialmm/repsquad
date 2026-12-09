@@ -21,6 +21,7 @@ import { RoutineEditor } from "./editor";
 import { ExistingRoutine } from "./existing-editor";
 import { ImportSheet } from "./import-sheet";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText, routineStyles } from "./ui";
+import { LoadingText } from "@/components/loading-text";
 
 type Dialog =
   | { kind: "folder"; folder: Folder | null }
@@ -110,7 +111,7 @@ function AccountLibrary({ token }: { token: string }) {
     <>
       <RoutinePage>
         <ScreenHeader title="Fichas" subtitle="Organize suas rotinas de treino." />
-        {lists === undefined ? <RoutineText>Carregando fichas…</RoutineText> : null}
+        {lists === undefined ? <LoadingText>Carregando fichas…</LoadingText> : null}
         {lists === null ? (
           <>
             <RoutineText alert>Não foi possível carregar as fichas.</RoutineText>

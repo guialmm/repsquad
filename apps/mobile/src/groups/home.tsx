@@ -13,6 +13,7 @@ import {
   DEFAULT_WEEKLY_GOAL, GROUP_NAME_MAX_LENGTH, isValidInviteCode, normalizeInviteCode,
   parseWeeklyGoal,
 } from "./form";
+import { LoadingText } from "@/components/loading-text";
 
 type Form = "create" | "join" | null;
 
@@ -79,7 +80,7 @@ function AccountGroups({ token }: { token: string }) {
   return (
     <RoutinePage>
       <ScreenHeader title="Modo turma" subtitle="Treine junto: meta da semana e ranking do grupo." />
-      {groups === undefined ? <RoutineText>Carregando grupos…</RoutineText> : null}
+      {groups === undefined ? <LoadingText>Carregando grupos…</LoadingText> : null}
       {groups === null ? (
         <>
           <RoutineText alert>Não foi possível carregar os grupos.</RoutineText>

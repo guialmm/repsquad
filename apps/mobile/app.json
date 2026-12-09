@@ -17,6 +17,7 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "permissions": ["android.permission.USE_BIOMETRIC"],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -35,12 +36,22 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "Permitir que o RepSquad use o Face ID para desbloquear o app." }
+      ],
       "expo-image",
       "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "82b549a3-aaae-4399-a4bf-9575478f484a"
+      }
+    },
+    "owner": "guialmm"
   }
 }

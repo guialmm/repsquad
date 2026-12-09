@@ -28,7 +28,7 @@ Plie_Dumbbell_Squat,Agachamento sumô com halter,sumô com halter|agachamento pl
 Bodyweight_Squat,Agachamento livre sem peso,agachamento sem peso|agachamento peso corporal
 Freehand_Jump_Squat,Agachamento com salto,jump squat|squat jump|agachamento saltando
 Split_Squat_with_Dumbbells,Agachamento búlgaro,búlgaro|búlgaro com halter|split squat
-Leg_Press,Leg press 45,leg press|leg 45|prensa de pernas|prensa
+Leg_Press,Leg press 45°,leg press|leg 45|leg press 45|leg press inclinado|prensa de pernas|prensa
 Narrow_Stance_Leg_Press,Leg press pés juntos,leg press fechado
 Leg_Extensions,Cadeira extensora,extensora|extensora de perna|extensão de joelhos
 Barbell_Lunge,Afundo com barra,afundo|afundo barra|avanço com barra
@@ -74,6 +74,11 @@ Straight-Arm_Pulldown,Pulldown na polia,pulldown|pulldown com barra|pullover na 
 Bent_Over_Barbell_Row,Remada curvada com barra,remada curvada|remada com barra|bent over row
 Reverse_Grip_Bent-Over_Rows,Remada curvada supinada,remada curvada pegada invertida
 Smith_Machine_Bent_Over_Row,Remada curvada no Smith,remada smith
+Smith_Machine_Bench_Press,Supino reto no Smith,supino smith|supino na barra guiada
+Smith_Machine_Incline_Bench_Press,Supino inclinado no Smith,supino inclinado smith|supino inclinado na barra guiada
+Smith_Machine_Overhead_Shoulder_Press,Desenvolvimento no Smith,desenvolvimento smith|desenvolvimento na barra guiada
+Single-Leg_Leg_Extension,Cadeira extensora unilateral,extensora unilateral|extensão de pernas unilateral
+Single-Arm_Cable_Crossover,Crossover unilateral,crossover com um braço|cruzamento unilateral na polia
 Bent_Over_Two-Dumbbell_Row,Remada curvada com halteres,remada curvada com halter
 Dumbbell_Incline_Row,Remada no banco inclinado com halteres,remada inclinada|seal row halter
 One-Arm_Dumbbell_Row,Remada serrote,remada unilateral com halter|serrote|remada unilateral

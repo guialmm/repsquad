@@ -9,6 +9,7 @@ import { Text } from "@/components/text";
 import { useTheme } from "@/theme";
 
 import { RoutineButton, RoutineCard, RoutineText } from "./ui";
+import { LoadingText } from "@/components/loading-text";
 
 export function ExercisePicker({ onPick, onClose }: {
   onPick: (exercise: Exercise) => void;
@@ -21,7 +22,7 @@ export function ExercisePicker({ onPick, onClose }: {
     <RoutineCard>
       <RoutineText heading>Biblioteca de exercícios</RoutineText>
       <AuthField label="Buscar exercício" accessibilityLabel="Buscar exercício" value={search} onChangeText={setSearch} />
-      {library.loading ? <RoutineText>Carregando exercícios…</RoutineText> : null}
+      {library.loading ? <LoadingText>Carregando exercícios…</LoadingText> : null}
       {library.usingExamples ? (
         <>
           <RoutineText alert>Não foi possível carregar a biblioteca.</RoutineText>

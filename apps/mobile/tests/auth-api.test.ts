@@ -1,10 +1,12 @@
 import {
   API_URL,
+  API_WAKE_TIMEOUT_MS,
   ApiRequestError,
   getCurrentUser,
   login,
   refreshToken,
   register,
+  requestJson,
   setAuthToken,
 } from "@/api/client";
 import { translateAuthError } from "@/auth/validation";
@@ -76,4 +78,52 @@ test.each([
   await expect(result).rejects.toBeInstanceOf(ApiRequestError);
   await expect(result).rejects.toMatchObject({ status });
   await expect(result.catch(translateAuthError)).resolves.toBe(message);
+});
+
+describe("API acordando (#202)", () => {
+  /** Resposta que só chega depois de `ms`, como o Render saindo do sono. */
+  function answerAfter(ms: number, body: unknown) {
+    return (init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      const timer = setTimeout(() => resolve(Response.json(body)), ms);
+      init?.signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(new DOMException("A requisição foi cancelada.", "AbortError"));
+      });
+    });
+  }
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test("login e cadastro esperam a API acordar, com um pedido só", async () => {
+    const api = mockApi({
+      "POST /auth/login": answerAfter(25_000, session),
+      "POST /auth/register": answerAfter(25_000, session),
+    });
+
+    const pending = Promise.all([login(credentials), register({ ...credentials, name: user.name })]);
+    await jest.advanceTimersByTimeAsync(25_000);
+
+    await expect(pending).resolves.toEqual([session, session]);
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  test("pedido com login espera a API acordar", async () => {
+    mockApi({ "GET /routine-folders": answerAfter(25_000, []) });
+
+    const pending = requestJson("/routine-folders", "token", new AbortController().signal);
+    await jest.advanceTimersByTimeAsync(25_000);
+
+    await expect(pending).resolves.toEqual([]);
+  });
+
+  test("desiste se a API não responder nem depois do prazo para acordar", async () => {
+    mockApi({ "POST /auth/login": answerAfter(10 * 60_000, session) });
+
+    const pending = login(credentials);
+    const failed = expect(pending).rejects.toThrow();
+    await jest.advanceTimersByTimeAsync(API_WAKE_TIMEOUT_MS);
+
+    await failed;
+  });
 });

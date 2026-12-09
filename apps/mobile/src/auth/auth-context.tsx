@@ -18,6 +18,7 @@ import {
   type AuthUser,
 } from "@/api/client";
 
+import { saveBiometricPreference } from "./biometrics";
 import { clearSession, loadSession, saveSession, type AuthSession } from "./storage";
 import { shouldRefreshToken } from "./token-refresh";
 
@@ -25,6 +26,7 @@ type AuthContextValue = {
   token: string | null;
   user: AuthUser | null;
   isLoading: boolean;
+  freshAuthentication?: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   /** Devolve a conta criada, para o que depende dela (ex.: unidade escolhida no cadastro). */
   signUp: (name: string, email: string, password: string) => Promise<AuthUser>;
@@ -42,6 +44,8 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => {},
 });
 
+type ActiveSession = AuthSession & { freshAuthentication?: boolean };
+
 /**
  * Pede um token novo para a API (ADR 0024). Sem internet ou com erro do servidor, o
  * resultado é "keep": segue com o token atual e tenta de novo na próxima abertura. Só o
@@ -57,14 +61,14 @@ async function requestRenewal(session: AuthSession): Promise<AuthSession | "keep
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(null);
+  const [session, setSession] = useState<ActiveSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const signingIn = useRef(false);
 
   // Token da sessão aberta agora: a renovação só vale se a pessoa ainda está nela.
   const currentToken = useRef<string | null>(null);
 
-  const activate = useCallback((next: AuthSession | null) => {
+  const activate = useCallback((next: ActiveSession | null) => {
     currentToken.current = next?.token ?? null;
     setAuthToken(next?.token ?? null);
     setSession(next);
@@ -84,6 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (result === "keep" || !stillOpen()) return;
       if (result === "ended") {
         await clearSession();
+        // Como no 401 ao abrir: a sessão acabou, e a biometria dela também.
+        await saveBiometricPreference(opened.user.id, false).catch(() => {});
         if (stillOpen()) activate(null);
         return;
       }
@@ -109,6 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!active) return;
           if (error instanceof ApiRequestError && error.status === 401) {
             await clearSession();
+            // A sessão inválida já foi apagada. A limpeza da preferência é independente.
+            await saveBiometricPreference(saved.user.id, false).catch(() => {});
           } else if (
             error instanceof TypeError ||
             (error instanceof Error && error.name === "AbortError") ||
@@ -138,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { access_token: token, user } = await request();
       const next = { token, user };
       await saveSession(next);
-      activate(next);
+      activate({ ...next, freshAuthentication: true });
       return user;
     } finally {
       signingIn.current = false;
@@ -161,11 +169,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await clearSession();
     activate(null);
-  }, [activate]);
+    if (session) await saveBiometricPreference(session.user.id, false).catch(() => {});
+  }, [activate, session]);
 
   return (
     <AuthContext.Provider value={{
       token: session?.token ?? null, user: session?.user ?? null, isLoading, signIn, signUp, signOut,
+      freshAuthentication: session?.freshAuthentication,
     }}>
       {children}
     </AuthContext.Provider>

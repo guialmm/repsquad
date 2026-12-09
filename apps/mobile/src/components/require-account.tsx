@@ -2,7 +2,8 @@ import { Redirect } from "expo-router";
 import type { ReactNode } from "react";
 
 import { useAuth } from "@/auth/auth-context";
-import { RoutinePage, RoutineText } from "@/routines/ui";
+import { LoadingText } from "@/components/loading-text";
+import { RoutinePage } from "@/routines/ui";
 
 /**
  * Mostra a tela só com a conta carregada: `children` recebe o token.
@@ -16,7 +17,7 @@ export function RequireAccount({ loading, redirect = true, children }: {
   children: (token: string) => ReactNode;
 }) {
   const { token, isLoading } = useAuth();
-  if (isLoading) return <RoutinePage><RoutineText>{loading}</RoutineText></RoutinePage>;
+  if (isLoading) return <RoutinePage><LoadingText>{loading}</LoadingText></RoutinePage>;
   // A rota fica fora das abas: sem login, vai para o login como as abas fazem.
   if (!token) return redirect ? <Redirect href="/login" /> : null;
   return children(token);

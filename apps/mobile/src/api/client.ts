@@ -9,7 +9,15 @@ import type { components, paths } from "./schema";
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000";
 
 const HEALTH_TIMEOUT_MS = 10_000;
-const AUTH_TIMEOUT_MS = 15_000;
+
+/**
+ * Quanto um pedido espera a resposta. A API grátis do Render leva cerca de 1 minuto para
+ * acordar (ADR 0008), e a tela mostra o aviso de servidor acordando enquanto isso (#202).
+ * Desistir antes mostraria erro com a API quase pronta. Sem internet, o pedido falha na
+ * hora, sem esperar este prazo.
+ */
+export const API_WAKE_TIMEOUT_MS = 70_000;
+const AUTH_TIMEOUT_MS = API_WAKE_TIMEOUT_MS;
 
 /**
  * O app manda a própria versão (`expo.version` do app.json, que o Release Please atualiza)
@@ -68,7 +76,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = API_WAKE_TIMEOUT_MS;
 
 async function readApiResponse<T>(
   path: string,
