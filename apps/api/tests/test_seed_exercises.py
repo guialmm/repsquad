@@ -1,9 +1,12 @@
+import csv
 import json
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
 
+from app import db as database
 from app.models import Exercise, ExerciseAlias, ExerciseMuscle, ExerciseTranslation
 from app.seed import exercises as seed
 from app.seed.exercises import (
@@ -47,9 +50,24 @@ def test_seed_downloads_the_same_version_as_the_versioned_id_list():
     assert len(ids) > 800
 
 
-def test_translations_only_use_ids_of_the_pinned_base():
+def test_translations_cover_each_id_of_the_pinned_base_once():
     _commit, ids = load_source_ids()
-    assert load_translations(TRANSLATIONS_CSV).keys() - ids == set()
+    with TRANSLATIONS_CSV.open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert {row["source_id"].strip() for row in rows} == ids
+    assert len(rows) == len(ids)
+    assert all(row["name_pt"].strip() for row in rows)
+
+
+def test_local_catalog_has_unique_ids_and_names():
+    _commit, source_ids = load_source_ids()
+    local = load_source(str(seed.LOCAL_CATALOG))
+    ids = {record["id"] for record in local}
+    names = {record["name"].casefold() for record in local}
+
+    assert len(ids) == len(names) == len(local)
+    assert ids.isdisjoint(source_ids)
+    assert all(source_id.startswith("repsquad:") for source_id in ids)
 
 
 def test_id_list_is_written_and_read_back(tmp_path):
@@ -142,6 +160,33 @@ def test_seed_twice_does_not_duplicate_anything(db):
     assert count(db, ExerciseMuscle) == 1 + 2 + 1 + 4 + 1
     assert count(db, ExerciseTranslation) == 2
     assert count(db, ExerciseAlias) == 3
+
+
+def test_default_seed_exposes_local_exercises_and_can_be_rerun(db, client, monkeypatch):
+    records = load_source(str(SOURCE))
+    monkeypatch.setattr(
+        seed,
+        "load_source",
+        lambda source: records.copy() if source == SOURCE_URL else load_source(source),
+    )
+    monkeypatch.setattr(database, "SessionLocal", lambda: nullcontext(db))
+    monkeypatch.setattr("sys.argv", ["seed", "--translations", str(TRANSLATIONS)])
+
+    seed.main()
+    first = by_source_id(db, "repsquad:agachamento-pendular")
+    assert first is not None
+    exercise_id = first.id
+
+    seed.main()
+    assert by_source_id(db, "repsquad:agachamento-pendular").id == exercise_id
+    assert count(db, Exercise) == len(records) + 2
+    assert count(db, ExerciseTranslation) == 4
+    response = client.get("/exercises", params={"q": "agachamento pendulo", "equipment": "machine"})
+    assert response.status_code == 200
+    (item,) = response.json()["items"]
+    assert item["id"] == exercise_id
+    assert item["name"] == "Agachamento pendular"
+    assert item["is_custom"] is False
 
 
 def test_seed_updates_exercise_when_source_changes(db):
