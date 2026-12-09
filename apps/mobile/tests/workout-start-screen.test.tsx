@@ -6,11 +6,13 @@ import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
 import { PreferencesProvider } from "@/preferences/preferences-context";
 import { FontsReadyContext } from "@/theme";
+import { ROUTINE_NAMES_TIMEOUT_MS } from "@/workouts/offline-cache";
 import { useOutbox } from "@/workouts/outbox-context";
 import { syncRestNotification } from "@/workouts/rest-notification";
+import { routineSignature } from "@/workouts/routine-signature";
 import { buildWorkoutDraft, summarizeWorkout } from "@/workouts/workout-draft";
 
-import { mockApi, mockApiOffline } from "./helpers/mock-api";
+import { hangingRoute, mockApi, mockApiHanging, mockApiOffline } from "./helpers/mock-api";
 
 const mockAdd = jest.fn(async () => {});
 jest.mock("@/workouts/outbox-context", () => ({
@@ -39,10 +41,22 @@ const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 7, name: "Treino A", folder_id: 3, position: 0 };
 const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 
-function mockRoutineApi(restSeconds: number | null = 90, supersetId: number | null = 1, { previous = [], send, secondExercise = 12, preferences }: { previous?: unknown[]; send?: () => Promise<Response>; secondExercise?: number; preferences?: unknown } = {}) {
+function mockRoutineApi(
+  restSeconds: number | null = 90,
+  supersetId: number | null = 1,
+  { previous = [], send, secondExercise = 12, preferences, update, plannedExercises }: {
+    previous?: unknown[];
+    send?: () => Promise<Response>;
+    secondExercise?: number | null;
+    preferences?: unknown;
+    update?: () => Promise<Response>;
+    plannedExercises?: unknown[];
+  } = {},
+) {
   return mockApi({
     ...(preferences ? { "GET /me/preferences": { body: preferences } } : {}),
     ...(send ? { "POST /workouts": send } : {}),
+    ...(update ? { "PUT /routines/7": update } : {}),
     "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
     "GET /exercises?page=1&limit=100": {
       body: {
@@ -55,12 +69,14 @@ function mockRoutineApi(restSeconds: number | null = 90, supersetId: number | nu
     "GET /routines?folder_id=3": { body: [routine] },
     "GET /workouts/previous-sets/10?load_mode=total": { body: previous },
     "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    // O exercício 12 não está na biblioteca e a API também não o encontra.
+    "GET /exercises/12": { status: 404, body: { detail: "Exercício não encontrado." } },
     "GET /routines/7": {
       body: {
         ...routine,
-        exercises: [
+        exercises: plannedExercises ?? [
           { exercise_id: 10, superset_id: supersetId, rest_seconds: restSeconds, sets: [target] },
-          { exercise_id: secondExercise, superset_id: supersetId, rest_seconds: null, sets: secondExercise === 10 ? [target] : [] },
+          ...(secondExercise === null ? [] : [{ exercise_id: secondExercise, superset_id: supersetId, rest_seconds: null, sets: secondExercise === 10 ? [target] : [] }]),
         ],
       },
     },
@@ -214,6 +230,102 @@ test("calcula duração, séries feitas e volume com carga por lado", () => {
   expect(summarizeWorkout(draft, start.getTime() + 95_000)).toEqual({ sets: 2, volume: 510, elapsed: 95 });
 });
 
+test("compara grupos, ordem e metas da rotina sem depender da formatação de números", () => {
+  const planned = [
+    { exercise_id: 10, superset_id: 4, rest_seconds: 60, sets: [{ ...target, set_type: "normal" as const }] },
+    { exercise_id: 12, superset_id: 4, sets: [] },
+  ];
+  const same = planned.map((exercise) => ({
+    ...exercise, superset_id: 9, sets: exercise.sets.map((set) => ({ ...set, weight_kg: "27.500" })),
+  }));
+  expect(routineSignature(same)).toBe(routineSignature(planned));
+  expect(routineSignature([...same].reverse())).not.toBe(routineSignature(planned));
+  expect(routineSignature([{ ...same[0], rest_seconds: 30 }, same[1]])).not.toBe(routineSignature(planned));
+});
+
+test.each([false, true])("só oferece atualizar a rotina se as séries mudaram (%s)", async (changed) => {
+  const update = jest.fn(async () => new Response(JSON.stringify(routine)));
+  const fetch = mockRoutineApi(90, null, { secondExercise: null, update });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  if (changed) await fireEvent.changeText(screen.getByLabelText("Carga (kg) da série 1 de Supino reto"), "30");
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  await screen.findByText("Resumo do treino");
+  const question = "Atualizar a rotina com o que você fez hoje?";
+  if (!changed) {
+    expect(screen.queryByText(question)).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+    return;
+  }
+  expect(screen.getByText(question)).toBeOnTheScreen();
+  expect(update).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole("button", { name: "Atualizar rotina" }));
+  expect(await screen.findByText("Rotina atualizada.")).toBeOnTheScreen();
+  const [, init] = fetch.mock.calls.find(([, request]) => request?.method === "PUT")!;
+  expect(JSON.parse(String(init?.body))).toEqual({
+    name: routine.name, folder_id: routine.folder_id, exercises: [{
+      exercise_id: 10, rest_seconds: 90, superset_id: null,
+      sets: [{ set_type: "normal", weight_kg: 30, reps: 8, rpe: 7.5 }],
+    }],
+  });
+});
+
+test("mantém séries e exercícios pulados na ficha, mas não os envia ao histórico", async () => {
+  const exercises = [
+    { exercise_id: 10, sets: [target, { ...target, reps: 6 }] },
+    { exercise_id: 12, sets: [{ ...target, reps: 12 }] },
+  ];
+  const fetch = mockRoutineApi(90, null, {
+    plannedExercises: exercises,
+    update: async () => new Response(JSON.stringify(routine)),
+  });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  await screen.findByText("Resumo do treino");
+  expect(screen.queryByText("Atualizar a rotina com o que você fez hoje?")).toBeNull();
+  expect(mockAdd).toHaveBeenCalledWith(expect.objectContaining({
+    exercises: [expect.objectContaining({ exercise_id: 10, sets: [expect.objectContaining({ reps: 8 })] })],
+  }), 4);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Voltar para treinos" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.changeText(screen.getByLabelText("Carga (kg) da série 1 de Supino reto"), "35");
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Atualizar rotina" }));
+  expect(await screen.findByText("Rotina atualizada.")).toBeOnTheScreen();
+  const [, init] = fetch.mock.calls.find(([, request]) => request?.method === "PUT")!;
+  expect(JSON.parse(String(init?.body)).exercises).toEqual([
+    { ...exercises[0], sets: [{ set_type: "normal", weight_kg: 35, reps: 8, rpe: 7.5 }, exercises[0].sets[1]] },
+    exercises[1],
+  ]);
+});
+
+test("preserva uma rotina que foi editada em outro lugar durante o treino", async () => {
+  mockRoutineApi(90, null, { secondExercise: null });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.changeText(screen.getByLabelText("Carga (kg) da série 1 de Supino reto"), "30");
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  await screen.findByText("Resumo do treino");
+
+  const fetch = mockApi({
+    "GET /routines/7": { body: {
+      ...routine, exercises: [{ exercise_id: 10, rest_seconds: 90, sets: [{ ...target, reps: 12 }] }],
+    } },
+  });
+  await fireEvent.press(screen.getByRole("button", { name: "Atualizar rotina" }));
+  expect(await screen.findByText(/A rotina foi alterada desde o início/)).toBeOnTheScreen();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Manter rotina" }));
+  expect(screen.queryByText("Atualizar a rotina com o que você fez hoje?")).toBeNull();
+});
+
 test("permite tentar de novo se o SQLite falhar ao ler ou salvar o rascunho", async () => {
   mockApiOffline();
   mockRead.mockRejectedValueOnce(new Error("falha de leitura"));
@@ -308,6 +420,8 @@ test("adiciona o primeiro exercício e uma série a um treino livre", async () =
     "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
     "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
     "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    // O exercício 12 não está na biblioteca e a API também não o encontra.
+    "GET /exercises/12": { status: 404, body: { detail: "Exercício não encontrado." } },
     "GET /workouts/previous-sets/14?load_mode=total": { body: [] },
   });
   await fireEvent.press(await screen.findByRole("button", { name: "Adicionar exercício" }));
@@ -382,6 +496,8 @@ test("troca o exercício e mantém as séries concluídas no original", async ()
     "GET /exercises?page=1&limit=20": { body: { items: [exercise], page: 1, limit: 20, total: 1 } },
     "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
     "GET /workouts/previous-sets/12?load_mode=total": { body: [] },
+    // O exercício 12 não está na biblioteca e a API também não o encontra.
+    "GET /exercises/12": { status: 404, body: { detail: "Exercício não encontrado." } },
     "GET /workouts/previous-sets/14?load_mode=total": { body: [] },
   });
   await fireEvent.press(screen.getByRole("button", { name: "Opções de Supino reto" }));
@@ -512,4 +628,85 @@ test("usa o descanso padrão das preferências quando a rotina não define um", 
   await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
   expect(await screen.findByText("2:00")).toBeOnTheScreen();
   expect(syncRestNotification).toHaveBeenLastCalledWith(now + 120_000);
+});
+
+describe("API acordando (#201)", () => {
+  /** A biblioteca não responde: como o Render acordando, com 9 páginas para baixar. */
+  function mockSlowLibraryApi() {
+    return mockApi({
+      "GET /exercises/filters": hangingRoute,
+      "GET /routine-folders": { body: [folder] },
+      "GET /routines": { body: [] },
+      "GET /routines?folder_id=3": { body: [routine] },
+      "GET /routines/7": {
+        body: { ...routine, exercises: [{ exercise_id: 10, superset_id: null, rest_seconds: 90, sets: [target] }] },
+      },
+      "GET /exercises/10": { body: { id: 10, name: "Supino reto" } },
+      "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
+    });
+  }
+
+  test("as rotinas aparecem enquanto a biblioteca ainda carrega", async () => {
+    mockSlowLibraryApi();
+    await render(<WorkoutScreen />);
+
+    const start = await screen.findByRole("button", { name: "Começar Treino A" });
+    expect(screen.queryByText("Carregando rotinas…")).toBeNull();
+
+    // Começar antes de a biblioteca chegar busca só o nome que falta.
+    await fireEvent.press(start);
+    expect(await screen.findByText("Supino reto")).toBeOnTheScreen();
+    expect(screen.queryByText("Exercício #10")).toBeNull();
+  });
+
+  test("não espera mais que o prazo pelo nome que falta para começar a rotina", async () => {
+    mockApi({
+      "GET /exercises/filters": hangingRoute,
+      "GET /routine-folders": { body: [folder] },
+      "GET /routines": { body: [] },
+      "GET /routines?folder_id=3": { body: [routine] },
+      "GET /routines/7": {
+        body: { ...routine, exercises: [{ exercise_id: 10, superset_id: null, rest_seconds: 90, sets: [target] }] },
+      },
+      // O detalhe do exercício também não responde: o treino não pode ficar preso nele.
+      "GET /exercises/10": hangingRoute,
+      "GET /workouts/previous-sets/10?load_mode=total": { body: [] },
+    });
+    await render(<WorkoutScreen />);
+    const start = await screen.findByRole("button", { name: "Começar Treino A" });
+
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(start);
+      await act(async () => { jest.advanceTimersByTime(ROUTINE_NAMES_TIMEOUT_MS); });
+      expect(await screen.findByText("Exercício #10")).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("com rotinas no celular, mostra a cópia sem esperar a API", async () => {
+    mockStorage.set("offline-cache:4:routines", JSON.stringify({
+      version: 1,
+      savedAt: "2026-12-04T10:00:00.000Z",
+      data: { folders: [folder], routines: [{ ...routine, exercises: [] }] },
+    }));
+    mockApiHanging();
+    await render(<WorkoutScreen />);
+
+    expect(await screen.findByRole("button", { name: "Começar Treino A" })).toBeOnTheScreen();
+    // Ainda esperando a API: não diz que está sem conexão.
+    expect(screen.queryByText("Mostrando as rotinas salvas no celular.")).toBeNull();
+  });
+
+  test("'Começar treino vazio' funciona enquanto as rotinas carregam", async () => {
+    mockApiHanging();
+    await render(<WorkoutScreen />);
+    const start = await screen.findByRole("button", { name: "Começar treino vazio" });
+    expect(screen.getByText("Carregando rotinas…")).toBeOnTheScreen();
+
+    await fireEvent.press(start);
+
+    expect(await screen.findByText("Treino em andamento")).toBeOnTheScreen();
+  });
 });
