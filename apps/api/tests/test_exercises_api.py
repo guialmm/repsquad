@@ -239,11 +239,16 @@ def test_page_after_the_end_still_reports_the_total(client, db, library):
 
 def test_deleted_exercise_and_alias_are_hidden(client, db, library):
     library["agachamento"].deleted_at = datetime.now(UTC)
-    library["supino_halter"].aliases[0].deleted_at = datetime.now(UTC)  # "supino com halter"
+    alias = library["supino_halter"].aliases[0]
+    alias.alias = "peitoral de halter"  # palavras que só o sinônimo tem
+    db.flush()
+    assert names(client.get("/exercises", params={"q": "peitoral"})) == ["Supino reto com halteres"]
+
+    alias.deleted_at = datetime.now(UTC)
     db.flush()
 
     assert names(client.get("/exercises", params={"q": "agachamento"})) == []
-    assert names(client.get("/exercises", params={"q": "supino com halter"})) == []
+    assert names(client.get("/exercises", params={"q": "peitoral"})) == []
     assert client.get("/exercises").json()["total"] == 5
 
 
