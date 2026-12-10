@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/guialmm/repsquad/compare/api-v0.2.0...api-v0.3.0) (2026-12-10)
+
+
+### Features
+
+* **api:** busca de exercícios com palavras soltas, erro de digitação e populares primeiro ([#228](https://github.com/guialmm/repsquad/issues/228)) ([d778af7](https://github.com/guialmm/repsquad/commit/d778af704d46806bdfb02112c5bc44b893e9ae4d))
+* **api:** simplifica nomes de exercícios populares e amplia os sinônimos ([#229](https://github.com/guialmm/repsquad/issues/229)) ([7a9b22e](https://github.com/guialmm/repsquad/commit/7a9b22ea8ece54adf3bdc40ab7ec2124a0720e5a))
+
 ## [0.2.0](https://github.com/guialmm/repsquad/compare/api-v0.1.0...api-v0.2.0) (2026-12-09)
 
 
