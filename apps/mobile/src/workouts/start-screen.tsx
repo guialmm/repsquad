@@ -8,7 +8,7 @@ import { useAuth } from "@/auth/auth-context";
 import { ScreenHeader } from "@/components/screen-header";
 import type { Exercise } from "@/exercises/types";
 import { Text } from "@/components/text";
-import { countLabel, formatElapsed } from "@/format";
+import { formatElapsed } from "@/format";
 import { formatVolumeKg } from "@/history/formatters";
 import { formatSetWeight } from "@/routines/draft";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines/ui";
@@ -21,6 +21,7 @@ import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload, type Worko
 import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
 import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
+import { routineSummary } from "./routine-summary";
 import { RoutineUpdatePrompt } from "./routine-update-prompt";
 import { useWorkoutStartData } from "./use-workout-start-data";
 import { buildWorkoutDraft, routineExercisesFromDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
@@ -307,8 +308,6 @@ function StartChoices({ busy, onStart }: {
   // Sem nada para mostrar e a API ainda vai responder: continua "carregando".
   const loading = !ready || (ready.refreshing && !routines);
 
-  const names = new Map(library.map(({ id, name }) => [id, name]));
-
   return (
     <>
       <RoutineButton label="Começar treino vazio" primary onPress={() => onStart(null, [])} disabled={busy}
@@ -326,28 +325,20 @@ function StartChoices({ busy, onStart }: {
             <RoutineText>Mostrando as rotinas salvas no celular.</RoutineText>
           )}
           {routines?.data.routines.length === 0 && <EmptyRoutines />}
-          {routines?.data.routines.map((routine) => {
-            const preview = routine.exercises
-              .map(({ exercise_id }) => names.get(String(exercise_id)))
-              .filter(Boolean)
-              .join(", ");
-            return (
-              <RoutineCard key={routine.id}>
-                <View style={{ gap: 4 }}>
-                  <RoutineText heading>{routine.name}</RoutineText>
-                  <RoutineText>
-                    {preview || countLabel(routine.exercises.length, "exercício", "exercícios")}
-                  </RoutineText>
-                </View>
-                <RoutineButton
-                  label="Começar rotina"
-                  accessibilityLabel={`Começar ${routine.name}`}
-                  onPress={() => onStart(routine, library)}
-                  disabled={busy}
-                />
-              </RoutineCard>
-            );
-          })}
+          {routines?.data.routines.map((routine) => (
+            <RoutineCard key={routine.id}>
+              <View style={{ gap: 4 }}>
+                <RoutineText heading>{routine.name}</RoutineText>
+                <RoutineText>{routineSummary(routine, library)}</RoutineText>
+              </View>
+              <RoutineButton
+                label="Começar rotina"
+                accessibilityLabel={`Começar ${routine.name}`}
+                onPress={() => onStart(routine, library)}
+                disabled={busy}
+              />
+            </RoutineCard>
+          ))}
         </>
       )}
     </>

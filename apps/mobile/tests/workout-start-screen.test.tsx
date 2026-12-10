@@ -45,23 +45,29 @@ const target = { set_type: "normal", weight_kg: "27.50", reps: 8, rpe: "7.5" };
 function mockRoutineApi(
   restSeconds: number | null = 90,
   supersetId: number | null = 1,
-  { previous = [], send, secondExercise = 12, preferences, update, plannedExercises }: {
+  { previous = [], send, secondExercise = 12, preferences, update, plannedExercises, muscle }: {
     previous?: unknown[];
     send?: () => Promise<Response>;
     secondExercise?: number | null;
     preferences?: unknown;
     update?: () => Promise<Response>;
     plannedExercises?: unknown[];
+    muscle?: { code: string; label: string };
   } = {},
 ) {
   return mockApi({
     ...(preferences ? { "GET /me/preferences": { body: preferences } } : {}),
     ...(send ? { "POST /workouts": send } : {}),
     ...(update ? { "PUT /routines/7": update } : {}),
-    "GET /exercises/filters": { body: { muscles: [], equipment: [] } },
+    "GET /exercises/filters": {
+      body: { muscles: muscle ? [{ ...muscle, group: "Peito" }] : [], equipment: [] },
+    },
     "GET /exercises?page=1&limit=100": {
       body: {
-        items: [{ id: 10, name: "Supino reto", equipment: "barbell", is_custom: false, primary_muscles: [], secondary_muscles: [] }],
+        items: [{
+          id: 10, name: "Supino reto", equipment: "barbell", is_custom: false,
+          primary_muscles: muscle ? [muscle.code] : [], secondary_muscles: [],
+        }],
         page: 1, limit: 100, total: 1,
       },
     },
@@ -125,6 +131,13 @@ test("começa um treino vazio sem rede e recupera o mesmo rascunho ao reabrir", 
   expect(screen.queryByRole("button", { name: "Começar treino vazio" })).toBeNull();
   expect(randomUUID).toHaveBeenCalledTimes(1);
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("o cartão da rotina mostra o resumo e não a lista de exercícios", async () => {
+  mockRoutineApi(90, 1, { muscle: { code: "chest", label: "Peitoral" } });
+  await render(<WorkoutScreen />);
+  expect(await screen.findByText("2 exercícios · Peitoral")).toBeOnTheScreen();
+  expect(screen.queryByText("Supino reto")).toBeNull();
 });
 
 test("começa de uma rotina em cache e mantém as séries como metas na ordem original", async () => {
