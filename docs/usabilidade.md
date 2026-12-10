@@ -42,14 +42,14 @@ caminho sozinha. Quem conduz lê a tarefa em voz alta, como está escrita.
 | 8 | "Veja quanto você levantou no treino de ontem." | A pessoa abre o treino certo no Histórico e lê o volume |
 | 9 | "Crie um exercício que não existe na lista, por exemplo, um aparelho da sua academia." | O exercício aparece na busca de Exercícios |
 | 10 | "Passe a ver as cargas em libras e depois volte para quilos." | A unidade mudou nas telas e voltou |
-| 11 | "Crie um grupo com um amigo e combine uma meta de treinos por semana." | O grupo existe e a meta aparece no ranking |
+| 11 | "Crie um grupo com um amigo e combine uma meta de treinos por semana." | O grupo existe e a meta aparece em "Meta da semana", na tela do grupo |
 | 12 | "Sem internet (modo avião), faça um treino curto e finalize. Depois, ligue a internet." | O treino aparece no Histórico depois que a internet volta, sem duplicar |
 
 Exemplo de texto para a tarefa 3 (pode trocar pelos exercícios da sua academia):
 
 ```
 Treino B
-Puxada frente 3x12
+Puxada frontal 3x12
 Remada baixa 3x10
 Rosca direta 3x12
 Tríceps corda 3x15
