@@ -9,7 +9,7 @@ import { FocusRowProvider, useFocusScroll } from "./focus-scroll";
 export function RoutinePage({ children }: { children: ReactNode }) {
   const { colors, spacing } = useTheme();
   const { height } = useWindowDimensions();
-  const { scroll, keyboardOpen, focusRow } = useFocusScroll();
+  const { scroll, keyboardOpen, focusApi } = useFocusScroll();
   // Com o teclado aberto, sobra meia tela no fim: assim até a última linha chega ao topo.
   const bottom = spacing.xl * 2 + (keyboardOpen ? height / 2 : 0);
   return (
@@ -20,7 +20,7 @@ export function RoutinePage({ children }: { children: ReactNode }) {
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
-      <FocusRowProvider value={focusRow}>{children}</FocusRowProvider>
+      <FocusRowProvider value={focusApi}>{children}</FocusRowProvider>
     </ScrollView>
   );
 }

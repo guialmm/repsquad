@@ -25,12 +25,12 @@ beforeEach(() => {
   );
 });
 
-function Field() {
+function Field({ label = "carga" }: { label?: string }) {
   const row = useRef<HostInstance>(null);
-  const focusRow = useFocusRow(row);
+  const { onFocus, onBlur } = useFocusRow(row);
   return (
     <View ref={row}>
-      <TextInput accessibilityLabel="carga" onFocus={focusRow} />
+      <TextInput accessibilityLabel={label} onFocus={onFocus} onBlur={onBlur} />
     </View>
   );
 }
@@ -112,4 +112,33 @@ test("ao digitar o RPE no painel da série, a linha dela vai para o topo", async
   await fireEvent(screen.getByLabelText("RPE da série 1 de Supino"), "focus");
   await showKeyboard();
   expect(scrollTo).toHaveBeenCalledWith({ y: 300 - FOCUS_TOP_OFFSET, animated: true });
+});
+
+test("se o foco sai da série antes de o teclado abrir, não rola para ela", async () => {
+  await render(<RoutinePage><Field /></RoutinePage>);
+  await fireEvent(screen.getByLabelText("carga"), "focus");
+  await fireEvent(screen.getByLabelText("carga"), "blur");
+
+  await showKeyboard();
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test("um cálculo de posição atrasado de outra série não rola depois da troca de foco", async () => {
+  const pending: ((x: number, y: number) => void)[] = [];
+  (View.prototype as unknown as { measureLayout: jest.Mock }).measureLayout = jest.fn(
+    (_node: unknown, done: (x: number, y: number) => void) => { pending.push(done); },
+  );
+  await render(<RoutinePage><Field label="a" /><Field label="b" /></RoutinePage>);
+  await showKeyboard();
+
+  await fireEvent(screen.getByLabelText("a"), "focus");
+  await fireEvent(screen.getByLabelText("a"), "blur");
+  await fireEvent(screen.getByLabelText("b"), "focus");
+  expect(pending).toHaveLength(2);
+
+  await act(async () => { pending[0](0, 100); }); // resposta atrasada da série "a"
+  expect(scrollTo).not.toHaveBeenCalled();
+  await act(async () => { pending[1](0, 700); });
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+  expect(scrollTo).toHaveBeenCalledWith({ y: 700 - FOCUS_TOP_OFFSET, animated: true });
 });

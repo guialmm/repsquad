@@ -106,7 +106,7 @@ export function SeriesRow({ index, name, fields, disabled, completed = false, be
   const { colors } = useTheme();
   const [options, setOptions] = useState(false);
   const row = useRef<HostInstance>(null);
-  const focusRow = useFocusRow(row);
+  const { onFocus: focusRow, onBlur: blurRow } = useFocusRow(row);
   const reference = `série ${index + 1} de ${name}`;
   const type = TYPES.find(({ value }) => value === fields.type) ?? TYPES[0];
   return (
@@ -121,26 +121,27 @@ export function SeriesRow({ index, name, fields, disabled, completed = false, be
         </Pressable>
         {before}
         <SetValueInput label={`Carga (kg) da ${reference}`} keyboardType="decimal-pad" value={fields.weight}
-          completed={completed} disabled={disabled} onFocus={focusRow} onChange={(weight) => onChange({ weight })} />
+          completed={completed} disabled={disabled} onFocus={focusRow} onBlur={blurRow} onChange={(weight) => onChange({ weight })} />
         <SetValueInput label={`Repetições da ${reference}`} keyboardType="number-pad" value={fields.reps}
-          completed={completed} disabled={disabled} onFocus={focusRow} onChange={(reps) => onChange({ reps })} />
+          completed={completed} disabled={disabled} onFocus={focusRow} onBlur={blurRow} onChange={(reps) => onChange({ reps })} />
         {after}
       </View>
       {note}
-      {options && <SetOptions fields={fields} reference={reference} disabled={disabled} onFocus={focusRow}
+      {options && <SetOptions fields={fields} reference={reference} disabled={disabled} onFocus={focusRow} onBlur={blurRow}
         onChange={onChange} onSave={onSave} onRemove={onRemove} />}
     </View>
   );
 }
 
 /** Campo de carga ou de reps. Série aberta: borda visível (3:1), para o campo vazio ser visto. Série feita: só o número. */
-function SetValueInput({ label, keyboardType, value, completed, disabled, onFocus, onChange }: {
+function SetValueInput({ label, keyboardType, value, completed, disabled, onFocus, onBlur, onChange }: {
   label: string;
   keyboardType: "decimal-pad" | "number-pad";
   value: string;
   completed: boolean;
   disabled: boolean;
   onFocus: () => void;
+  onBlur: () => void;
   onChange: (value: string) => void;
 }) {
   const { colors, radius } = useTheme();
@@ -155,6 +156,7 @@ function SetValueInput({ label, keyboardType, value, completed, disabled, onFocu
       placeholderTextColor={colors.textMuted}
       selectTextOnFocus
       onFocus={onFocus}
+      onBlur={onBlur}
       onChangeText={onChange}
       style={[seriesStyles.colInput, seriesStyles.input, fontFor("600", fontsReady), {
         color: colors.text,
@@ -167,11 +169,12 @@ function SetValueInput({ label, keyboardType, value, completed, disabled, onFocu
 }
 
 /** Painel aberto pelo número da série: tipo da série, RPE e salvar. */
-function SetOptions({ fields, reference, disabled, onFocus, onChange, onSave, onRemove }: {
+function SetOptions({ fields, reference, disabled, onFocus, onBlur, onChange, onSave, onRemove }: {
   fields: DraftSet;
   reference: string;
   disabled: boolean;
   onFocus: () => void;
+  onBlur: () => void;
   onChange: (change: Partial<DraftSet>) => void;
   onSave?: () => void;
   onRemove?: () => void;
@@ -197,6 +200,7 @@ function SetOptions({ fields, reference, disabled, onFocus, onChange, onSave, on
           placeholder="—"
           placeholderTextColor={colors.textMuted}
           onFocus={onFocus}
+          onBlur={onBlur}
           onChangeText={(rpe) => onChange({ rpe })}
           style={[seriesStyles.rpe, fontFor("600", fontsReady), {
             color: colors.text, backgroundColor: colors.surface,
