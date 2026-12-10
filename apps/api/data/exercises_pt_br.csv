@@ -31,9 +31,9 @@ Split_Squat_with_Dumbbells,Agachamento búlgaro,búlgaro|búlgaro com halter|spl
 Leg_Press,Leg press 45°,leg press|leg 45|leg press 45|leg press inclinado|prensa de pernas|prensa|legpress|prensa 45|leg press machine
 Narrow_Stance_Leg_Press,Leg press pés juntos,leg press fechado
 Leg_Extensions,Cadeira extensora,extensora|extensora de perna|extensão de joelhos|extensão de perna|extensão de pernas|extensor de perna|leg extension|quad extension
-Barbell_Lunge,Afundo com barra,afundo barra|avanço com barra
+Barbell_Lunge,Afundo com barra,afundo barra|avanço com barra|afundo
 Dumbbell_Lunges,Afundo com halteres,afundo com halter|avanço com halter|afundo halter|avanço halter|lunge|dumbbell lunge
-Barbell_Walking_Lunge,Passada com barra,avanço caminhando|walking lunge
+Barbell_Walking_Lunge,Passada com barra,avanço caminhando|walking lunge|passada
 Bodyweight_Walking_Lunge,Passada sem peso,passada livre|avanço caminhando sem peso
 Barbell_Step_Ups,Step up com barra,step up|subida no banco com barra
 Dumbbell_Step_Ups,Step up com halteres,subida no banco com halter|step up halter
@@ -86,7 +86,7 @@ Seated_Cable_Rows,Remada baixa,remada baixa|remada sentada|remada no cabo|pulley
 T-Bar_Row_with_Handle,Remada cavalinho,cavalinho|remada T|t-bar row|remada barra T|t bar row|tbar row
 Hyperextensions_Back_Extensions,Extensão lombar (banco romano),hiperextensão lombar|banco romano|lombar
 Superman,Superman (lombar no solo),superman|extensão lombar no solo
-Barbell_Shrug,Encolhimento com barra,shrug|encolhimento de ombros
+Barbell_Shrug,Encolhimento com barra,shrug|encolhimento de ombros|encolhimento
 Dumbbell_Shrug,Encolhimento com halteres,encolhimento com halter|shrug com halter|trapézio com halter|dumbbell shrug
 Cable_Shrugs,Encolhimento na polia,encolhimento no cabo|shrug no cabo
 Upright_Barbell_Row,Remada alta com barra,remada alta|upright row
