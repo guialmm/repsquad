@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/guialmm/repsquad/compare/mobile-v1.0.0...mobile-v1.1.0) (2026-12-10)
+
+
+### Features
+
+* **mobile:** resume cada rotina da aba Treino em uma linha ([#226](https://github.com/guialmm/repsquad/issues/226)) ([2e32301](https://github.com/guialmm/repsquad/commit/2e32301293dc140c50528c44bc6998cc81f69c46))
+
+
+### Bug Fixes
+
+* **mobile:** leva a série em foco para o topo quando o teclado abre ([#227](https://github.com/guialmm/repsquad/issues/227)) ([6ff0840](https://github.com/guialmm/repsquad/commit/6ff084053ff6134d026cf188dddb242cee33120f))
+
 ## [1.0.0](https://github.com/guialmm/repsquad/compare/mobile-v1.0.0...mobile-v1.0.0) (2026-12-09)
 
 
