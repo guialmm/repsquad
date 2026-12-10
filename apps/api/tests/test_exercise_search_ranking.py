@@ -103,3 +103,18 @@ def test_typo_search_keeps_the_total_and_filters(client, supinos):
 
 def test_gibberish_has_no_results(client, supinos):
     assert names(client, q="qwertyuiop") == []
+
+
+def test_deadlift_in_english_lists_the_popular_one_first(client, db):
+    from app.seed.exercises import TRANSLATIONS_CSV, load_translations
+
+    translations = load_translations(TRANSLATIONS_CSV)
+    for source_id, original in (
+        ("Sumo_Deadlift", "Sumo Deadlift"),
+        ("Stiff-Legged_Barbell_Deadlift", "Stiff-Legged Barbell Deadlift"),
+        ("Barbell_Deadlift", "Barbell Deadlift"),
+    ):
+        t = translations[source_id]
+        make_exercise(db, source_id=source_id, name=original, name_pt=t.name_pt, aliases=t.aliases)
+
+    assert names(client, q="deadlift")[0] == "Levantamento terra"
