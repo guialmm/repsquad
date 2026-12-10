@@ -119,6 +119,8 @@ Logins e senhas são sempre da própria pessoa: nenhuma IA cria conta nem cola s
 
 ## App no Android (APK)
 
+**Baixar o APK:** na [página das releases](https://github.com/guialmm/repsquad/releases), pegue o `.apk` da release `mobile-v…` mais nova, em **Assets**. A primeira é a [mobile-v1.0.0](https://github.com/guialmm/repsquad/releases/tag/mobile-v1.0.0). As releases `api-v…` são da API e não têm APK.
+
 Quem usa iPhone continua no **Expo Go**. Quem usa Android pode instalar o app de verdade, com um APK gerado pelo [EAS Build](https://docs.expo.dev/build/introduction/) no plano grátis. A configuração está em `apps/mobile/eas.json`, e o porquê de cada perfil, no [ADR 0010](docs/adr/0010-apk-com-eas-build.md).
 
 | Perfil | O que gera | Fala com |
@@ -145,7 +147,7 @@ npx eas-cli@latest build -p android --profile preview
 
 ### Instalar no Android
 
-1. Abra no celular o link da build que o guialmm mandou e toque em **Instalar** (ou baixe o `.apk`).
+1. Abra no celular a [página das releases](https://github.com/guialmm/repsquad/releases), baixe o `.apk` da versão mais nova e toque nele para instalar.
 2. O Android avisa que o arquivo vem de **fonte desconhecida**. Toque em **Configurações** e ative **Permitir desta fonte** para o navegador (ou o app de arquivos) que está abrindo o APK. Depois volte e toque em **Instalar**.
 3. Se o Play Protect avisar que não conhece o app, toque em **Mais detalhes → Instalar mesmo assim**. É esperado: o app não está na Play Store.
 4. Abra o RepSquad. A primeira chamada pode levar ~1 minuto, porque a API grátis dorme.
