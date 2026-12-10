@@ -1,19 +1,26 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { useTheme } from "@/theme";
 
+import { FocusRowProvider, useFocusScroll } from "./focus-scroll";
+
 export function RoutinePage({ children }: { children: ReactNode }) {
   const { colors, spacing } = useTheme();
+  const { height } = useWindowDimensions();
+  const { scroll, keyboardOpen, focusRow } = useFocusScroll();
+  // Com o teclado aberto, sobra meia tela no fim: assim até a última linha chega ao topo.
+  const bottom = spacing.xl * 2 + (keyboardOpen ? height / 2 : 0);
   return (
     <ScrollView
+      ref={scroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xl * 2, gap: spacing.md }}
+      contentContainerStyle={{ padding: spacing.md, paddingBottom: bottom, gap: spacing.md }}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
-      {children}
+      <FocusRowProvider value={focusRow}>{children}</FocusRowProvider>
     </ScrollView>
   );
 }
