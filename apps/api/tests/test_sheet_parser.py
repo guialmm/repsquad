@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app.exercises.search import normalize_search_text
 from app.routines.sheet_parser import (
     MAX_REPS,
     MAX_SETS,
@@ -420,3 +421,18 @@ def test_text_after_a_dash_is_a_note_about_the_exercise() -> None:
     result = parse_sheet("Supino reto - pausa no peito 4x8", INDEX)
 
     assert [_ids(r) for r in result.routines] == [[SUPINO]]
+
+
+@pytest.mark.parametrize(
+    ("term", "source_id"),
+    [
+        ("afundo", "Barbell_Lunge"),
+        ("passada", "Barbell_Walking_Lunge"),
+        ("encolhimento", "Barbell_Shrug"),
+        ("puxada frontal aberta", "Wide-Grip_Lat_Pulldown"),  # nome antigo, depois de simplificado
+        ("remada baixa (triângulo)", "Seated_Cable_Rows"),
+        ("puxada frente", "Wide-Grip_Lat_Pulldown"),
+    ],
+)
+def test_real_catalog_keeps_terms_the_importer_already_knew(term: str, source_id: str) -> None:
+    assert _real_index()[normalize_search_text(term)] == source_id
