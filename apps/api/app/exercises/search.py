@@ -4,7 +4,7 @@ import re
 import unicodedata
 from difflib import get_close_matches
 
-from sqlalchemy import String, and_, case, exists, func, or_, select
+from sqlalchemy import String, and_, case, exists, func, literal, or_, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -98,7 +98,8 @@ def search_exercises(
 
     - `q`: palavras do nome em pt-BR, do nome original ou de um sinônimo, em qualquer ordem e
       sem ligar para acento. Se nada casar, tenta de novo corrigindo erros de digitação.
-    - Ordem: nome em pt-BR antes do original, os populares (`popular.py`) e depois A–Z.
+    - Ordem: nome em pt-BR antes do original, nome exato do que foi digitado, populares
+      (`popular.py`) e depois A–Z.
     - `muscles`: músculo primário ou secundário em qualquer um dos códigos (OU).
     - `equipment`: qualquer um dos equipamentos (OU). Músculo e equipamento juntos: E.
     """
@@ -120,14 +121,15 @@ def search_exercises(
     if equipment:
         filters.append(Exercise.equipment.in_([e.value for e in equipment]))
 
-    items, total = _page(session, [*filters, *_token_conditions(tokens)], page, limit)
+    term = normalize_search_text(q or "")
+    items, total = _page(session, [*filters, *_token_conditions(tokens)], page, limit, term)
     if total or not tokens:
         return items, total
     # Nada achado: pode ser erro de digitação. Troca as palavras desconhecidas pelas parecidas.
     fixed = correct_typos(tokens, _vocabulary(session, owner_id))
     if fixed == tokens:
         return items, total
-    return _page(session, [*filters, *_token_conditions(fixed)], page, limit)
+    return _page(session, [*filters, *_token_conditions(fixed)], page, limit, " ".join(fixed))
 
 
 def _token_conditions(tokens: list[str]) -> list[ColumnElement[bool]]:
@@ -170,8 +172,25 @@ def _vocabulary(session: Session, owner_id: int | None) -> set[str]:
     }
 
 
+def _exact_match(term: str) -> ColumnElement[bool]:
+    """O texto digitado é, por inteiro, o nome (pt-BR ou original) ou um sinônimo."""
+    return or_(
+        _searchable(Exercise.name) == term,
+        exists().where(
+            ExerciseTranslation.exercise_id == Exercise.id,
+            ExerciseTranslation.deleted_at.is_(None),
+            _searchable(ExerciseTranslation.name) == term,
+        ),
+        exists().where(
+            ExerciseAlias.exercise_id == Exercise.id,
+            ExerciseAlias.deleted_at.is_(None),
+            _searchable(ExerciseAlias.alias) == term,
+        ),
+    )
+
+
 def _page(
-    session: Session, conditions: list[ColumnElement[bool]], page: int, limit: int
+    session: Session, conditions: list[ColumnElement[bool]], page: int, limit: int, term: str = ""
 ) -> tuple[list[Exercise], int]:
     pt_name = (
         select(ExerciseTranslation.name)
@@ -189,6 +208,8 @@ def _page(
         .where(*conditions)
         .order_by(
             and_(pt_name.is_(None), Exercise.owner_id.is_(None)),
+            # Nome ou sinônimo igual ao que foi digitado vem antes de tudo (só com texto).
+            case((_exact_match(term), 0), else_=1) if term else literal(0),
             # Populares sobem, na ordem da lista; o resto segue em ordem alfabética.
             case(_POPULAR_RANK, value=Exercise.source_id, else_=len(_POPULAR_RANK)),
             func.lower(func.coalesce(pt_name, Exercise.name)),

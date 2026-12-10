@@ -118,3 +118,41 @@ def test_deadlift_in_english_lists_the_popular_one_first(client, db):
         make_exercise(db, source_id=source_id, name=original, name_pt=t.name_pt, aliases=t.aliases)
 
     assert names(client, q="deadlift")[0] == "Levantamento terra"
+
+
+def test_exact_match_beats_popularity(client, db):
+    make_exercise(
+        db,
+        source_id="EZ-Bar_Skullcrusher",
+        name="EZ-Bar Skullcrusher",
+        name_pt="Tríceps testa com barra W",
+    )
+    make_exercise(
+        db,
+        source_id="Lying_Triceps_Press",
+        name="Lying Triceps Press",
+        name_pt="Tríceps testa com barra",
+    )
+
+    assert names(client, q="tríceps testa com barra") == [
+        "Tríceps testa com barra",  # nome exato, mesmo sendo o menos popular
+        "Tríceps testa com barra W",
+    ]
+    # Sem nome exato, a popularidade volta a decidir.
+    assert names(client, q="triceps testa")[0] == "Tríceps testa com barra W"
+
+
+def test_exact_match_on_an_alias_also_comes_first(client, db):
+    make_exercise(
+        db, source_id="x_assistido", name="Assisted Squat", name_pt="Agachamento livre assistido"
+    )
+    make_exercise(
+        db,
+        source_id="Barbell_Squat",
+        name="Barbell Squat",
+        name_pt="Agachamento com barra",
+        aliases=["agachamento livre"],
+    )
+    make_exercise(db, source_id="x_a", name="A Squat", name_pt="Agachamento livre alto")
+
+    assert names(client, q="agachamento livre")[0] == "Agachamento com barra"

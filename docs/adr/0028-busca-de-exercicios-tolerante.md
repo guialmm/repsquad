@@ -18,6 +18,7 @@ atrás de "Supino afundo" e de variações pouco usadas.
 - **Erro de digitação:** só quando nada é achado, cada palavra que a biblioteca não conhece
   é trocada pela mais parecida (`difflib`, limiar 0,75, palavras com 4 letras ou mais) e a
   busca roda de novo. Sem extensão do Postgres e sem migração.
+- **Nome exato primeiro:** se o texto digitado é, por inteiro, o nome ou um sinônimo, esse exercício vem antes dos populares ("tríceps testa com barra" não perde para a variante "com barra W").
 - **Populares primeiro:** `app/exercises/popular.py` guarda uma lista ordenada de `source_id`.
   Entre os resultados, quem está na lista sobe, na ordem dela; o resto segue em ordem
   alfabética. Não há aba nem seção separada. Os exercícios próprios da pessoa e os sem
