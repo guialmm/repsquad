@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 
 import { ExerciseBlock, SeriesRow, seriesStyles } from "@/components/exercise-series";
 import { Text } from "@/components/text";
@@ -17,11 +18,12 @@ import { orderedExercises, pickWorkoutExercise, type WorkoutDraft } from "./work
 
 type LiveSet = WorkoutDraft["exercises"][number]["sets"][number];
 
-export function LiveSets({ draft, ownerId, token, disabled, onChange }: {
+export function LiveSets({ draft, ownerId, token, disabled, reduceMotion, onChange }: {
   draft: WorkoutDraft;
   ownerId: number;
   token: string;
   disabled: boolean;
+  reduceMotion: boolean;
   onChange: (draft: WorkoutDraft, rest?: { exercise: string; seconds: number }) => void;
 }) {
   const [picking, setPicking] = useState<"add" | number | null>(null);
@@ -70,7 +72,7 @@ export function LiveSets({ draft, ownerId, token, disabled, onChange }: {
         >
           {exercise.sets.map((set, index) => (
             <LiveSetRow key={index} set={set} index={index} name={exercise.name} disabled={locked}
-              previous={previous?.[position]?.[index]}
+              reduceMotion={reduceMotion} previous={previous?.[position]?.[index]}
               onSave={(next) => changeSets(position, (sets) =>
                 sets.map((item, i) => i === index ? next : item), next.completed && !set.completed)} />
           ))}
@@ -98,12 +100,13 @@ function AddIcon() {
   return <Ionicons name="add" size={18} color={colors.text} />;
 }
 
-function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
+function LiveSetRow({ set, index, name, previous, disabled, reduceMotion, onSave }: {
   set: LiveSet;
   previous?: PreviousSet;
   index: number;
   name: string;
   disabled: boolean;
+  reduceMotion: boolean;
   onSave: (set: LiveSet) => void;
 }) {
   const { colors, radius } = useTheme();
@@ -114,6 +117,19 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
   const [error, setError] = useState<string | null>(null);
   const reference = `série ${index + 1} de ${name}`;
   const hasPrevious = previous && (previous.weight_kg !== null || previous.reps !== null);
+  const completedBefore = useRef(set.completed);
+  const checkScale = useSharedValue(1);
+  const checkMotion = useAnimatedStyle(() => ({ transform: [{ scale: checkScale.get() }] }));
+
+  useEffect(() => {
+    const justCompleted = set.completed && !completedBefore.current;
+    completedBefore.current = set.completed;
+    if (justCompleted && !reduceMotion) {
+      checkScale.set(withSequence(withTiming(1.18, { duration: 80 }), withTiming(1, { duration: 120 })));
+    } else {
+      checkScale.set(1);
+    }
+  }, [checkScale, reduceMotion, set.completed]);
 
   function save(completed: boolean) {
     try {
@@ -171,7 +187,9 @@ function LiveSetRow({ set, index, name, previous, disabled, onSave }: {
               },
             ]}
           >
-            <Ionicons name="checkmark" size={20} color={set.completed ? colors.surface : colors.textMuted} />
+            <Animated.View style={checkMotion}>
+              <Ionicons name="checkmark" size={20} color={set.completed ? colors.surface : colors.textMuted} />
+            </Animated.View>
           </Pressable>
         </View>
       }
