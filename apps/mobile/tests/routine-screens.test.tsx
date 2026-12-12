@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { API_URL } from "@/api/client";
 import RoutinesScreen from "@/app/(tabs)/routines";
@@ -7,6 +8,7 @@ import { useAuth } from "@/auth/auth-context";
 import { mockApi, mockApiHanging } from "./helpers/mock-api";
 
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
+jest.mock("expo-router", () => ({ router: { setParams: jest.fn() }, useLocalSearchParams: jest.fn() }));
 
 const folder = { id: 3, name: "Força", position: 0 };
 const routine = { id: 4, name: "Treino A", folder_id: 3, position: 0 };
@@ -19,6 +21,7 @@ const unfiled = "GET /routines";
 const filed = "GET /routines?folder_id=3";
 
 beforeEach(() => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({});
   jest.mocked(useAuth).mockReturnValue({
     token: "token-da-conta", user: null, isLoading: false,
     signIn: jest.fn(), signUp: jest.fn(), signOut: jest.fn(),
@@ -33,6 +36,15 @@ function posted(fetch: ReturnType<typeof mockApi>, path: string, method: string)
   const matching = fetch.mock.calls.find(([url, init]) => url === `${API_URL}${path}` && init?.method === method);
   return JSON.parse(String(matching?.[1]?.body));
 }
+
+test("abre a importação pelo atalho e limpa o parâmetro ao fechar", async () => {
+  mockApiHanging();
+  jest.mocked(useLocalSearchParams).mockReturnValue({ action: "import" });
+  await render(<RoutinesScreen />);
+  expect(await screen.findByRole("header", { name: "Importar ficha" })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+  expect(router.setParams).toHaveBeenCalledWith({ action: undefined });
+});
 
 test("mostra o carregamento antes de as fichas chegarem", async () => {
   mockApiHanging();

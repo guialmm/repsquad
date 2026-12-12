@@ -29,17 +29,20 @@ type Dialog =
   | { kind: "delete"; resource: "routine-folders" | "routines"; id: number; name: string }
   | { kind: "import" };
 
-export function RoutineLibrary() {
+type LibraryEntry = { openImport?: boolean; onImportClosed?: () => void };
+
+export function RoutineLibrary(entry: LibraryEntry) {
   return (
     <RequireAccount loading="Carregando fichas…" redirect={false}>
-      {(token) => <AccountLibrary key={token} token={token} />}
+      {(token) => <AccountLibrary key={token} token={token} {...entry} />}
     </RequireAccount>
   );
 }
 
-function AccountLibrary({ token }: { token: string }) {
+function AccountLibrary({ token, openImport, onImportClosed }: LibraryEntry & { token: string }) {
   const { colors } = useTheme();
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [localDialog, setDialog] = useState<Dialog | null>(null);
+  const dialog: Dialog | null = openImport ? { kind: "import" } : localDialog;
   const [saving, setSaving] = useState(false);
   // A importação manda os próprios pedidos: enquanto grava, o diálogo não fecha.
   // É um ref, e não um estado, para valer já no instante em que o envio começa.
@@ -57,6 +60,7 @@ function AccountLibrary({ token }: { token: string }) {
   function show(next: Dialog | null) {
     if (currentMutation.current || importing.current) return;
     setDialogError(null);
+    if (openImport && next === null) onImportClosed?.();
     setDialog(next);
   }
 
@@ -207,7 +211,7 @@ function AccountLibrary({ token }: { token: string }) {
               <ImportSheet token={token} onCancel={() => show(null)} onBusyChange={(busy) => { importing.current = busy; }}
                 onSaved={() => {
                   importing.current = false;
-                  setDialog(null);
+                  show(null);
                   reload();
                 }} />
             ) : dialog.kind === "routine" ? (
