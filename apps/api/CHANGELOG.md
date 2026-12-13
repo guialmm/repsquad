@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/guialmm/repsquad/compare/api-v0.3.0...api-v0.4.0) (2026-12-13)
+
+
+### Features
+
+* **api:** compartilha rotina por código e permite copiar a de outra pessoa ([#240](https://github.com/guialmm/repsquad/issues/240)) ([036fad6](https://github.com/guialmm/repsquad/commit/036fad6d6365bca8a2192be83a603c38dbbafa19))
+* **api:** cria a tabela de códigos para compartilhar rotinas ([#239](https://github.com/guialmm/repsquad/issues/239)) ([44aa959](https://github.com/guialmm/repsquad/commit/44aa959b8d8dc845623405978e712dc54de7f10b))
+
 ## [0.3.0](https://github.com/guialmm/repsquad/compare/api-v0.2.0...api-v0.3.0) (2026-12-10)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0](https://github.com/guialmm/repsquad/compare/mobile-v1.1.0...mobile-v1.2.0) (2026-12-13)
+
+
+### Features
+
+* **api:** compartilha rotina por código e permite copiar a de outra pessoa ([#240](https://github.com/guialmm/repsquad/issues/240)) ([036fad6](https://github.com/guialmm/repsquad/commit/036fad6d6365bca8a2192be83a603c38dbbafa19))
+* **mobile:** adiciona boas-vindas e configuração inicial ([#233](https://github.com/guialmm/repsquad/issues/233)) ([b0e15d9](https://github.com/guialmm/repsquad/commit/b0e15d9a9f314a68e0c83816f24e4dc69055a460))
+* **mobile:** adiciona microinteracoes no treino ([#231](https://github.com/guialmm/repsquad/issues/231)) ([15d79fd](https://github.com/guialmm/repsquad/commit/15d79fd7a04e3cd7c667063d4326cab116642e7b))
+
 ## [1.1.0](https://github.com/guialmm/repsquad/compare/mobile-v1.0.0...mobile-v1.1.0) (2026-12-10)
 
 
