@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
-import { StyleSheet } from "react-native";
+import { Share, StyleSheet } from "react-native";
 import { useReducedMotion, withSequence } from "react-native-reanimated";
 
 import WorkoutScreen from "@/app/(tabs)";
@@ -235,6 +235,20 @@ test("resume as séries feitas e mostra os recordes só após a API confirmar", 
   expect(await screen.findByText("Supino reto · Maior carga · 27,5 kg")).toBeOnTheScreen();
   expect(screen.getByText("Recordes batidos")).toBeOnTheScreen();
   expect(screen.queryByText("Treino salvo na fila de envio.")).toBeNull();
+});
+
+test("ao finalizar, o resumo lista os exercícios e compartilha o treino pela folha do sistema", async () => {
+  const share = jest.spyOn(Share, "share").mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
+  mockRoutineApi(90, null, { secondExercise: null });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Finalizar treino" }));
+  expect(await screen.findByText("Resumo do treino")).toBeOnTheScreen();
+  expect(screen.getByText(/Supino reto: 1 série, melhor/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Compartilhar treino" }));
+  expect(share).toHaveBeenCalledWith({ message: expect.stringContaining("Treino A") });
+  expect(share.mock.calls[0][0].message).toContain("Feito no RepSquad");
 });
 
 test.each([false, true])("confirma a série salva com Reduzir Movimento = %s", async (reduced) => {
