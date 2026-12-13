@@ -57,8 +57,13 @@ export function ShareCardPager({ draft, endTime }: { draft: WorkoutDraft; endTim
   const cards = useRef<(HostInstance | null)[]>([]);
 
   async function pickPhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+    setMessage(undefined);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+    } catch {
+      setMessage("Não foi possível abrir a galeria. Tente de novo ou use um dos fundos prontos.");
+    }
   }
 
   async function share() {

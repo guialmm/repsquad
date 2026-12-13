@@ -54,3 +54,10 @@ test("avisa quando o aparelho não consegue compartilhar a imagem", async () => 
   await fireEvent.press(screen.getByRole("button", { name: "Compartilhar imagem" }));
   expect(await screen.findByText("Não foi possível compartilhar a imagem neste aparelho.")).toBeOnTheScreen();
 });
+
+test("avisa quando a galeria não abre", async () => {
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockRejectedValueOnce(new Error("sem permissão"));
+  await render(<ShareCardPager draft={draft} endTime={endTime} />);
+  await fireEvent.press(screen.getByRole("button", { name: "Usar uma foto" }));
+  expect(await screen.findByText("Não foi possível abrir a galeria. Tente de novo ou use um dos fundos prontos.")).toBeOnTheScreen();
+});
