@@ -45,3 +45,4 @@ como é, sem precisar perguntar.
 | [0027](0027-catalogo-de-exercicios-repsquad.md) | Exercícios do RepSquad na biblioteca pública | proposto |
 | [0028](0028-busca-de-exercicios-tolerante.md) | Busca de exercícios: palavras soltas, erro de digitação e populares primeiro | proposto |
 | [0029](0029-retorno-tatil-no-treino.md) | Retorno tátil no treino com Expo Haptics | proposto |
+| [0030](0030-cartao-do-treino-em-imagem.md) | Cartão do treino em imagem | proposto |

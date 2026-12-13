@@ -23,6 +23,7 @@ jest.mock("@/workouts/outbox-context", () => ({
   useOutbox: jest.fn(),
 }));
 jest.mock("@/workouts/rest-notification", () => ({ syncRestNotification: jest.fn() }));
+jest.mock("@/workouts/share-card", () => ({ ShareCardPager: () => null }));
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
 jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(async () => {}), ImpactFeedbackStyle: { Light: "light" } }));
