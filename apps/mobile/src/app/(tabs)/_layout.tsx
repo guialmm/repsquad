@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
 import { BrandLoading } from "@/components/brand-loading";
+import { FirstRun } from "@/onboarding/first-run";
 import { useTheme } from "@/theme";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -23,17 +24,17 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
 }
 
 export default function TabsLayout() {
-  const { token, isLoading } = useAuth();
+  const { token, user, isLoading } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   if (isLoading) return <BrandLoading />;
 
-  if (!token) {
+  if (!token || !user) {
     return <Redirect href="/login" />;
   }
 
-  return (
+  const tabs = (
     <Tabs
       screenOptions={{
         // Sem barra de título: cada aba mostra o próprio título grande, no topo da tela.
@@ -87,4 +88,6 @@ export default function TabsLayout() {
       />
     </Tabs>
   );
+
+  return <FirstRun key={user.id} ownerId={user.id} token={token}>{tabs}</FirstRun>;
 }

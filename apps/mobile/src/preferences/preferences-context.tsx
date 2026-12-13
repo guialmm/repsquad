@@ -29,6 +29,7 @@ type PreferencesValue = {
   save: (patch: PreferencesPatch) => Promise<void>;
   /** Unidade escolhida no cadastro, só para a conta criada: enviada (e reenviada) até a API aceitar. */
   rememberInitialUnit: (ownerId: number, unit: WeightUnit) => Promise<void>;
+  saveOnboardingUnit: (unit: WeightUnit) => Promise<void>;
 };
 
 const PreferencesContext = createContext<PreferencesValue>({
@@ -37,6 +38,7 @@ const PreferencesContext = createContext<PreferencesValue>({
     throw new Error("Preferências indisponíveis.");
   },
   rememberInitialUnit: async () => {},
+  saveOnboardingUnit: async () => { throw new Error("Preferências indisponíveis."); },
 });
 
 function cacheKey(ownerId: number) {
@@ -135,13 +137,15 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       try {
         if (unit && unitChoices.current === choices) {
           const mine = ++writes.current;
-          const request = patchPreferences(authToken, { weight_unit: unit }, signal);
+          const request = patchPreferences(authToken, { weight_unit: unit }, signal).then(async (saved) => {
+            pending.current.delete(owner);
+            await writePending(owner, null);
+            return saved;
+          });
           resending.current = request;
           const saved = await request.finally(() => {
             if (resending.current === request) resending.current = null;
           });
-          pending.current.delete(owner);
-          await writePending(owner, null);
           if (!signal.aborted && writes.current === mine) apply(owner, saved);
           return;
         }
@@ -174,18 +178,32 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     apply(ownerId, saved);
   }, [token, ownerId, apply]);
 
-  const rememberInitialUnit = useCallback(async (owner: number, unit: WeightUnit) => {
-    // kg já é o padrão da conta nova: só lb precisa ser enviado.
-    if (unit === "kg") return;
+  const queueUnit = useCallback(async (owner: number, unit: WeightUnit) => {
     pending.current.set(owner, unit);
     await writePending(owner, unit);
     setRetry((count) => count + 1);
   }, []);
 
+  const rememberInitialUnit = useCallback(async (owner: number, unit: WeightUnit) => {
+    // kg já é o padrão da conta nova: só lb precisa ser enviado.
+    if (unit === "lb") await queueUnit(owner, unit);
+  }, [queueUnit]);
+
+  const saveOnboardingUnit = useCallback(async (unit: WeightUnit) => {
+    if (ownerId === null) throw new Error("Faça login para continuar.");
+    writes.current += 1;
+    await resending.current?.catch(() => {});
+    const current = loaded?.ownerId === ownerId ? loaded.preferences : await readCache(ownerId);
+    const preferences = { ...(current ?? DEFAULT_PREFERENCES), weight_unit: unit };
+    await writeCache(ownerId, preferences);
+    setLoaded({ ownerId, preferences });
+    await queueUnit(ownerId, unit);
+  }, [loaded, ownerId, queueUnit]);
+
   const preferences =
     loaded && loaded.ownerId === ownerId ? loaded.preferences : DEFAULT_PREFERENCES;
   return (
-    <PreferencesContext.Provider value={{ preferences, save, rememberInitialUnit }}>
+    <PreferencesContext.Provider value={{ preferences, save, rememberInitialUnit, saveOnboardingUnit }}>
       {children}
     </PreferencesContext.Provider>
   );

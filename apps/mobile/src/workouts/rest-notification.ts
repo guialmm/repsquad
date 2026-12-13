@@ -19,6 +19,25 @@ let requestedPermission = false;
 let version = 0;
 let queue: Promise<void> = Promise.resolve();
 
+async function ensureRestChannel() {
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: "Descanso do treino",
+      importance: AndroidImportance.DEFAULT,
+    });
+  }
+}
+
+export async function requestRestNotificationPermission() {
+  if (!native) return;
+  await ensureRestChannel();
+  const permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted && permission.canAskAgain) {
+    requestedPermission = true;
+    await Notifications.requestPermissionsAsync();
+  }
+}
+
 /** Só o prazo mais recente ganha um aviso, mesmo quando vários ajustes chegam juntos. */
 export function syncRestNotification(endsAt: number | null) {
   if (!native) return;
@@ -28,12 +47,7 @@ export function syncRestNotification(endsAt: number | null) {
     await Notifications.cancelScheduledNotificationAsync(NOTICE_ID);
     if (endsAt === null || endsAt <= Date.now()) return;
 
-    if (Platform.OS === "android") {
-      await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-        name: "Descanso do treino",
-        importance: AndroidImportance.DEFAULT,
-      });
-    }
+    await ensureRestChannel();
     let permission = await Notifications.getPermissionsAsync();
     if (current !== version || endsAt <= Date.now()) return;
     if (!permission.granted && permission.canAskAgain && !requestedPermission) {
