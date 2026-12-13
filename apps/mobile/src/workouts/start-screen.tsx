@@ -24,6 +24,7 @@ import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
 import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
 import { routineSummary } from "./routine-summary";
+import { ShareCardPager } from "./share-card";
 import { buildShareText, exerciseLines } from "./share-text";
 import { RoutineUpdatePrompt } from "./routine-update-prompt";
 import { useWorkoutStartData } from "./use-workout-start-data";
@@ -179,6 +180,7 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
             <RoutineCard>
               {exerciseLines(finished).map((line) => <RoutineText key={line}>{line}</RoutineText>)}
             </RoutineCard>
+            <ShareCardPager draft={finished} endTime={Date.parse(finished.finalized_at)} />
             <RoutineButton label="Compartilhar treino"
               onPress={() => void Share.share({ message: buildShareText(finished, Date.parse(finished.finalized_at)) }).catch(() => {})} />
             {confirmed ? <ConfirmedRecords draft={finished} records={confirmed.records} reduceMotion={reduceMotion} />
