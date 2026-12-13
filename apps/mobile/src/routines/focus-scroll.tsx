@@ -6,7 +6,7 @@ export const FOCUS_TOP_OFFSET = 64;
 
 type Row = RefObject<HostInstance | null>;
 
-type FocusRowApi = { focus: (row: Row) => void; blur: (row: Row) => void };
+type FocusRowApi = { focus: (row: Row) => void; blur: (row: Row) => void; reveal: (row: Row) => void };
 
 const FocusRowContext = createContext<FocusRowApi | null>(null);
 export const FocusRowProvider = FocusRowContext.Provider;
@@ -21,6 +21,15 @@ export function useFocusRow(row: Row) {
   const onFocus = useCallback(() => api?.focus(row), [api, row]);
   const onBlur = useCallback(() => api?.blur(row), [api, row]);
   return { onFocus, onBlur };
+}
+
+/**
+ * Para um painel que aparece no fim da página (a biblioteca de exercícios): ao montar, rola até
+ * ele, sem esperar o teclado. Fora de uma `RoutinePage`, não faz nada.
+ */
+export function useRevealOnMount(row: Row) {
+  const api = useContext(FocusRowContext);
+  useEffect(() => api?.reveal(row), [api, row]);
 }
 
 /**
@@ -66,6 +75,13 @@ export function useFocusScroll() {
     latest.current = null;
     setRequest(null);
   }, []);
-  const focusApi = useMemo(() => ({ focus, blur }), [focus, blur]);
+  const reveal = useCallback((row: Row) => {
+    const inner = scroll.current?.getInnerViewRef();
+    if (!inner) return;
+    row.current?.measureLayout(inner, (_x, y) => {
+      scroll.current?.scrollTo({ y: Math.max(0, y - FOCUS_TOP_OFFSET), animated: true });
+    });
+  }, []);
+  const focusApi = useMemo(() => ({ focus, blur, reveal }), [focus, blur, reveal]);
   return { scroll, keyboardOpen, focusApi };
 }
