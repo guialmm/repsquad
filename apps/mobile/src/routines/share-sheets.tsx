@@ -69,8 +69,8 @@ export function ShareRoutineSheet({ routineId, name, token, onClose }: {
 }
 
 /** Digita o código de outra pessoa, vê a rotina e copia para a própria conta. */
-export function ImportCodeSheet({ token, onSaved, onCancel }: {
-  token: string; onSaved: () => void; onCancel: () => void;
+export function ImportCodeSheet({ token, onSaved, onCancel, onBusyChange }: {
+  token: string; onSaved: () => void; onCancel: () => void; onBusyChange?: (busy: boolean) => void;
 }) {
   const [text, setText] = useState("");
   const [shared, setShared] = useState<SharedRoutine | null>(null);
@@ -81,12 +81,15 @@ export function ImportCodeSheet({ token, onSaved, onCancel }: {
 
   useEffect(() => () => request.current?.abort(), []);
 
-  async function run<T>(action: (signal: AbortSignal) => Promise<T>, done: (value: T) => void, failure: string) {
+  async function run<T>(
+    action: (signal: AbortSignal) => Promise<T>, done: (value: T) => void, failure: string, writes = false,
+  ) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setError(null);
+    if (writes) onBusyChange?.(true); // gravar: a tela não pode fechar no meio, senão a cópia fica sem recarregar a lista
     try {
       const value = await action(controller.signal);
       if (!controller.signal.aborted) done(value);
@@ -97,6 +100,7 @@ export function ImportCodeSheet({ token, onSaved, onCancel }: {
       }
     } finally {
       request.current = null;
+      if (writes) onBusyChange?.(false);
       if (!controller.signal.aborted) setBusy(false);
     }
   }
@@ -116,7 +120,7 @@ export function ImportCodeSheet({ token, onSaved, onCancel }: {
         {error ? <RoutineText alert>{error}</RoutineText> : null}
         <RoutineButton label="Copiar para minhas rotinas" primary disabled={busy}
           onPress={() => void run((signal) => importSharedRoutine(code, token, signal), onSaved,
-            "Não foi possível copiar a rotina. Tente novamente.")} />
+            "Não foi possível copiar a rotina. Tente novamente.", true)} />
         <RoutineButton label="Voltar" disabled={busy} onPress={() => { setError(null); setShared(null); }} />
       </RoutinePage>
     );

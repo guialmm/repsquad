@@ -223,7 +223,8 @@ function AccountLibrary({ token, openImport, onImportClosed }: LibraryEntry & { 
                   reload();
                 }} />
             ) : dialog.kind === "code" ? (
-              <ImportCodeSheet token={token} onCancel={() => show(null)} onSaved={() => { show(null); reload(); }} />
+              <ImportCodeSheet token={token} onCancel={() => show(null)} onBusyChange={(busy) => { importing.current = busy; }}
+                onSaved={() => { importing.current = false; show(null); reload(); }} />
             ) : dialog.kind === "share" ? (
               <ShareRoutineSheet routineId={dialog.id} name={dialog.name} token={token} onClose={() => show(null)} />
             ) : dialog.kind === "routine" ? (

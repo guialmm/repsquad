@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Share } from "react-native";
 
 import RoutinesScreen from "@/app/(tabs)/routines";
@@ -85,4 +85,25 @@ test("código que não existe mostra erro", async () => {
   await fireEvent.changeText(screen.getByLabelText("Código da rotina"), "ZZZZZZZZ");
   await fireEvent.press(button("Ver rotina"));
   expect(await screen.findByText("Código não encontrado. Confira com quem compartilhou.")).toBeOnTheScreen();
+});
+
+test("o Voltar do Android não fecha a cópia por código enquanto ela grava", async () => {
+  let finishCopy: (response: Response) => void = () => {};
+  mockApi({
+    ...lists,
+    "GET /routine-shares/K7M2Q9XA": { body: { name: "Peito", exercises: [{ name: "Supino reto", sets: 3, available: true }] } },
+    "POST /routine-shares/K7M2Q9XA/import": () => new Promise<Response>((resolve) => { finishCopy = resolve; }),
+  });
+  await render(<RoutinesScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Importar por código" }));
+  await fireEvent.changeText(screen.getByLabelText("Código da rotina"), "K7M2Q9XA");
+  await fireEvent.press(button("Ver rotina"));
+  await fireEvent.press(await screen.findByRole("button", { name: "Copiar para minhas rotinas" }));
+
+  const [modal] = screen.container.queryAll((node) => typeof node.props.onRequestClose === "function");
+  await act(() => modal.props.onRequestClose());
+  expect(screen.getByRole("button", { name: "Copiar para minhas rotinas" })).toBeOnTheScreen();
+
+  await act(async () => finishCopy(new Response(JSON.stringify({ ...routine, id: 9, exercises: [] }), { status: 201 })));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Copiar para minhas rotinas" })).toBeNull());
 });
