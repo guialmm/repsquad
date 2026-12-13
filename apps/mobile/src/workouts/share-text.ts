@@ -10,8 +10,13 @@ export function exerciseLines(draft: WorkoutDraft): string[] {
   for (const { name, sets: all } of draft.exercises) {
     const done = all.filter(({ completed }) => completed);
     if (!done.length) continue;
-    const best = done.reduce((a, b) => (Number(b.weight_kg ?? 0) > Number(a.weight_kg ?? 0) ? b : a));
-    lines.push(`${name}: ${done.length} ${done.length === 1 ? "série" : "séries"}, melhor ${formatSetWeight(best.weight_kg)} kg × ${best.reps ?? 0}`);
+    const best = done.reduce((a, b) => {
+      const heavier = Number(b.weight_kg ?? 0) - Number(a.weight_kg ?? 0);
+      return (heavier || (b.reps ?? 0) - (a.reps ?? 0)) > 0 ? b : a;
+    });
+    const weight = formatSetWeight(best.weight_kg);
+    const bestText = weight && best.reps != null ? `${weight} kg × ${best.reps}` : weight ? `${weight} kg` : best.reps != null ? `${best.reps} reps` : "";
+    lines.push(`${name}: ${done.length} ${done.length === 1 ? "série" : "séries"}${bestText ? `, melhor ${bestText}` : ""}`);
   }
   return lines;
 }
