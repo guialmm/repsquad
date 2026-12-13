@@ -42,11 +42,22 @@ export function onRestAction(listener: (action: RestAction) => void) {
   return () => { listeners.delete(listener); };
 }
 
+let version = 0;
+let queue: Promise<void> = Promise.resolve();
+
+/** Mostrar e remover usam o mesmo id: rodam em fila, e só a última chamada vale (a antiga é descartada). */
+function enqueue(task: (current: number) => Promise<void>, failure: string) {
+  const current = ++version;
+  queue = queue.then(() => task(current)).catch((error) => console.warn(failure, error));
+  return queue;
+}
+
 /** Notificação fixa com a contagem regressiva ao vivo (o Android desenha o relógio sozinho). */
-export async function showLiveRest(exercise: string, endsAt: number) {
-  if (!kit || !notifee) return;
-  try {
+export function showLiveRest(exercise: string, endsAt: number) {
+  if (!kit || !notifee) return Promise.resolve();
+  return enqueue(async (current) => {
     await notifee.createChannel({ id: CHANNEL_ID, name: "Descanso ao vivo", importance: kit.AndroidImportance.LOW });
+    if (current !== version) return;
     await notifee.displayNotification({
       id: NOTICE_ID,
       title: "Descanso",
@@ -69,16 +80,10 @@ export async function showLiveRest(exercise: string, endsAt: number) {
         ],
       },
     });
-  } catch (error) {
-    console.warn("[descanso] não foi possível mostrar a contagem ao vivo", error);
-  }
+  }, "[descanso] não foi possível mostrar a contagem ao vivo");
 }
 
-export async function hideLiveRest() {
-  if (!notifee) return;
-  try {
-    await notifee.cancelNotification(NOTICE_ID);
-  } catch (error) {
-    console.warn("[descanso] não foi possível remover a contagem ao vivo", error);
-  }
+export function hideLiveRest() {
+  if (!notifee) return Promise.resolve();
+  return enqueue(() => notifee.cancelNotification(NOTICE_ID), "[descanso] não foi possível remover a contagem ao vivo");
 }

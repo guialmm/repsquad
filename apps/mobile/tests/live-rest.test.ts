@@ -92,3 +92,33 @@ test("falha da biblioteca não derruba o treino", async () => {
   const { showLiveRest } = load("android");
   await expect(showLiveRest("Supino reto", Date.now() + 1000)).resolves.toBeUndefined();
 });
+
+test("pular o descanso enquanto o canal ainda é criado não deixa o aviso antigo aparecer", async () => {
+  let finishChannel: (id: string) => void = () => {};
+  mockKit.createChannel.mockImplementationOnce(() => new Promise<string>((resolve) => { finishChannel = resolve; }));
+  const { showLiveRest, hideLiveRest } = load("android");
+  const showing = showLiveRest("Supino reto", Date.now() + 60_000);
+  const hiding = hideLiveRest();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  finishChannel("workout-rest-live");
+  await Promise.all([showing, hiding]);
+
+  expect(mockKit.displayNotification).not.toHaveBeenCalled();
+  expect(mockKit.cancelNotification).toHaveBeenCalledWith("repsquad-live-rest");
+});
+
+test("ajustes rápidos mostram só o prazo mais recente", async () => {
+  let finishChannel: (id: string) => void = () => {};
+  mockKit.createChannel.mockImplementationOnce(() => new Promise<string>((resolve) => { finishChannel = resolve; }));
+  const { showLiveRest } = load("android");
+  const first = showLiveRest("Supino reto", 1_800_000_000_000);
+  const second = showLiveRest("Supino reto", 1_800_000_015_000);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  finishChannel("workout-rest-live");
+  await Promise.all([first, second]);
+
+  expect(mockKit.displayNotification).toHaveBeenCalledTimes(1);
+  expect(mockKit.displayNotification).toHaveBeenCalledWith(
+    expect.objectContaining({ android: expect.objectContaining({ timestamp: 1_800_000_015_000 }) }),
+  );
+});
