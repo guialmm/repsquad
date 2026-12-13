@@ -18,6 +18,7 @@ if (native) {
 }
 
 let requestedPermission = false;
+let exactAlarmAsked = false;
 let version = 0;
 let queue: Promise<void> = Promise.resolve();
 
@@ -46,6 +47,21 @@ export async function requestRestNotificationPermission() {
     requestedPermission = true;
     await Notifications.requestPermissionsAsync();
   }
+  await requestExactAlarmAccess();
+}
+
+/** Android 14+ nega "Alarmes e lembretes" por padrão; sem isso o aviso sai aproximado, e o app segue funcionando. */
+async function requestExactAlarmAccess() {
+  if (Platform.OS !== "android") return;
+  try {
+    const access = await Notifications.getExactAlarmPermissionsAsync();
+    if (!access.granted && !exactAlarmAsked) {
+      exactAlarmAsked = true;
+      await Notifications.requestExactAlarmPermissionsAsync();
+    }
+  } catch (error) {
+    console.warn("[descanso] não foi possível pedir o acesso a alarmes", error);
+  }
 }
 
 /** Só o prazo mais recente ganha um aviso, mesmo quando vários ajustes chegam juntos. */
@@ -69,7 +85,7 @@ export function syncRestNotification(endsAt: number | null) {
     await Notifications.scheduleNotificationAsync({
       identifier: NOTICE_ID,
       content: { title: "Descanso concluído", body: "Hora da próxima série.", sound: "default" },
-      // "alarmClock" evita que o Android atrase o aviso para poupar bateria (depende da permissão de alarme exato).
+      // "alarmClock" evita atraso por economia de bateria; sem a permissão de alarme exato, o expo cai sozinho no agendamento aproximado.
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(endsAt), channelId: CHANNEL_ID, delivery: "alarmClock" },
     });
   }).catch((error) => {

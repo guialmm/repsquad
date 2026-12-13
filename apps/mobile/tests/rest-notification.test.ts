@@ -10,6 +10,8 @@ const mockNotifications = {
   getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   requestPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   scheduleNotificationAsync: jest.fn(async () => "id"),
+  getExactAlarmPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false })),
+  requestExactAlarmPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: false })),
 };
 jest.mock("expo-notifications", () => mockNotifications);
 
@@ -95,4 +97,30 @@ test("no iPhone não mexe em canal", async () => {
   await syncRestNotification(ends());
   expect(mockNotifications.setNotificationChannelAsync).not.toHaveBeenCalled();
   expect(mockNotifications.scheduleNotificationAsync).toHaveBeenCalled();
+});
+
+test("no Android, a permissão de alarmes e lembretes é pedida junto com a de avisos, uma vez só", async () => {
+  const { requestRestNotificationPermission } = load("android");
+  await requestRestNotificationPermission();
+  expect(mockNotifications.requestExactAlarmPermissionsAsync).toHaveBeenCalledTimes(1);
+});
+
+test("com o acesso a alarmes já liberado, a tela de ajustes não abre", async () => {
+  mockNotifications.getExactAlarmPermissionsAsync.mockResolvedValueOnce({ granted: true, canAskAgain: false });
+  const { requestRestNotificationPermission } = load("android");
+  await requestRestNotificationPermission();
+  expect(mockNotifications.requestExactAlarmPermissionsAsync).not.toHaveBeenCalled();
+});
+
+test("se o pedido de alarmes falhar, o aviso continua valendo (agendamento aproximado)", async () => {
+  mockNotifications.requestExactAlarmPermissionsAsync.mockRejectedValueOnce(new Error("sem tela"));
+  jest.spyOn(console, "warn").mockImplementation(() => {});
+  const { requestRestNotificationPermission } = load("android");
+  await expect(requestRestNotificationPermission()).resolves.toBeUndefined();
+});
+
+test("no iPhone não se pede acesso a alarmes", async () => {
+  const { requestRestNotificationPermission } = load("ios");
+  await requestRestNotificationPermission();
+  expect(mockNotifications.getExactAlarmPermissionsAsync).not.toHaveBeenCalled();
 });
