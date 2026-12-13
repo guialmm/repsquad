@@ -128,7 +128,7 @@ Se algo falhar, diga o que falhou. Não diga "pronto" com teste vermelho.
   - todas as tabelas têm `created_at`, `updated_at` e `deleted_at` (exclusão lógica: apagar = preencher `deleted_at`).
 - **Migrações do Alembic vão em PR próprio**, separado do resto da funcionalidade, para evitar conflito de schema entre os três.
 - **Decisão nova de arquitetura vem com ADR no mesmo PR**: um arquivo em `docs/adr/` a partir do `0000-modelo.md`, com o contexto, o que foi decidido e as consequências, e uma linha no índice do `docs/adr/README.md`. Exemplos: biblioteca ou serviço novo, mudança no formato dos dados, troca de hospedagem. Se mudar uma decisão antiga, não apague o ADR dela: marque como "substituído pelo NNNN".
-- **App:** só bibliotecas compatíveis com o **Expo Go**, porque um dos três testa no iPhone sem build nativa. Antes de adicionar uma lib, confirme na doc do Expo que ela roda no Expo Go.
+- **App:** só bibliotecas compatíveis com o **Expo Go**, porque um dos três testa no iPhone sem build nativa. Antes de adicionar uma lib, confirme na doc do Expo que ela roda no Expo Go. Única exceção até agora: a contagem ao vivo na notificação do Android (ADR 0031), carregada só no APK.
 - **Interface em português do Brasil.** Código, nomes de arquivos e identificadores em inglês.
 - **Segredos:** nunca commite `.env`. Variáveis novas vão para o `.env.example` correspondente, com um valor de exemplo e um comentário.
 - **Hevy:** use como inspiração de funcionamento, nunca copie marca, ícones, textos ou telas.
