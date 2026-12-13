@@ -26,6 +26,7 @@ from app.observability import (
 )
 from app.routines.folders import router as routine_folders_router
 from app.routines.router import router as routines_router
+from app.routines.share_router import router as routine_share_router
 from app.routines.templates_router import router as routine_templates_router
 from app.workouts.history_router import router as history_router
 from app.workouts.router import router as workouts_router
@@ -74,6 +75,7 @@ app.include_router(preferences_router)
 app.include_router(exercises_router)
 app.include_router(routine_folders_router)
 app.include_router(routines_router)
+app.include_router(routine_share_router)
 app.include_router(routine_templates_router)
 app.include_router(workouts_router)
 app.include_router(history_router)
