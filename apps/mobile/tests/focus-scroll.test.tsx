@@ -4,7 +4,7 @@ import { Keyboard, ScrollView, TextInput, View, type HostInstance } from "react-
 
 import { SeriesRow } from "@/components/exercise-series";
 import { emptySet } from "@/routines/draft";
-import { FOCUS_TOP_OFFSET, useFocusRow } from "@/routines/focus-scroll";
+import { FOCUS_TOP_OFFSET, useFocusRow, useRevealOnMount } from "@/routines/focus-scroll";
 import { RoutinePage } from "@/routines/ui";
 
 const scrollTo = jest.mocked(ScrollView.prototype.scrollTo);
@@ -141,4 +141,21 @@ test("um cálculo de posição atrasado de outra série não rola depois da troc
   await act(async () => { pending[1](0, 700); });
   expect(scrollTo).toHaveBeenCalledTimes(1);
   expect(scrollTo).toHaveBeenCalledWith({ y: 700 - FOCUS_TOP_OFFSET, animated: true });
+});
+
+function Panel() {
+  const row = useRef<HostInstance>(null);
+  useRevealOnMount(row);
+  return <View ref={row} />;
+}
+
+test("um painel que aparece no fim da página rola até ele, sem esperar o teclado", async () => {
+  rowY = 900;
+  await render(<RoutinePage><Panel /></RoutinePage>);
+  expect(scrollTo).toHaveBeenCalledWith({ y: 900 - FOCUS_TOP_OFFSET, animated: true });
+});
+
+test("fora de uma RoutinePage, o painel que aparece não faz nada", async () => {
+  await render(<Panel />);
+  expect(scrollTo).not.toHaveBeenCalled();
 });
