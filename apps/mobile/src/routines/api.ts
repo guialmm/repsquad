@@ -8,6 +8,8 @@ export type Routine = Schemas["RoutineOut"];
 export type RoutineInput = Schemas["RoutineInput"];
 export type RoutineSummary = Schemas["RoutineSummary"];
 
+export type SharedRoutine = Schemas["SharedRoutineOut"];
+
 export type RoutineList = { folder: Folder | null; routines: RoutineSummary[] };
 
 export async function getRoutineLists(token: string, signal: AbortSignal): Promise<RoutineList[]> {
@@ -83,4 +85,20 @@ export function deleteItem(
   signal: AbortSignal,
 ) {
   return requestEmpty(`/${resource}/${id}`, token, signal, { method: "DELETE" });
+}
+
+export function shareRoutine(id: number, token: string, signal: AbortSignal) {
+  return request<Schemas["ShareOut"]>(`/routines/${id}/share`, token, signal, { method: "POST" });
+}
+
+export function stopSharingRoutine(id: number, token: string, signal: AbortSignal) {
+  return requestEmpty(`/routines/${id}/share`, token, signal, { method: "DELETE" });
+}
+
+export function getSharedRoutine(code: string, token: string, signal: AbortSignal) {
+  return request<SharedRoutine>(`/routine-shares/${code}`, token, signal);
+}
+
+export function importSharedRoutine(code: string, token: string, signal: AbortSignal) {
+  return request<Routine>(`/routine-shares/${code}/import`, token, signal, { method: "POST" });
 }
