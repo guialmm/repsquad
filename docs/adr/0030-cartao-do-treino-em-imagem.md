@@ -2,7 +2,7 @@
 
 - **Data:** 2026-12-12
 - **Status:** proposto
-- **PR:** #N
+- **PR:** #238
 
 ## Contexto
 
