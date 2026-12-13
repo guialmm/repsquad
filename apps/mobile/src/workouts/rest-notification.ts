@@ -3,7 +3,9 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 const NOTICE_ID = "repsquad-workout-rest";
-const CHANNEL_ID = "workout-rest";
+// O Android não deixa mudar um canal depois de criado: som e vibração novos pedem um id novo.
+const CHANNEL_ID = "workout-rest-v2";
+const OLD_CHANNEL_ID = "workout-rest";
 const native = Platform.OS === "android" || Platform.OS === "ios";
 
 if (native) {
@@ -20,11 +22,19 @@ let version = 0;
 let queue: Promise<void> = Promise.resolve();
 
 async function ensureRestChannel() {
-  if (Platform.OS === "android") {
+  if (Platform.OS !== "android") return;
+  try {
+    // Só limpeza: em aparelhos sem o canal antigo, o Android responde com erro, e isso não pode barrar o canal novo.
+    await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID).catch(() => {});
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: "Descanso do treino",
-      importance: AndroidImportance.DEFAULT,
+      importance: AndroidImportance.HIGH,
+      enableVibrate: true,
+      vibrationPattern: [0, 250, 250, 250],
     });
+  } catch (error) {
+    // No Expo Go o Android recusa criar canais; sem o canal o aviso ainda sai, só sem a vibração própria.
+    console.warn("[descanso] não foi possível criar o canal de avisos", error);
   }
 }
 
@@ -59,10 +69,12 @@ export function syncRestNotification(endsAt: number | null) {
     await Notifications.scheduleNotificationAsync({
       identifier: NOTICE_ID,
       content: { title: "Descanso concluído", body: "Hora da próxima série.", sound: "default" },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(endsAt), channelId: CHANNEL_ID },
+      // "alarmClock" evita que o Android atrase o aviso para poupar bateria (depende da permissão de alarme exato).
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(endsAt), channelId: CHANNEL_ID, delivery: "alarmClock" },
     });
-  }).catch(() => {
-    // O cronômetro continua visível mesmo quando o aparelho não aceita agendar o aviso.
+  }).catch((error) => {
+    // O cronômetro continua visível mesmo quando o aparelho não aceita agendar o aviso; o erro fica no log.
+    console.warn("[descanso] não foi possível agendar o aviso", error);
   });
   return queue;
 }
