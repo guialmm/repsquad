@@ -1,9 +1,12 @@
 import { act, render, screen } from "@testing-library/react-native";
+import { impactAsync } from "expo-haptics";
 import * as Notifications from "expo-notifications";
+import { AppState, type AppStateStatus } from "react-native";
 
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { adjustRestEnd, RestTimer, secondsLeft } from "@/workouts/rest-timer";
 
+jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(async () => {}), ImpactFeedbackStyle: { Light: "light" } }));
 jest.mock("expo-notifications", () => ({
   AndroidImportance: { DEFAULT: 3 },
   SchedulableTriggerInputTypes: { DATE: "date" },
@@ -24,16 +27,52 @@ test("arredonda o tempo restante e limita o ajuste a zero", () => {
 
 test("mostra que o descanso terminou pelo relógio do aparelho", async () => {
   jest.useFakeTimers();
+  const originalState = AppState.currentState;
+  AppState.currentState = "active";
   try {
     const { unmount } = await render(
       <RestTimer rest={{ exercise: "Supino", endsAt: Date.now() + 2000, startedAt: Date.now() }}
         onAdjust={jest.fn()} onSkip={jest.fn()} />,
     );
     expect(screen.getByText("0:02")).toBeOnTheScreen();
+    expect(impactAsync).not.toHaveBeenCalled();
     await act(() => jest.advanceTimersByTime(2000));
     expect(screen.getByText("Descanso concluído")).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTime(3000));
+    expect(impactAsync).toHaveBeenCalledTimes(1);
     await unmount();
   } finally {
+    AppState.currentState = originalState;
+    jest.useRealTimers();
+  }
+});
+
+test("voltar ao app depois do prazo mostra o descanso concluído sem vibrar de novo", async () => {
+  jest.useFakeTimers();
+  jest.mocked(impactAsync).mockClear();
+  const originalState = AppState.currentState;
+  AppState.currentState = "background";
+  let onStateChange: (state: AppStateStatus) => void = () => {};
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_, listener) => {
+    onStateChange = listener;
+    return { remove: jest.fn() };
+  });
+  try {
+    const startedAt = Date.now();
+    const { unmount } = await render(
+      <RestTimer rest={{ exercise: "Supino", startedAt, endsAt: startedAt + 2000 }}
+        onAdjust={jest.fn()} onSkip={jest.fn()} />,
+    );
+    await act(() => {
+      jest.setSystemTime(startedAt + 3000);
+      AppState.currentState = "active";
+      onStateChange("active");
+    });
+    expect(screen.getByText("Descanso concluído")).toBeOnTheScreen();
+    expect(impactAsync).not.toHaveBeenCalled();
+    await unmount();
+  } finally {
+    AppState.currentState = originalState;
     jest.useRealTimers();
   }
 });

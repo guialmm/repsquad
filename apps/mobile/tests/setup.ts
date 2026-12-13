@@ -2,6 +2,28 @@ import { setAuthToken } from "@/api/client";
 
 import { takeUnmatchedRequests } from "./helpers/mock-api";
 
+// O Jest não tem o runtime nativo do Reanimated disponível.
+jest.mock("react-native-reanimated", () => {
+  const { createElement } = jest.requireActual<typeof import("react")>("react");
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    __esModule: true,
+    default: {
+      View: ({ entering, ...props }: import("react-native").ViewProps & { entering?: unknown }) => {
+        void entering;
+        return createElement(View, props);
+      },
+    },
+    FadeIn: { duration: jest.fn() },
+    FadeInDown: { duration: jest.fn() },
+    useReducedMotion: jest.fn(() => false),
+    useSharedValue: (initial: number) => ({ get: () => initial, set: jest.fn() }),
+    useAnimatedStyle: (style: () => unknown) => style(),
+    withSequence: jest.fn(() => 1),
+    withTiming: (value: number) => value,
+  };
+});
+
 /**
  * Roda antes de cada arquivo de teste (configurado em "setupFilesAfterEnv" no package.json).
  *

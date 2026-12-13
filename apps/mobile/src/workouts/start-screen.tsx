@@ -2,7 +2,8 @@ import { randomUUID } from "expo-crypto";
 import { router, useIsFocused } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
 
 import { useAuth } from "@/auth/auth-context";
 import { ScreenHeader } from "@/components/screen-header";
@@ -15,6 +16,7 @@ import { RoutineButton, RoutineCard, RoutinePage, RoutineText } from "@/routines
 import { useTheme } from "@/theme";
 
 import { createDraftStore } from "./draft";
+import { playWorkoutHaptic } from "./haptics";
 import { LiveSets } from "./live-sets";
 import { withRoutineNames, type Routine } from "./offline-cache";
 import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload, type WorkoutRecords } from "./outbox";
@@ -26,6 +28,9 @@ import { RoutineUpdatePrompt } from "./routine-update-prompt";
 import { useWorkoutStartData } from "./use-workout-start-data";
 import { buildWorkoutDraft, routineExercisesFromDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
 import { LoadingText } from "@/components/loading-text";
+
+const summaryEntrance = FadeIn.duration(160);
+const recordEntrance = FadeInDown.duration(220);
 
 export function WorkoutStartScreen() {
   const { user, token, isLoading } = useAuth();
@@ -40,6 +45,8 @@ export function WorkoutStartScreen() {
 
 function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
   const focused = useIsFocused();
+  const initialReducedMotion = useReducedMotion();
+  const [reduceMotion, setReduceMotion] = useState(initialReducedMotion);
   const { add, pending, revision, retryWithoutRoutine, receipt } = useOutbox();
   const [store] = useState(() => createDraftStore<WorkoutDraft>(ownerId));
   const [draft, setDraft] = useState<WorkoutDraft | null>();
@@ -53,6 +60,11 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
   const [recovering, setRecovering] = useState(false);
   const writing = useRef(false);
   const [rest, setRest] = useState<ActiveRest | null>(null);
+
+  useEffect(() => {
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
+    return () => subscription.remove();
+  }, []);
 
   const deadline = rest?.endsAt ?? null;
   useEffect(() => {
@@ -105,9 +117,13 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
       if (next) await store.save(next);
       else await store.clear();
       if (!next) setRest(null);
-      if (nextRest) setRest(nextRest.seconds > 0
-        ? { exercise: nextRest.exercise, endsAt: Date.now() + nextRest.seconds * 1000, startedAt: Date.now() }
-        : null);
+      if (nextRest) {
+        const startedAt = Date.now();
+        setRest(nextRest.seconds > 0
+          ? { exercise: nextRest.exercise, endsAt: startedAt + nextRest.seconds * 1000, startedAt }
+          : null);
+        playWorkoutHaptic();
+      }
       setDraft(next);
       setConfirmDiscard(false);
       return true;
@@ -158,8 +174,8 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
         {finished && draft === null && (
           <>
             <RoutineText heading>Resumo do treino</RoutineText>
-            <SummaryStats draft={finished} endTime={Date.parse(finished.finalized_at)} />
-            {confirmed ? <ConfirmedRecords draft={finished} records={confirmed.records} />
+            <SummaryStats draft={finished} endTime={Date.parse(finished.finalized_at)} reduceMotion={reduceMotion} />
+            {confirmed ? <ConfirmedRecords draft={finished} records={confirmed.records} reduceMotion={reduceMotion} />
               : !rejected.some((item) => item.clientId === finished.client_id) &&
                 <RoutineText>Treino salvo na fila de envio.</RoutineText>}
             {finished.routine_id !== null && finished.exercises.some(({ sets }) => sets.some(({ completed }) => completed)) && (
@@ -192,8 +208,8 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
         )}
         {active && (
           <>
-            <WorkoutSummary draft={active} />
-            <LiveSets draft={active} ownerId={ownerId} token={token} disabled={busy} onChange={(next, nextRest) => void write(
+            <WorkoutSummary draft={active} reduceMotion={reduceMotion} />
+            <LiveSets draft={active} ownerId={ownerId} token={token} disabled={busy} reduceMotion={reduceMotion} onChange={(next, nextRest) => void write(
               () => next, "Não foi possível salvar as alterações. Tente novamente.", nextRest,
             )} />
             <View style={styles.footer}>
@@ -247,33 +263,47 @@ function RejectedWorkouts({ items, recovering, onRecover }: {
 }
 
 /** Resumo ao vivo do treino: duração, volume e séries feitas. */
-function WorkoutSummary({ draft }: { draft: WorkoutDraft }) {
+function WorkoutSummary({ draft, reduceMotion }: { draft: WorkoutDraft; reduceMotion: boolean }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  return <SummaryStats draft={draft} endTime={now} />;
+  return <SummaryStats draft={draft} endTime={now} reduceMotion={reduceMotion} />;
 }
 
-function SummaryStats({ draft, endTime }: { draft: WorkoutDraft; endTime: number }) {
+function SummaryStats({ draft, endTime, reduceMotion }: {
+  draft: WorkoutDraft; endTime: number; reduceMotion: boolean;
+}) {
   const { colors, radius, spacing } = useTheme();
   const { elapsed, volume, sets } = summarizeWorkout(draft, endTime);
   return (
-    <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md }]}>
+    <Animated.View
+      entering={reduceMotion ? undefined : summaryEntrance}
+      style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md }]}
+    >
       <Stat label="Duração" value={formatElapsed(elapsed)} accent />
       <Stat label="Volume" value={formatVolumeKg(volume)} />
       <Stat label="Séries" value={String(sets)} />
-    </View>
+    </Animated.View>
   );
 }
 
-function ConfirmedRecords({ draft, records }: { draft: WorkoutDraft; records?: WorkoutRecords }) {
+function ConfirmedRecords({ draft, records, reduceMotion }: {
+  draft: WorkoutDraft; records?: WorkoutRecords; reduceMotion: boolean;
+}) {
+  const { colors, spacing } = useTheme();
   const names = new Map(draft.exercises.map((entry) => [entry.exercise_id, entry.name]));
   return (
     <RoutineCard>
-      <RoutineText heading>Recordes batidos</RoutineText>
+      {records?.length ? (
+        <Animated.View entering={reduceMotion ? undefined : recordEntrance} accessibilityLiveRegion="polite"
+          style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <Ionicons name="trophy" size={24} color={colors.record} />
+          <RoutineText heading>Recordes batidos</RoutineText>
+        </Animated.View>
+      ) : null}
       {records?.length ? records.map(({ exercise_id, kind, reps, value_kg }) => {
         const label = kind === "estimated_1rm" ? "1RM estimado" : kind === "max_weight" ? "Maior carga" : `Carga em ${reps} reps`;
         return <RoutineText key={`${exercise_id}/${kind}/${reps}`}>

@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
+import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { StyleSheet } from "react-native";
+import { useReducedMotion, withSequence } from "react-native-reanimated";
 
 import WorkoutScreen from "@/app/(tabs)";
 import { useAuth } from "@/auth/auth-context";
@@ -23,6 +25,7 @@ jest.mock("@/workouts/outbox-context", () => ({
 jest.mock("@/workouts/rest-notification", () => ({ syncRestNotification: jest.fn() }));
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
+jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(async () => {}), ImpactFeedbackStyle: { Light: "light" } }));
 jest.mock("@/auth/auth-context", () => ({ useAuth: jest.fn() }));
 jest.mock("expo-sqlite/kv-store", () => ({
   SQLiteStorage: class {
@@ -92,6 +95,9 @@ function mockRoutineApi(
 
 beforeEach(() => {
   mockAdd.mockClear();
+  jest.mocked(impactAsync).mockClear();
+  jest.mocked(withSequence).mockClear();
+  jest.mocked(useReducedMotion).mockReturnValue(false);
   jest.mocked(useOutbox).mockReturnValue({
     add: mockAdd, pending: async () => [], flush: async () => [],
     revision: 0, retryWithoutRoutine: jest.fn(),
@@ -227,7 +233,27 @@ test("resume as séries feitas e mostra os recordes só após a API confirmar", 
     records: [{ exercise_id: 10, kind: "max_weight", reps: null, value_kg: "27.500" }],
   }), { status: 201 })));
   expect(await screen.findByText("Supino reto · Maior carga · 27,5 kg")).toBeOnTheScreen();
+  expect(screen.getByText("Recordes batidos")).toBeOnTheScreen();
   expect(screen.queryByText("Treino salvo na fila de envio.")).toBeNull();
+});
+
+test.each([false, true])("confirma a série salva com Reduzir Movimento = %s", async (reduced) => {
+  jest.mocked(useReducedMotion).mockReturnValue(reduced);
+  mockRoutineApi(0, null, { secondExercise: null });
+  await render(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" }));
+
+  const unmark = await screen.findByRole("button", { name: "Desmarcar série 1 de Supino reto" });
+  expect(impactAsync).toHaveBeenCalledTimes(1);
+  expect(impactAsync).toHaveBeenCalledWith(ImpactFeedbackStyle.Light);
+  expect(withSequence).toHaveBeenCalledTimes(reduced ? 0 : 1);
+  expect(screen.queryByText("Descanso")).toBeNull();
+
+  await fireEvent.press(unmark);
+  await screen.findByRole("button", { name: "Marcar série 1 de Supino reto" });
+  expect(impactAsync).toHaveBeenCalledTimes(1);
+  expect(withSequence).toHaveBeenCalledTimes(reduced ? 0 : 1);
 });
 
 test("calcula duração, séries feitas e volume com carga por lado", () => {
@@ -590,6 +616,7 @@ test("série nova não mostra o anterior como preenchido nem marca vazia", async
 
   await fireEvent.press(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" }));
   expect(screen.getByText("Preencha a carga ou as repetições antes de marcar a série.")).toBeOnTheScreen();
+  expect(impactAsync).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Marcar série 2 de Supino reto" })).toBeOnTheScreen();
   expect(JSON.parse(mockStorage.get(draftKey)!).draft.exercises[0].sets[1]).toMatchObject({ completed: false });
 

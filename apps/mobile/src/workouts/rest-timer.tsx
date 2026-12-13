@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { formatClock } from "@/format";
 import { useTheme } from "@/theme";
+
+import { playWorkoutHaptic } from "./haptics";
 
 const STEP_SECONDS = 15;
 
@@ -26,21 +28,32 @@ export function RestTimer({ rest, onAdjust, onSkip }: {
 }) {
   const [now, setNow] = useState(Date.now);
   const running = now < rest.endsAt;
+  const lastCompleted = useRef<number | null>(null);
+  const { endsAt, startedAt } = rest;
 
   useEffect(() => {
     if (!running) return;
     const tick = () => setNow(Date.now());
     const interval = setInterval(tick, 250);
-    const appState = AppState.addEventListener("change", tick);
+    const appState = AppState.addEventListener("change", (state) => {
+      // A notificação do sistema já cuida do descanso que venceu fora do app.
+      if (state === "active" && Date.now() >= endsAt) lastCompleted.current = startedAt;
+      tick();
+    });
     return () => {
       clearInterval(interval);
       appState.remove();
     };
-  }, [running]);
+  }, [endsAt, running, startedAt]);
 
   // Com o descanso anterior já concluído, o relógio parou num instante antigo: nunca contamos antes do início.
   const remaining = secondsLeft(rest.endsAt, Math.max(now, rest.startedAt));
   const time = formatClock(remaining);
+  useEffect(() => {
+    if (remaining > 0 || lastCompleted.current === rest.startedAt) return;
+    lastCompleted.current = rest.startedAt;
+    if (AppState.currentState === "active") playWorkoutHaptic();
+  }, [remaining, rest.startedAt]);
   const { colors, radius } = useTheme();
   // Referência da barra: a duração do descanso atual (fim − início). O +15 s só aumenta a referência.
   const duration = Math.max(1, secondsLeft(rest.endsAt, rest.startedAt));
