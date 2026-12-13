@@ -1,4 +1,4 @@
-import { buildShareText } from "@/workouts/share-text";
+import { buildShareText, exerciseLines } from "@/workouts/share-text";
 import type { WorkoutDraft } from "@/workouts/workout-draft";
 
 const start = new Date("2026-12-12T10:00:00.000Z");
@@ -32,4 +32,23 @@ test("treino sem série feita não lista exercícios", () => {
   expect(buildShareText(empty, start.getTime() + 60_000)).toBe(
     "Treino A\nDuração 1:00 · Volume 0 kg · 0 séries\n\nFeito no RepSquad",
   );
+});
+
+test("série só com repetições ou só com carga não inventa zero nem deixa buraco", () => {
+  const loose = (weight_kg: string | null, reps: number | null) => ({
+    set_type: "normal" as const, weight_kg, reps, completed: true,
+  });
+  const mixed: WorkoutDraft = {
+    ...draft,
+    exercises: [
+      { exercise_id: 1, load_mode: "total" as const, name: "Flexão", sets: [loose(null, 12), loose(null, 20)] },
+      { exercise_id: 2, load_mode: "total" as const, name: "Farmer walk", sets: [loose("30", null)] },
+      { exercise_id: 3, load_mode: "total" as const, name: "Prancha", sets: [loose(null, null)] },
+    ],
+  };
+  expect(exerciseLines(mixed)).toEqual([
+    "Flexão: 2 séries, melhor 20 reps",
+    "Farmer walk: 1 série, melhor 30 kg",
+    "Prancha: 1 série",
+  ]);
 });
