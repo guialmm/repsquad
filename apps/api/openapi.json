@@ -2132,6 +2132,16 @@
               }
             }
           },
+          "200": {
+            "description": "Código ativo reaproveitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {

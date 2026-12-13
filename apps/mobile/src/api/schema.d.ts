@@ -3296,6 +3296,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Código ativo reaproveitado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {

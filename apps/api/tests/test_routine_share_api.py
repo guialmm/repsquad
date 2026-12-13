@@ -135,3 +135,13 @@ def test_superset_is_dropped_when_its_partner_is_unavailable(auth_client, db, us
 
     copy = _as(make_user(db)).post(f"/routine-shares/{code}/import").json()
     assert [entry["superset_id"] for entry in copy["exercises"]] == [None]
+
+
+def test_openapi_anuncia_200_e_201_ao_gerar_codigo(client):
+    spec = client.get("/openapi.json").json()
+    codes = spec["paths"]["/routines/{routine_id}/share"]["post"]["responses"]
+    assert {"200", "201"} <= set(codes)
+    assert (
+        codes["200"]["content"]["application/json"]["schema"]
+        == codes["201"]["content"]["application/json"]["schema"]
+    )

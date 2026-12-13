@@ -80,7 +80,13 @@ def _usable_ids(db: Db, user_id: int, entries: list[ExerciseInput]) -> set[int]:
 
 
 @router.post(
-    "/routines/{routine_id}/share", response_model=ShareOut, status_code=201, responses=ROUTINE_404
+    "/routines/{routine_id}/share",
+    response_model=ShareOut,
+    status_code=201,
+    responses={
+        **ROUTINE_404,
+        200: {"model": ShareOut, "description": "Código ativo reaproveitado."},
+    },
 )
 def share_routine(routine_id: ResourceId, response: Response, db: Db, user: CurrentUser):
     """Gera o código da rotina. Se já existe um código ativo, devolve o mesmo (200)."""
