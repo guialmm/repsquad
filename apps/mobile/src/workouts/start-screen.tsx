@@ -2,7 +2,7 @@ import { randomUUID } from "expo-crypto";
 import { router, useIsFocused } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Share, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
 
 import { useAuth } from "@/auth/auth-context";
@@ -24,6 +24,7 @@ import { useOutbox } from "./outbox-context";
 import { syncRestNotification } from "./rest-notification";
 import { adjustRestEnd, RestTimer, type ActiveRest } from "./rest-timer";
 import { routineSummary } from "./routine-summary";
+import { buildShareText, exerciseLines } from "./share-text";
 import { RoutineUpdatePrompt } from "./routine-update-prompt";
 import { useWorkoutStartData } from "./use-workout-start-data";
 import { buildWorkoutDraft, routineExercisesFromDraft, summarizeWorkout, workoutToSend, type WorkoutDraft } from "./workout-draft";
@@ -175,6 +176,11 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
           <>
             <RoutineText heading>Resumo do treino</RoutineText>
             <SummaryStats draft={finished} endTime={Date.parse(finished.finalized_at)} reduceMotion={reduceMotion} />
+            <RoutineCard>
+              {exerciseLines(finished).map((line) => <RoutineText key={line}>{line}</RoutineText>)}
+            </RoutineCard>
+            <RoutineButton label="Compartilhar treino"
+              onPress={() => void Share.share({ message: buildShareText(finished, Date.parse(finished.finalized_at)) }).catch(() => {})} />
             {confirmed ? <ConfirmedRecords draft={finished} records={confirmed.records} reduceMotion={reduceMotion} />
               : !rejected.some((item) => item.clientId === finished.client_id) &&
                 <RoutineText>Treino salvo na fila de envio.</RoutineText>}
