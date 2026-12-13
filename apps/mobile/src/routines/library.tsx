@@ -20,6 +20,7 @@ import { moveItem } from "./draft";
 import { RoutineEditor } from "./editor";
 import { ExistingRoutine } from "./existing-editor";
 import { ImportSheet } from "./import-sheet";
+import { ImportCodeSheet, ShareRoutineSheet } from "./share-sheets";
 import { RoutineButton, RoutineCard, RoutinePage, RoutineText, routineStyles } from "./ui";
 import { LoadingText } from "@/components/loading-text";
 
@@ -27,7 +28,9 @@ type Dialog =
   | { kind: "folder"; folder: Folder | null }
   | { kind: "routine"; routine: RoutineSummary | null; folderId: number | null }
   | { kind: "delete"; resource: "routine-folders" | "routines"; id: number; name: string }
-  | { kind: "import" };
+  | { kind: "import" }
+  | { kind: "code" }
+  | { kind: "share"; id: number; name: string };
 
 type LibraryEntry = { openImport?: boolean; onImportClosed?: () => void };
 
@@ -136,6 +139,9 @@ function AccountLibrary({ token, openImport, onImportClosed }: LibraryEntry & { 
                   onPress={() => show({ kind: "import" })} />
               </View>
             </View>
+            <RoutineButton label="Importar por código" disabled={saving}
+              icon={<Ionicons name="key-outline" size={18} color={colors.text} />}
+              onPress={() => show({ kind: "code" })} />
             {listError ? <RoutineText alert>{listError}</RoutineText> : null}
             {lists.length === 1 && lists[0].routines.length === 0 ? (
               <RoutineText>Você ainda não tem fichas nem rotinas. Crie uma ficha ou importe a do seu professor.</RoutineText>
@@ -179,6 +185,8 @@ function AccountLibrary({ token, openImport, onImportClosed }: LibraryEntry & { 
                             disabled={saving || index === 0} onPress={() => move(list, index, -1)} />
                           <IconButton icon="chevron-down" label={`Descer rotina ${routine.name}`}
                             disabled={saving || index === routines.length - 1} onPress={() => move(list, index, 1)} />
+                          <IconButton icon="share-social-outline" label={`Compartilhar rotina ${routine.name}`}
+                            disabled={saving} onPress={() => show({ kind: "share", id: routine.id, name: routine.name })} />
                           <IconButton icon="trash-outline" label={`Excluir rotina ${routine.name}`}
                             disabled={saving} onPress={() => show({
                               kind: "delete", resource: "routines", id: routine.id, name: routine.name,
@@ -214,6 +222,11 @@ function AccountLibrary({ token, openImport, onImportClosed }: LibraryEntry & { 
                   show(null);
                   reload();
                 }} />
+            ) : dialog.kind === "code" ? (
+              <ImportCodeSheet token={token} onCancel={() => show(null)} onBusyChange={(busy) => { importing.current = busy; }}
+                onSaved={() => { importing.current = false; show(null); reload(); }} />
+            ) : dialog.kind === "share" ? (
+              <ShareRoutineSheet routineId={dialog.id} name={dialog.name} token={token} onClose={() => show(null)} />
             ) : dialog.kind === "routine" ? (
               dialog.routine ? (
                 <ExistingRoutine id={dialog.routine.id} token={token} folders={folders} saving={saving}
