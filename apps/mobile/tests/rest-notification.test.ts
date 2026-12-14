@@ -14,6 +14,13 @@ const mockNotifications = {
   requestExactAlarmPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: false })),
 };
 jest.mock("expo-notifications", () => mockNotifications);
+const mockStore = new Map<string, string>();
+jest.mock("@/workouts/storage", () => ({
+  getLocalStorage: () => ({
+    getItemAsync: async (key: string) => mockStore.get(key) ?? null,
+    setItemAsync: async (key: string, value: string) => { mockStore.set(key, value); },
+  }),
+}));
 
 type Module = typeof import("@/workouts/rest-notification");
 
@@ -28,6 +35,7 @@ const ends = () => Date.now() + 60_000;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockStore.clear();
   mockNotifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
 });
 afterEach(() => jest.restoreAllMocks());
@@ -123,4 +131,18 @@ test("no iPhone não se pede acesso a alarmes", async () => {
   const { requestRestNotificationPermission } = load("ios");
   await requestRestNotificationPermission();
   expect(mockNotifications.getExactAlarmPermissionsAsync).not.toHaveBeenCalled();
+});
+
+test("conta que já passou pelo onboarding recebe o pedido de alarmes no primeiro descanso, e só nele", async () => {
+  const { syncRestNotification } = load("android");
+  await syncRestNotification(ends());
+  await syncRestNotification(ends());
+  expect(mockNotifications.requestExactAlarmPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(mockNotifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+});
+
+test("o pedido de alarmes não se repete depois de reabrir o app", async () => {
+  await load("android").requestRestNotificationPermission();
+  await load("android").syncRestNotification(ends());
+  expect(mockNotifications.requestExactAlarmPermissionsAsync).toHaveBeenCalledTimes(1);
 });
