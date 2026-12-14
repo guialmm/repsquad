@@ -2,6 +2,8 @@ import { AndroidImportance } from "expo-notifications";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
+import { getLocalStorage } from "./storage";
+
 const NOTICE_ID = "repsquad-workout-rest";
 // O Android não deixa mudar um canal depois de criado: som e vibração novos pedem um id novo.
 const CHANNEL_ID = "workout-rest-v2";
@@ -18,7 +20,7 @@ if (native) {
 }
 
 let requestedPermission = false;
-let exactAlarmAsked = false;
+const EXACT_ALARM_KEY = "exact-alarm-asked";
 let version = 0;
 let queue: Promise<void> = Promise.resolve();
 
@@ -55,8 +57,9 @@ async function requestExactAlarmAccess() {
   if (Platform.OS !== "android") return;
   try {
     const access = await Notifications.getExactAlarmPermissionsAsync();
-    if (!access.granted && !exactAlarmAsked) {
-      exactAlarmAsked = true;
+    // O Android não diferencia "negou" de "nunca pediu": o pedido é lembrado para não repetir a cada abertura.
+    if (!access.granted && !(await getLocalStorage().getItemAsync(EXACT_ALARM_KEY))) {
+      await getLocalStorage().setItemAsync(EXACT_ALARM_KEY, "asked");
       await Notifications.requestExactAlarmPermissionsAsync();
     }
   } catch (error) {
@@ -81,6 +84,10 @@ export function syncRestNotification(endsAt: number | null) {
       permission = await Notifications.requestPermissionsAsync();
     }
     if (!permission.granted || current !== version || endsAt <= Date.now()) return;
+
+    // Contas que já passaram pelo onboarding recebem o pedido aqui, no primeiro descanso (uma vez só).
+    await requestExactAlarmAccess();
+    if (current !== version || endsAt <= Date.now()) return;
 
     await Notifications.scheduleNotificationAsync({
       identifier: NOTICE_ID,
