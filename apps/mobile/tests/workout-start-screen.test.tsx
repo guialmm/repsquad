@@ -11,6 +11,7 @@ import { FontsReadyContext } from "@/theme";
 import { WAKING_MESSAGE } from "@/api/waking";
 import { ROUTINE_NAMES_TIMEOUT_MS } from "@/workouts/offline-cache";
 import { useOutbox } from "@/workouts/outbox-context";
+import { hideLiveRest, onRestAction, showLiveRest, type RestAction } from "@/workouts/live-rest";
 import { syncRestNotification } from "@/workouts/rest-notification";
 import { routineSignature } from "@/workouts/routine-signature";
 import { buildWorkoutDraft, summarizeWorkout } from "@/workouts/workout-draft";
@@ -21,6 +22,9 @@ const mockAdd = jest.fn(async () => {});
 jest.mock("@/workouts/outbox-context", () => ({
   ...jest.requireActual("@/workouts/outbox-context"),
   useOutbox: jest.fn(),
+}));
+jest.mock("@/workouts/live-rest", () => ({
+  showLiveRest: jest.fn(async () => {}), hideLiveRest: jest.fn(async () => {}), onRestAction: jest.fn(() => () => {}),
 }));
 jest.mock("@/workouts/rest-notification", () => ({ syncRestNotification: jest.fn() }));
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
@@ -654,6 +658,30 @@ test("cada ocorrência do exercício copia as próprias séries anteriores", asy
   await fireEvent.press(await screen.findByRole("button", { name: /Anterior: 50 kg × 6/ }));
   expect(screen.getAllByLabelText("Carga (kg) da série 1 de Supino reto").map((input) => input.props.value))
     .toEqual(["27,5", "50"]);
+});
+
+test("os botões da notificação ao vivo ajustam e pulam o descanso", async () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  jest.spyOn(Date, "now").mockReturnValue(now);
+  mockRoutineApi(60);
+  await render(<WorkoutScreen />);
+  const press = (action: RestAction) => act(() =>
+    jest.mocked(onRestAction).mock.calls.at(-1)![0](action));
+  await fireEvent.press(await screen.findByRole("button", { name: "Começar Treino A" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Opções da série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Salvar série 1 de Supino reto" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Marcar série 1 de Supino reto" }));
+
+  expect(await screen.findByText("1:00")).toBeOnTheScreen();
+  expect(showLiveRest).toHaveBeenLastCalledWith("Supino reto", now + 60_000);
+  await press("more");
+  expect(screen.getByText("1:15")).toBeOnTheScreen();
+  expect(showLiveRest).toHaveBeenLastCalledWith("Supino reto", now + 75_000);
+  await press("less");
+  expect(screen.getByText("1:00")).toBeOnTheScreen();
+  await press("skip");
+  expect(screen.queryByText("1:00")).toBeNull();
+  expect(hideLiveRest).toHaveBeenCalled();
 });
 
 test("usa o descanso padrão das preferências quando a rotina não define um", async () => {

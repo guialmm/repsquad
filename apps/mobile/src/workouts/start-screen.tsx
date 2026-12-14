@@ -17,6 +17,7 @@ import { useTheme } from "@/theme";
 
 import { createDraftStore } from "./draft";
 import { playWorkoutHaptic } from "./haptics";
+import { hideLiveRest, onRestAction, showLiveRest } from "./live-rest";
 import { LiveSets } from "./live-sets";
 import { withRoutineNames, type Routine } from "./offline-cache";
 import { canRetryWithoutRoutine, type OutboxItem, type OutboxPayload, type WorkoutRecords } from "./outbox";
@@ -71,6 +72,18 @@ function WorkoutStart({ ownerId, token }: { ownerId: number; token: string }) {
     void syncRestNotification(deadline);
     return () => { void syncRestNotification(null); };
   }, [deadline]);
+
+  // Notificação com a contagem ao vivo (só no APK do Android); os botões dela mexem neste mesmo descanso.
+  const restExercise = rest?.exercise;
+  useEffect(() => {
+    if (deadline === null) void hideLiveRest();
+    else void showLiveRest(restExercise ?? "", deadline);
+  }, [deadline, restExercise]);
+  useEffect(() => () => { void hideLiveRest(); }, []);
+  useEffect(() => onRestAction((action) => setRest((current) => {
+    if (!current || action === "skip") return null;
+    return { ...current, endsAt: adjustRestEnd(current.endsAt, action === "less" ? -1 : 1, Date.now()) };
+  })), []);
 
   useEffect(() => {
     let active = true;
